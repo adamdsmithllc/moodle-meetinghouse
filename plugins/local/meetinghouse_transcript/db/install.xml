@@ -1,0 +1,685 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<XMLDB PATH="local/meetinghouse_transcript/db" VERSION="2026100501"
+       COMMENT="Transcript plugin tables"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd">
+  <TABLES>
+
+    <TABLE NAME="local_meetinghouse_transcript_issues" COMMENT="Tracks every transcript generated">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="studentid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="verifycode" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="format" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="pdf" SEQUENCE="false"/>
+        <FIELD NAME="fieldsjson" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="generatedby" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_studentid" UNIQUE="false" FIELDS="studentid"/>
+        <INDEX NAME="ix_verifycode" UNIQUE="true" FIELDS="verifycode"/>
+        <INDEX NAME="ix_groupid" UNIQUE="false" FIELDS="groupid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_profiles" COMMENT="Saved transcript field configurations">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="fieldsjson" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="isdefault" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_createdby" UNIQUE="false" FIELDS="createdby"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_tenants" COMMENT="Client organizations">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="shortname" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="logo" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="headercolor" TYPE="char" LENGTH="7" NOTNULL="true" DEFAULT="#003366" SEQUENCE="false"/>
+        <FIELD NAME="accentcolor" TYPE="char" LENGTH="7" NOTNULL="true" DEFAULT="#0066CC" SEQUENCE="false"/>
+        <FIELD NAME="footertext" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="domain" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="contactname" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="contactemail" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="maxstudents" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="active" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_shortname" UNIQUE="true" FIELDS="shortname"/>
+        <INDEX NAME="ix_active" UNIQUE="false" FIELDS="active"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_tenant_cohorts" COMMENT="Maps cohorts to tenants">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="tenantid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="cohortid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_tenantid" TYPE="foreign" FIELDS="tenantid"
+             REFTABLE="local_meetinghouse_transcript_tenants" REFFIELDS="id"/>
+        <KEY NAME="fk_cohortid" TYPE="foreign" FIELDS="cohortid"
+             REFTABLE="cohort" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_tenant_cohort" UNIQUE="true" FIELDS="tenantid, cohortid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_tenant_users" COMMENT="Maps admin/manager users to tenants">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="tenantid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="role" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="manager" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_tenantid" TYPE="foreign" FIELDS="tenantid"
+             REFTABLE="local_meetinghouse_transcript_tenants" REFFIELDS="id"/>
+        <KEY NAME="fk_userid" TYPE="foreign" FIELDS="userid"
+             REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_tenant_user" UNIQUE="true" FIELDS="tenantid, userid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_absences" COMMENT="Student-reported absences with documentation">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Student user ID"/>
+        <FIELD NAME="absencedate" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Date of absence"/>
+        <FIELD NAME="reason" TYPE="char" LENGTH="50" NOTNULL="true" DEFAULT="medical" SEQUENCE="false" COMMENT="medical|personal|family|other"/>
+        <FIELD NAME="details" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Student explanation"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="pending" SEQUENCE="false" COMMENT="pending|approved|denied"/>
+        <FIELD NAME="reviewedby" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Coordinator who reviewed"/>
+        <FIELD NAME="reviewnote" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Coordinator comment"/>
+        <FIELD NAME="reviewedat" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_userid_date" UNIQUE="false" FIELDS="userid, absencedate"/>
+        <INDEX NAME="ix_status" UNIQUE="false" FIELDS="status"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_cohort_coords" COMMENT="Maps coordinators to cohorts for notifications and visibility">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="cohortid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Coordinator user ID"/>
+        <FIELD NAME="coord_type" TYPE="char" LENGTH="10" NOTNULL="true" DEFAULT="program" SEQUENCE="false" COMMENT="program = internal staff coordinator; client = client-side coordinator"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_cohortid" TYPE="foreign" FIELDS="cohortid" REFTABLE="cohort" REFFIELDS="id"/>
+        <KEY NAME="fk_userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_cohort_user" UNIQUE="true" FIELDS="cohortid, userid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_info_changes" COMMENT="Student-submitted requests to change name/ID/phone/email">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Student requesting the change"/>
+        <FIELD NAME="field_key" TYPE="char" LENGTH="50" NOTNULL="true" SEQUENCE="false" COMMENT="firstname|lastname|native_name|id_number|phone1|email"/>
+        <FIELD NAME="old_value" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Value at time of submission"/>
+        <FIELD NAME="new_value" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="reason" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Student justification"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="pending" SEQUENCE="false" COMMENT="pending|approved|denied|cancelled"/>
+        <FIELD NAME="reviewedby" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="reviewnote" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="reviewedat" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="fk_reviewedby" TYPE="foreign" FIELDS="reviewedby" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_status" UNIQUE="false" FIELDS="status"/>
+        <INDEX NAME="ix_user_status" UNIQUE="false" FIELDS="userid, status"/>
+      </INDEXES>
+    </TABLE>
+
+
+
+
+
+    <TABLE NAME="local_meetinghouse_transcript_ielts_results" COMMENT="Legacy IELTS results, copied into local_meetinghouse_transcript_extexam at 2026100501; read only; dropped in a later release">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="cohortid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="testdate" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="format" TYPE="char" LENGTH="16" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="16" NOTNULL="true" DEFAULT="taken" SEQUENCE="false"/>
+        <FIELD NAME="not_taken_reason" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="center" TYPE="char" LENGTH="64" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="listening" TYPE="number" LENGTH="3" NOTNULL="false" SEQUENCE="false" DECIMALS="1"/>
+        <FIELD NAME="reading" TYPE="number" LENGTH="3" NOTNULL="false" SEQUENCE="false" DECIMALS="1"/>
+        <FIELD NAME="writing" TYPE="number" LENGTH="3" NOTNULL="false" SEQUENCE="false" DECIMALS="1"/>
+        <FIELD NAME="speaking" TYPE="number" LENGTH="3" NOTNULL="false" SEQUENCE="false" DECIMALS="1"/>
+        <FIELD NAME="notes" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="recordedby" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="fk_cohortid" TYPE="foreign" FIELDS="cohortid" REFTABLE="cohort" REFFIELDS="id"/>
+        <KEY NAME="fk_groupid" TYPE="foreign" FIELDS="groupid" REFTABLE="groups" REFFIELDS="id"/>
+        <KEY NAME="fk_recordedby" TYPE="foreign" FIELDS="recordedby" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_user_cohort" UNIQUE="false" FIELDS="userid, cohortid"/>
+        <INDEX NAME="ix_testdate" UNIQUE="false" FIELDS="testdate"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_promotions" COMMENT="Audit log of cross-course student promotions">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="sourcecourseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="sourcegroupid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="destcourseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="destgroupid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="sourceaction" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="keep" SEQUENCE="false"/>
+        <FIELD NAME="completedroleid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Former-student role a completedrole promotion assigned in the source course; null for every other action"/>
+        <FIELD NAME="promotedby" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timepromoted" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="fk_sourcecourse" TYPE="foreign" FIELDS="sourcecourseid" REFTABLE="course" REFFIELDS="id"/>
+        <KEY NAME="fk_destcourse" TYPE="foreign" FIELDS="destcourseid" REFTABLE="course" REFFIELDS="id"/>
+        <KEY NAME="fk_promotedby" TYPE="foreign" FIELDS="promotedby" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="fk_completedrole" TYPE="foreign" FIELDS="completedroleid" REFTABLE="role" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_user_time" UNIQUE="false" FIELDS="userid, timepromoted"/>
+        <INDEX NAME="ix_destcourse_time" UNIQUE="false" FIELDS="destcourseid, timepromoted"/>
+        <INDEX NAME="ix_timepromoted" UNIQUE="false" FIELDS="timepromoted"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_dismissals" COMMENT="Audit trail of cohort dismissals with reason and undismissal history">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="cohortid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="reason" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="notes" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="dismissedby" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timedismissed" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="undismissedby" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timeundismissed" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="undismissnote" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="fk_cohortid" TYPE="foreign" FIELDS="cohortid" REFTABLE="cohort" REFFIELDS="id"/>
+        <KEY NAME="fk_dismissedby" TYPE="foreign" FIELDS="dismissedby" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="fk_undismissedby" TYPE="foreign" FIELDS="undismissedby" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_user_cohort" UNIQUE="false" FIELDS="userid, cohortid"/>
+        <INDEX NAME="ix_active" UNIQUE="false" FIELDS="cohortid, timeundismissed"/>
+        <INDEX NAME="ix_time" UNIQUE="false" FIELDS="timedismissed"/>
+      </INDEXES>
+    </TABLE>
+
+    
+
+    <TABLE NAME="local_meetinghouse_transcript_schedules" COMMENT="Program schedule templates per cohort">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="cohortid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="scheduledata" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="tracks" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="5" SEQUENCE="false"/>
+        <FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_cohortid" TYPE="foreign-unique" FIELDS="cohortid" REFTABLE="cohort" REFFIELDS="id"/>
+      </KEYS>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_exam_schemes" COMMENT="Exam scheme: list of exams + weights. Group assignments are in local_meetinghouse_transcript_exam_scheme_groups">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="cohortid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="state" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="draft" SEQUENCE="false" COMMENT="draft|released"/>
+        <FIELD NAME="releasedby" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="releasedat" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_cohort" TYPE="foreign" FIELDS="cohortid" REFTABLE="cohort" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_state" UNIQUE="false" FIELDS="state"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_exam_scheme_groups" COMMENT="Many-to-many: which course-level groups a scheme covers. Population is the union of cohort_members across all linked groups">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="schemeid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="track" TYPE="int" LENGTH="4" NOTNULL="false" SEQUENCE="false" COMMENT="0-based program schedule track this group follows; null = not placed"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_scheme" TYPE="foreign" FIELDS="schemeid" REFTABLE="local_meetinghouse_transcript_exam_schemes" REFFIELDS="id"/>
+        <KEY NAME="fk_group" TYPE="foreign" FIELDS="groupid" REFTABLE="groups" REFFIELDS="id"/>
+        <KEY NAME="uq_scheme_group" TYPE="unique" FIELDS="schemeid, groupid"/>
+      </KEYS>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_exams" COMMENT="One exam within a scheme">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="schemeid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="level" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="Level label: a CEFR level (Pre-A1 to C2) or IELTS; labels saved before 2026-09-24 are kept as they are"/>
+        <FIELD NAME="weight" TYPE="number" LENGTH="6" DECIMALS="3" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Percent of program total; sum across scheme must be 100"/>
+        <FIELD NAME="maxscore" TYPE="number" LENGTH="8" DECIMALS="2" NOTNULL="true" DEFAULT="100" SEQUENCE="false"/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_scheme" TYPE="foreign" FIELDS="schemeid" REFTABLE="local_meetinghouse_transcript_exam_schemes" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_scheme_sort" UNIQUE="false" FIELDS="schemeid, sortorder"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_exam_grades" COMMENT="One score per (exam, student); cell locks on save">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="examid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="score" TYPE="number" LENGTH="8" DECIMALS="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="gradedby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timegraded" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="locked" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 once cell is locked; 30-min grace handled in code"/>
+        <FIELD NAME="lockedat" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_exam" TYPE="foreign" FIELDS="examid" REFTABLE="local_meetinghouse_transcript_exams" REFFIELDS="id"/>
+        <KEY NAME="fk_userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="uq_exam_user" TYPE="unique" FIELDS="examid, userid"/>
+      </KEYS>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_exam_grade_history" COMMENT="Audit trail of every score change, lock, unlock, release">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="examid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Student id this row is about; null for scheme-level events"/>
+        <FIELD NAME="schemeid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="action" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="grade_set|grade_change|cell_lock|cell_unlock|scheme_release|scheme_unrelease|scheme_create|scheme_delete"/>
+        <FIELD NAME="oldscore" TYPE="number" LENGTH="8" DECIMALS="2" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="newscore" TYPE="number" LENGTH="8" DECIMALS="2" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="changedby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="note" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timechanged" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_changedby" TYPE="foreign" FIELDS="changedby" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_exam_user" UNIQUE="false" FIELDS="examid, userid"/>
+        <INDEX NAME="ix_scheme" UNIQUE="false" FIELDS="schemeid"/>
+        <INDEX NAME="ix_action" UNIQUE="false" FIELDS="action"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_examrev_flagged" COMMENT="Quizzes flagged as exams for the exam review report system; absence of a row means a quiz is treated as a practice quiz">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="quizid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="flaggedby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timeflagged" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_flaggedby" TYPE="foreign" FIELDS="flaggedby" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="uq_quizid" TYPE="unique" FIELDS="quizid"/>
+      </KEYS>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_examrev_attempt" COMMENT="Per-attempt cached aggregate scores by section and sub-skill; one row per (quizid, userid, attemptid)">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="quizid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="attemptid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="quiz_attempts.id"/>
+        <FIELD NAME="totalscore" TYPE="number" LENGTH="8" DECIMALS="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="totalmax" TYPE="number" LENGTH="8" DECIMALS="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="sectionsjson" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON object: section name -&gt; {score, max, pct}"/>
+        <FIELD NAME="subskillsjson" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON array of {section, subskill, items, correct, pct}"/>
+        <FIELD NAME="durationsec" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecomputed" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="uq_attempt" TYPE="unique" FIELDS="attemptid"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_quiz_user" UNIQUE="false" FIELDS="quizid, userid"/>
+        <INDEX NAME="ix_courseid" UNIQUE="false" FIELDS="courseid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_examrev_subskill" COMMENT="Per-quiz cohort-level aggregates by sub-skill; one row per (quizid, scope, scopeid, subskillkey)">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="quizid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="scope" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="cohort|group|course"/>
+        <FIELD NAME="scopeid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="cohort.id, groups.id, or course.id"/>
+        <FIELD NAME="section" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="subskillkey" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false" COMMENT="canonicalised sub-skill identifier"/>
+        <FIELD NAME="subskilllabel" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="nstudents" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="avgpct" TYPE="number" LENGTH="6" DECIMALS="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="below50" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="below60" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecomputed" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="uq_quiz_scope_subskill" TYPE="unique" FIELDS="quizid, scope, scopeid, subskillkey"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_quiz_scope" UNIQUE="false" FIELDS="quizid, scope, scopeid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_examrev_commentary" COMMENT="LLM-generated narrative commentary per (quizid, scope, scopeid, tier); cached and refreshed by scheduled task">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="quizid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="scope" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="student|class|cohort|admin"/>
+        <FIELD NAME="scopeid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="userid for student tier, groupid for class, cohortid for cohort, 0 for admin"/>
+        <FIELD NAME="tier" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="student|teacher|coordinator|admin"/>
+        <FIELD NAME="bodyjson" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON: {focus_areas: [...], notes: [...], etc.}"/>
+        <FIELD NAME="model" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timegenerated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="uq_quiz_scope_tier" TYPE="unique" FIELDS="quizid, scope, scopeid, tier"/>
+      </KEYS>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_exam_sittings" COMMENT="One scheduled sitting of one component of one scheme exam for one class group">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="examid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="local_meetinghouse_transcript_exams.id"/>
+        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="groups.id, the class sitting it"/>
+        <FIELD NAME="part" TYPE="char" LENGTH="2" NOTNULL="true" SEQUENCE="false" COMMENT="a or b when the schedule splits one exam over two weeks"/>
+        <FIELD NAME="component" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="code from the exam timetable setting"/>
+        <FIELD NAME="mode" TYPE="char" LENGTH="10" NOTNULL="true" DEFAULT="paper" SEQUENCE="false" COMMENT="computer, paper or oral"/>
+        <FIELD NAME="sittingdate" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="midnight of the day, site timezone"/>
+        <FIELD NAME="starttime" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="minutes from midnight"/>
+        <FIELD NAME="duration" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="minutes"/>
+        <FIELD NAME="perstudent" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 when duration is per candidate"/>
+        <FIELD NAME="roomid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="local_meetinghouse_hub_rooms.id; no FK, the hub may be absent"/>
+        <FIELD NAME="roomname" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false" COMMENT="free text when no room record applies"/>
+        <FIELD NAME="gradeentryid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="user who enters grades"/>
+        <FIELD NAME="gradecheckid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="user who checks grades"/>
+        <FIELD NAME="cmid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="course_modules.id of the delivering quiz; bound from the quiz map, hand-overridable"/>
+        <FIELD NAME="manualfields" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="comma list of hand-set fields regeneration keeps"/>
+        <FIELD NAME="notes" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="draft" SEQUENCE="false" COMMENT="draft, confirmed, orphaned"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_exam" TYPE="foreign" FIELDS="examid" REFTABLE="local_meetinghouse_transcript_exams" REFFIELDS="id"/>
+        <KEY NAME="fk_group" TYPE="foreign" FIELDS="groupid" REFTABLE="groups" REFFIELDS="id"/>
+        <KEY NAME="uq_exam_group_part_comp" TYPE="unique" FIELDS="examid, groupid, part, component"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_sittingdate" UNIQUE="false" FIELDS="sittingdate"/>
+        <INDEX NAME="ix_gradeentry" UNIQUE="false" FIELDS="gradeentryid"/>
+        <INDEX NAME="ix_cmid" UNIQUE="false" FIELDS="cmid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_exam_invigilators" COMMENT="Staff on a sitting beyond the grade entry teacher">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="sittingid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="local_meetinghouse_transcript_exam_sittings.id"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="role" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="proctor" SEQUENCE="false" COMMENT="proctor, or examiner on an oral sitting"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_sitting" TYPE="foreign" FIELDS="sittingid" REFTABLE="local_meetinghouse_transcript_exam_sittings" REFFIELDS="id"/>
+        <KEY NAME="fk_user" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="uq_sitting_user_role" TYPE="unique" FIELDS="sittingid, userid, role"/>
+      </KEYS>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_exam_quizmap" COMMENT="Which quiz delivers which scheme exam number, part and component in a course">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="course.id; no FK so a deleted course leaves a row the page reports"/>
+        <FIELD NAME="examnumber" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1-based position of the exam in its scheme"/>
+        <FIELD NAME="part" TYPE="char" LENGTH="2" NOTNULL="true" SEQUENCE="false" COMMENT="a or b"/>
+        <FIELD NAME="component" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="timetable code of a computer sitting"/>
+        <FIELD NAME="examsnapshot" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON: each scheme's exam id at this number and the exam names, when the quiz was chosen"/>
+        <FIELD NAME="cmid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="course_modules.id of the quiz; 0 on a paper set to no quiz before any was chosen"/>
+        <FIELD NAME="active" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="0 when the paper was set to no quiz on purpose"/>
+        <FIELD NAME="usermodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="uq_course_exam_part_comp" TYPE="unique" FIELDS="courseid, examnumber, part, component"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_cmid" UNIQUE="false" FIELDS="cmid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_exam_applylog" COMMENT="Audit of every quiz settings or access write made from the bulk exam settings page">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="sittingid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="first sitting of the grid line"/>
+        <FIELD NAME="cmid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="quizid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="action" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="settings, availability or skipped"/>
+        <FIELD NAME="timeopen" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timeclose" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timelimit" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="seconds"/>
+        <FIELD NAME="passwordset" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 when a password was written; the value is never logged"/>
+        <FIELD NAME="detail" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="class list, group ids, skip reason or error"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="who applied"/>
+        <FIELD NAME="timeapplied" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_user" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_cmid_time" UNIQUE="false" FIELDS="cmid, timeapplied"/>
+        <INDEX NAME="ix_sitting" UNIQUE="false" FIELDS="sittingid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_grade_carry" COMMENT="Record of every exam grade a Move or Promote carried into the new scheme or left behind, one row per source grade">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="batch" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="Token shared by every row of one Move or Promote submit"/>
+        <FIELD NAME="action" TYPE="char" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="move|promote"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Student whose grade this is"/>
+        <FIELD NAME="fromgroupid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="togroupid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="srcschemeid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="srcexamid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="srcexamname" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Name at the time, kept in case the exam is renamed or deleted"/>
+        <FIELD NAME="srcscore" TYPE="number" LENGTH="8" DECIMALS="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="srcmax" TYPE="number" LENGTH="8" DECIMALS="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="dstschemeid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="dstexamid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Null when no exam matched"/>
+        <FIELD NAME="dstexamname" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="dstscore" TYPE="number" LENGTH="8" DECIMALS="2" NOTNULL="false" SEQUENCE="false" COMMENT="Score written, rescaled to the destination maxscore; null when not carried"/>
+        <FIELD NAME="outcome" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="carried|noexam|taken|existing"/>
+        <FIELD NAME="carriedby" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timecarried" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="fk_carriedby" TYPE="foreign" FIELDS="carriedby" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_batch" UNIQUE="false" FIELDS="batch"/>
+        <INDEX NAME="ix_user_time" UNIQUE="false" FIELDS="userid, timecarried"/>
+        <INDEX NAME="ix_dstexam" UNIQUE="false" FIELDS="dstexamid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_extexam" COMMENT="External English exam results, one row per sitting of any exam in the catalog">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="cohortid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Program anchor and school scope; 0 = site admins only"/>
+        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="examcode" TYPE="char" LENGTH="30" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="examvariant" TYPE="char" LENGTH="30" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="examname" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="edition" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="16" NOTNULL="true" DEFAULT="taken" SEQUENCE="false" COMMENT="taken, not_taken, awaiting"/>
+        <FIELD NAME="reason" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="testdate" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Test day at 12:00 UTC"/>
+        <FIELD NAME="delivery" TYPE="char" LENGTH="16" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="center" TYPE="char" LENGTH="64" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="overall" TYPE="number" LENGTH="7" NOTNULL="false" SEQUENCE="false" DECIMALS="2"/>
+        <FIELD NAME="scores" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="cefr" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="cefrqual" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="below, orabove"/>
+        <FIELD NAME="cefrbasis" TYPE="char" LENGTH="10" NOTNULL="true" DEFAULT="none" SEQUENCE="false" COMMENT="official, printed, estimate, none"/>
+        <FIELD NAME="cefrlow" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="NET estimate range, low end"/>
+        <FIELD NAME="cefrhigh" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="NET estimate range, high end"/>
+        <FIELD NAME="estimatever" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="NET estimate table version"/>
+        <FIELD NAME="cefrprinted" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="gse" TYPE="number" LENGTH="5" NOTNULL="false" SEQUENCE="false" DECIMALS="1"/>
+        <FIELD NAME="reportref" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="centerverifiedby" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Center mark: staff of the student's own school"/>
+        <FIELD NAME="centerverifiedtime" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="centerverifymethod" TYPE="char" LENGTH="16" NOTNULL="false" SEQUENCE="false" COMMENT="ownerservice, original, issuer"/>
+        <FIELD NAME="centerverifynote" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="netverifiedby" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="NET mark: site admin or NET verifier"/>
+        <FIELD NAME="netverifiedtime" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="netverifymethod" TYPE="char" LENGTH="16" NOTNULL="false" SEQUENCE="false" COMMENT="ownerservice, original, issuer"/>
+        <FIELD NAME="netverifynote" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timing" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="before, during, after when set by hand; null = automatic"/>
+        <FIELD NAME="timingnote" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="notes" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="enteredvia" TYPE="char" LENGTH="16" NOTNULL="true" DEFAULT="staff" SEQUENCE="false" COMMENT="staff, student, grid, intake, registration, ielts, profile"/>
+        <FIELD NAME="legacyid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="enteredby" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="modifiedby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="fk_enteredby" TYPE="foreign" FIELDS="enteredby" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_user_exam" UNIQUE="false" FIELDS="userid, examcode"/>
+        <INDEX NAME="ix_cohort" UNIQUE="false" FIELDS="cohortid"/>
+        <INDEX NAME="ix_testdate" UNIQUE="false" FIELDS="testdate"/>
+        <INDEX NAME="ix_legacy" UNIQUE="false" FIELDS="enteredvia, legacyid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_extexam_log" COMMENT="Audit trail of every change to an external exam result">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="examid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="action" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="detail" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="actorid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_examid" UNIQUE="false" FIELDS="examid"/>
+        <INDEX NAME="ix_user_time" UNIQUE="false" FIELDS="userid, timecreated"/>
+      </INDEXES>
+    </TABLE>
+
+      </TABLES>
+</XMLDB>

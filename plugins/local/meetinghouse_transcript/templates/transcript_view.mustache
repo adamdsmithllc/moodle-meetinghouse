@@ -1,0 +1,312 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/transcript_view
+
+    On-screen transcript view with hub/academic course separation.
+    Hub = program-wide attendance + behavior
+    Academic = per-textbook-course grade tables
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "show_name_en": true,
+        "name_en": "Sam Student",
+        "show_native_name": false,
+        "native_name": "",
+        "show_id_type": false,
+        "id_type": "",
+        "show_id_number": true,
+        "id_number": "S-1001",
+        "show_group": true,
+        "group_name": "Class A",
+        "show_program_dates": true,
+        "program_start": "1 September 2026",
+        "program_end": "30 June 2027",
+        "show_placement": true,
+        "has_placements": true,
+        "placements": [
+            {
+                "quizname": "Placement test",
+                "date": "2 September 2026",
+                "show_cefr": true,
+                "cefr_sub": "B1+",
+                "show_gse": true,
+                "gse": "51",
+                "show_ielts": false,
+                "ielts": "",
+                "show_toefl": false,
+                "toefl": "",
+                "show_toefl_legacy": false,
+                "toefl_legacy": ""
+            }
+        ],
+        "show_attendance": true,
+        "att_pct": "96.0",
+        "att_present": 48,
+        "att_absent": 1,
+        "att_late": 1,
+        "att_total": 50,
+        "show_behavior": true,
+        "beh_pct": "98.0",
+        "beh_incidents": 1,
+        "beh_deduction": "2.0",
+        "has_courses": true,
+        "courses": [
+            {
+                "name": "Level 3",
+                "classname": "Class A",
+                "show_exams": true,
+                "exams": [
+                    {
+                        "name": "Midterm",
+                        "grade": "41",
+                        "max_score": "50",
+                        "pct": "82.0"
+                    }
+                ],
+                "avg": "82.0",
+                "show_final_grade": true,
+                "final_grade": "82.0"
+            }
+        ],
+        "show_final_program_grade": true,
+        "final_program_grade": "80.0",
+        "final_program_deduction": "2.0",
+        "show_end_level": true,
+        "show_end_cefr": true,
+        "end_cefr": "B2",
+        "show_end_gse": true,
+        "end_gse": "60",
+        "show_issue_date": true,
+        "issue_date": "13 November 2026",
+        "verifycode": "ABCD-1234"
+    }
+}}
+<div class="local-transcript-view border rounded p-4 mb-4" style="max-width: 800px; margin: 0 auto;">
+
+    {{! -- Student information -------------------- }}
+    <div class="mb-4">
+        <h4 class="border-bottom pb-2 text-muted">{{#str}}student_information, local_meetinghouse_transcript{{/str}}</h4>
+        <div class="row g-2">
+            {{#show_name_en}}
+            <div class="col-sm-4 fw-bold">{{#str}}name_english, local_meetinghouse_transcript{{/str}}:</div>
+            <div class="col-sm-8">{{name_en}}</div>
+            {{/show_name_en}}
+            {{#show_native_name}}
+            <div class="col-sm-4 fw-bold">{{#str}}name_native, local_meetinghouse_transcript{{/str}}:</div>
+            <div class="col-sm-8" dir="auto">{{native_name}}</div>
+            {{/show_native_name}}
+            {{#show_id_type}}
+            <div class="col-sm-4 fw-bold">{{#str}}id_type, local_meetinghouse_transcript{{/str}}:</div>
+            <div class="col-sm-8">{{id_type}}</div>
+            {{/show_id_type}}
+            {{#show_id_number}}
+            <div class="col-sm-4 fw-bold">{{#str}}id_number, local_meetinghouse_transcript{{/str}}:</div>
+            <div class="col-sm-8">{{id_number}}</div>
+            {{/show_id_number}}
+        </div>
+    </div>
+
+    {{! -- Program information -------------------- }}
+    {{#show_group}}
+    <div class="mb-4">
+        <h4 class="border-bottom pb-2 text-muted">{{#str}}program_information, local_meetinghouse_transcript{{/str}}</h4>
+        <div class="row g-2">
+            <div class="col-sm-4 fw-bold">{{#str}}cohort, local_meetinghouse_transcript{{/str}}:</div>
+            <div class="col-sm-8">{{group_name}}</div>
+            {{#show_program_dates}}
+            <div class="col-sm-4 fw-bold">{{#str}}program_start, local_meetinghouse_transcript{{/str}}:</div>
+            <div class="col-sm-8">{{program_start}}</div>
+            <div class="col-sm-4 fw-bold">{{#str}}program_end, local_meetinghouse_transcript{{/str}}:</div>
+            <div class="col-sm-8">{{program_end}}</div>
+            {{/show_program_dates}}
+        </div>
+    </div>
+    {{/show_group}}
+
+    {{! -- Placement results -------------------- }}
+    {{#show_placement}}
+    {{#has_placements}}
+    <div class="mb-4">
+        <h4 class="border-bottom pb-2 text-muted">{{#str}}placement_results, local_meetinghouse_transcript{{/str}}</h4>
+        {{#placements}}
+        <div class="mb-3">
+            <div class="fw-bold mb-1">{{quizname}} <small class="text-muted fw-normal">({{date}})</small></div>
+            <table class="table table-sm table-bordered mb-0" style="max-width:480px;">
+                <tbody>
+                    {{#show_cefr}}
+                    <tr>
+                        <th class="w-40">{{#str}}placement_cefr, local_meetinghouse_transcript{{/str}}</th>
+                        <td><span class="badge text-bg-info">{{cefr_sub}}</span></td>
+                    </tr>
+                    {{/show_cefr}}
+                    {{#show_gse}}
+                    <tr>
+                        <th>{{#str}}placement_gse, local_meetinghouse_transcript{{/str}}</th>
+                        <td>{{gse}}</td>
+                    </tr>
+                    {{/show_gse}}
+                    {{#show_ielts}}
+                    <tr>
+                        <th>{{#str}}placement_ielts, local_meetinghouse_transcript{{/str}}</th>
+                        <td>{{ielts}}</td>
+                    </tr>
+                    {{/show_ielts}}
+                    {{#show_toefl}}
+                    <tr>
+                        <th>{{#str}}placement_toefl, local_meetinghouse_transcript{{/str}}</th>
+                        <td>{{toefl}}</td>
+                    </tr>
+                    {{/show_toefl}}
+                    {{#show_toefl_legacy}}
+                    <tr>
+                        <th>{{#str}}placement_toefl_legacy, local_meetinghouse_transcript{{/str}}</th>
+                        <td>{{toefl_legacy}}</td>
+                    </tr>
+                    {{/show_toefl_legacy}}
+                </tbody>
+            </table>
+        </div>
+        {{/placements}}
+    </div>
+    {{/has_placements}}
+    {{/show_placement}}
+
+    {{! -- Program-wide attendance (from hub course) --- }}
+    {{#show_attendance}}
+    <div class="mb-4">
+        <h4 class="border-bottom pb-2 text-muted">{{#str}}attendance_summary, local_meetinghouse_transcript{{/str}}</h4>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-body p-3">
+                        <div class="h2 mb-1">{{att_pct}}%</div>
+                        <small class="text-muted">
+                            {{#str}}present_short, local_meetinghouse_transcript{{/str}}: {{att_present}} &middot;
+                            {{#str}}absent_short, local_meetinghouse_transcript{{/str}}: {{att_absent}} &middot;
+                            {{#str}}late_short, local_meetinghouse_transcript{{/str}}: {{att_late}} &middot;
+                            {{#str}}total, core{{/str}}: {{att_total}}
+                        </small>
+                    </div>
+                </div>
+            </div>
+            {{#show_behavior}}
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-body p-3">
+                        <h6 class="card-title text-muted">{{#str}}behavior_summary, local_meetinghouse_transcript{{/str}}</h6>
+                        <div class="h2 mb-1">{{beh_pct}}%</div>
+                        <small class="text-muted">
+                            {{beh_incidents}} {{#str}}incidents, local_meetinghouse_transcript{{/str}}
+                            {{#beh_deduction}}(&minus;{{beh_deduction}}%){{/beh_deduction}}
+                        </small>
+                    </div>
+                </div>
+            </div>
+            {{/show_behavior}}
+        </div>
+    </div>
+    {{/show_attendance}}
+
+    {{! -- Academic courses (textbook grades) ------------ }}
+    {{#has_courses}}
+    {{#courses}}
+    <div class="mb-4">
+        <h4 class="border-bottom pb-2">{{classname}}</h4>
+
+        {{#show_exams}}
+        <table class="table table-sm table-striped">
+            <thead>
+                <tr>
+                    <th>{{#str}}exam_name, local_meetinghouse_transcript{{/str}}</th>
+                    <th class="text-center">{{#str}}score, local_meetinghouse_transcript{{/str}}</th>
+                    <th class="text-center">{{#str}}max_score, local_meetinghouse_transcript{{/str}}</th>
+                    <th class="text-center">{{#str}}percentage, local_meetinghouse_transcript{{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#exams}}
+                <tr>
+                    <td>{{name}}</td>
+                    <td class="text-center">{{grade}}</td>
+                    <td class="text-center">{{max_score}}</td>
+                    <td class="text-center">{{pct}}</td>
+                </tr>
+                {{/exams}}
+            </tbody>
+        </table>
+        {{/show_exams}}
+
+        {{#show_final_grade}}
+        <div class="d-flex justify-content-end">
+            <span class="badge text-bg-primary fs-6 px-3 py-2">
+                {{#str}}course_grade, local_meetinghouse_transcript{{/str}}: {{final_grade}}%
+            </span>
+        </div>
+        {{/show_final_grade}}
+    </div>
+    {{/courses}}
+    {{/has_courses}}
+
+    {{! -- Final program grade -------------------- }}
+    {{#show_final_program_grade}}
+    <div class="mb-4">
+        <h4 class="border-bottom pb-2 text-muted">{{#str}}overall_summary, local_meetinghouse_transcript{{/str}}</h4>
+        <div class="card border-primary">
+            <div class="card-body p-3 text-center">
+                <h6 class="text-muted">{{#str}}final_program_grade, local_meetinghouse_transcript{{/str}}</h6>
+                <div class="h1 text-primary mb-1">{{final_program_grade}}%</div>
+                {{#final_program_deduction}}
+                <small class="text-muted">
+                    {{#str}}grade_note, local_meetinghouse_transcript, {"gradebook": "{{avg}}", "deduction": "{{final_program_deduction}}"}{{/str}}
+                </small>
+                {{/final_program_deduction}}
+            </div>
+        </div>
+    </div>
+    {{/show_final_program_grade}}
+
+    {{! -- End-of-program levels -------------------- }}
+    {{#show_end_level}}
+    <div class="mb-4">
+        <h4 class="border-bottom pb-2 text-muted">{{#str}}end_of_program, local_meetinghouse_transcript{{/str}}</h4>
+        <div class="row g-2">
+            {{#show_end_cefr}}
+            <div class="col-sm-4 fw-bold">{{#str}}cefr_level, local_meetinghouse_transcript{{/str}}:</div>
+            <div class="col-sm-8"><span class="badge text-bg-success fs-6">{{end_cefr}}</span></div>
+            {{/show_end_cefr}}
+            {{#show_end_gse}}
+            <div class="col-sm-4 fw-bold">{{#str}}gse_score, local_meetinghouse_transcript{{/str}}:</div>
+            <div class="col-sm-8">{{end_gse}}</div>
+            {{/show_end_gse}}
+        </div>
+    </div>
+    {{/show_end_level}}
+
+    {{! -- Footer -------------------- }}
+    <div class="border-top pt-3 mt-4 text-muted small">
+        {{#show_issue_date}}
+        <div>{{#str}}issued_on, local_meetinghouse_transcript{{/str}}: {{issue_date}}</div>
+        {{/show_issue_date}}
+        {{#verifycode}}
+        <div>{{#str}}verification_code, local_meetinghouse_transcript{{/str}}: <code>{{verifycode}}</code></div>
+        {{/verifycode}}
+    </div>
+</div>

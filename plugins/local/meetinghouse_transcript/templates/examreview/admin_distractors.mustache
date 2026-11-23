@@ -1,0 +1,162 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/examreview/admin_distractors
+
+    Admin distractors subpage - per-option selection, written in plain
+    English with worked examples.
+
+    Context shape - see report_renderer::admin_distractors_payload.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "has_commentary": true,
+        "commentary": {
+            "summary": "The exam performed as expected.",
+            "observations": [
+                "Reliability is good."
+            ],
+            "recommendations": [
+                "Review the two flagged items."
+            ]
+        },
+        "commentary_gen_url": "https://example.com/local/meetinghouse_transcript/admin_exam_psychometrics.php?quizid=1&gen=1",
+        "commentary_disabled": false,
+        "n_mcq": 30,
+        "n_attempters": 40,
+        "has_items": true,
+        "items": [
+            {
+                "name": "Q03",
+                "has_issue": true,
+                "n_attempts": 39,
+                "n_skipped": 1,
+                "dead_count": 1,
+                "reverse_count": 0,
+                "options": [
+                    {
+                        "iscorrect": true,
+                        "answer_short": "big",
+                        "n": 34,
+                        "pct": "87.2",
+                        "disc": "0.31",
+                        "is_dead": false,
+                        "is_reverse": false
+                    },
+                    {
+                        "iscorrect": false,
+                        "answer_short": "green",
+                        "n": 1,
+                        "pct": "2.6",
+                        "disc": "-0.05",
+                        "is_dead": true,
+                        "is_reverse": false
+                    }
+                ]
+            }
+        ]
+    }
+}}
+<div class="local-transcript-examrev-admin-distractors">
+
+    <p class="text-muted mb-2">
+        {{#str}}examrev_tpl_dist_intro, local_meetinghouse_transcript{{/str}}
+    </p>
+
+    <details class="mb-3">
+        <summary class="text-primary small" style="cursor: pointer;">
+            {{#str}}examrev_tpl_dist_help_summary, local_meetinghouse_transcript{{/str}}
+        </summary>
+        <div class="border rounded p-3 mt-2 small">
+            <p class="mb-2">{{#str}}examrev_tpl_dist_help_each, local_meetinghouse_transcript{{/str}}</p>
+            <ul class="mb-2">
+                <li>{{#str}}examrev_tpl_dist_help_n, local_meetinghouse_transcript{{/str}}</li>
+                <li>{{#str}}examrev_tpl_dist_help_pct, local_meetinghouse_transcript{{/str}}</li>
+                <li>{{#str}}examrev_tpl_dist_help_r, local_meetinghouse_transcript{{/str}}</li>
+            </ul>
+            <p class="mb-2"><strong>{{#str}}examrev_tpl_dist_help_fix, local_meetinghouse_transcript{{/str}}</strong></p>
+            <ul class="mb-2">
+                <li>{{#str}}examrev_tpl_dist_help_dead, local_meetinghouse_transcript{{/str}}</li>
+                <li>{{#str}}examrev_tpl_dist_help_reverse, local_meetinghouse_transcript{{/str}}</li>
+            </ul>
+            <p class="mb-0">
+                {{#str}}examrev_tpl_dist_help_example, local_meetinghouse_transcript{{/str}}
+            </p>
+        </div>
+    </details>
+
+    <p class="text-muted small mb-3">
+        {{#str}}examrev_tpl_dist_analyzed, local_meetinghouse_transcript, { "items": {{#quote}}{{n_mcq}}{{/quote}}, "attempters": {{#quote}}{{n_attempters}}{{/quote}} }{{/str}}
+    </p>
+
+    {{^has_items}}
+    <p class="text-muted">{{#str}}examrev_tpl_dist_none, local_meetinghouse_transcript{{/str}}</p>
+    {{/has_items}}
+
+    {{#items}}
+    <div class="card mb-3 {{#has_issue}}border-warning{{/has_issue}}">
+        <div class="card-body py-2 px-3">
+            <div class="d-flex justify-content-between align-items-baseline mb-2">
+                <span class="font-monospace small">{{name}}</span>
+                <span class="text-muted small">
+                    {{#str}}examrev_tpl_dist_answered, local_meetinghouse_transcript, {{n_attempts}}{{/str}}{{#n_skipped}} &middot; {{#str}}examrev_tpl_dist_skipped, local_meetinghouse_transcript, {{n_skipped}}{{/str}}{{/n_skipped}}
+                    {{#has_issue}}
+                        {{#dead_count}}&middot; <span class="text-warning">{{#str}}examrev_tpl_dist_n_dead, local_meetinghouse_transcript, {{dead_count}}{{/str}}</span>{{/dead_count}}
+                        {{#reverse_count}}&middot; <span class="text-danger">{{#str}}examrev_tpl_dist_n_reverse, local_meetinghouse_transcript, {{reverse_count}}{{/str}}</span>{{/reverse_count}}
+                    {{/has_issue}}
+                </span>
+            </div>
+            <table class="table table-sm table-borderless mb-0">
+                <thead>
+                    <tr class="text-muted small">
+                        <th style="width: 40px;"></th>
+                        <th>{{#str}}examrev_tpl_dist_col_option, local_meetinghouse_transcript{{/str}}</th>
+                        <th class="text-end" style="width: 60px;">{{#str}}examrev_tpl_dist_col_n, local_meetinghouse_transcript{{/str}}</th>
+                        <th class="text-end" style="width: 60px;">%</th>
+                        <th class="text-end" style="width: 80px;">{{#str}}examrev_tpl_dist_col_r, local_meetinghouse_transcript{{/str}}</th>
+                        <th style="width: 110px;"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#options}}
+                    <tr>
+                        <td>
+                            {{#iscorrect}}<span class="text-success">&#10003;</span>{{/iscorrect}}
+                        </td>
+                        <td class="small">{{answer_short}}</td>
+                        <td class="text-end small">{{n}}</td>
+                        <td class="text-end small">{{pct}}%</td>
+                        <td class="text-end small">{{#disc}}{{.}}{{/disc}}{{^disc}}-{{/disc}}</td>
+                        <td class="small">
+                            {{#is_dead}}<span class="text-warning">{{#str}}examrev_tpl_dist_dead, local_meetinghouse_transcript{{/str}}</span>{{/is_dead}}
+                            {{#is_reverse}}<span class="text-danger">{{#str}}examrev_tpl_dist_reverse, local_meetinghouse_transcript{{/str}}</span>{{/is_reverse}}
+                        </td>
+                    </tr>
+                    {{/options}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {{/items}}
+
+
+    {{> local_meetinghouse_transcript/examreview/admin_commentary_block}}
+
+</div>

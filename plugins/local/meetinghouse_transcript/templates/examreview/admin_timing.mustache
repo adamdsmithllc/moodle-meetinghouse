@@ -1,0 +1,220 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/examreview/admin_timing
+
+    Admin timing subpage - per-item time, position facility,
+    rushers/strugglers, all written in plain English.
+
+    Context shape - see report_renderer::admin_timing_payload.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "has_commentary": true,
+        "commentary": {
+            "summary": "The exam performed as expected.",
+            "observations": [
+                "Reliability is good."
+            ],
+            "recommendations": [
+                "Review the two flagged items."
+            ]
+        },
+        "commentary_gen_url": "https://example.com/local/meetinghouse_transcript/admin_exam_psychometrics.php?quizid=1&gen=1",
+        "commentary_disabled": false,
+        "speededness_drop": "8.5",
+        "speededness_drop_warn": false,
+        "items": [
+            {
+                "name": "Q12",
+                "position": 12,
+                "n": 40,
+                "mean_secs": 71,
+                "median_secs": 64,
+                "p25_secs": 41,
+                "p75_secs": 90,
+                "facility": "55.0"
+            }
+        ],
+        "has_position": true,
+        "position_facility": [
+            {
+                "position": 1,
+                "facility": "82.5",
+                "n": 40
+            }
+        ],
+        "n_rushers": 1,
+        "rushers": [
+            {
+                "cohort": "Cohort 1",
+                "group": "Class A",
+                "fullname": "Sam Student",
+                "wall_mins": 21,
+                "score_pct": "52.0"
+            }
+        ],
+        "n_strugglers": 1,
+        "strugglers": [
+            {
+                "cohort": "Cohort 1",
+                "group": "Class B",
+                "fullname": "Lee Learner",
+                "wall_mins": 59,
+                "score_pct": "66.0"
+            }
+        ]
+    }
+}}
+<div class="local-transcript-examrev-admin-timing">
+
+    <p class="text-muted mb-3">
+        {{#str}}examrev_tpl_time_intro, local_meetinghouse_transcript{{/str}}
+    </p>
+
+    {{#speededness_drop}}
+    <div class="alert alert-{{#speededness_drop_warn}}warning{{/speededness_drop_warn}}{{^speededness_drop_warn}}info{{/speededness_drop_warn}} py-2 px-3 mb-3 small">
+        {{#str}}examrev_tpl_time_speed_check, local_meetinghouse_transcript, {{.}}{{/str}}
+        {{#speededness_drop_warn}}
+        {{#str}}examrev_tpl_time_speed_warn, local_meetinghouse_transcript{{/str}}
+        {{/speededness_drop_warn}}
+        {{^speededness_drop_warn}}
+        {{#str}}examrev_tpl_time_speed_ok, local_meetinghouse_transcript{{/str}}
+        {{/speededness_drop_warn}}
+    </div>
+    {{/speededness_drop}}
+
+    <h5 class="mb-2">{{#str}}examrev_tpl_time_perq_heading, local_meetinghouse_transcript{{/str}}</h5>
+    <p class="text-muted small mb-2">
+        {{#str}}examrev_tpl_time_perq_intro, local_meetinghouse_transcript{{/str}}
+    </p>
+    <table class="table table-sm mb-4">
+        <thead>
+            <tr class="text-muted small">
+                <th>{{#str}}examrev_tpl_col_item, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_time_col_position, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_time_col_students, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_time_col_avg, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_time_col_median, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_time_col_iqr, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_col_pctcorrect, local_meetinghouse_transcript{{/str}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#items}}
+            <tr>
+                <td><span class="font-monospace small">{{name}}</span></td>
+                <td class="text-end small text-muted">{{position}}</td>
+                <td class="text-end small text-muted">{{n}}</td>
+                <td class="text-end small fw-medium">{{#str}}examrev_tpl_secs, local_meetinghouse_transcript, {{mean_secs}}{{/str}}</td>
+                <td class="text-end small">{{#str}}examrev_tpl_secs, local_meetinghouse_transcript, {{median_secs}}{{/str}}</td>
+                <td class="text-end small text-muted">{{#str}}examrev_tpl_secs, local_meetinghouse_transcript, {{p25_secs}}-{{p75_secs}}{{/str}}</td>
+                <td class="text-end small">{{facility}}%</td>
+            </tr>
+            {{/items}}
+        </tbody>
+    </table>
+
+    {{#has_position}}
+    <h5 class="mb-2">{{#str}}examrev_tpl_time_pos_heading, local_meetinghouse_transcript{{/str}}</h5>
+    <p class="text-muted small mb-2">
+        {{#str}}examrev_tpl_time_pos_intro, local_meetinghouse_transcript{{/str}}
+    </p>
+    <table class="table table-sm table-borderless mb-4" style="max-width: 700px;">
+        <tbody>
+            {{#position_facility}}
+            <tr>
+                <td class="small text-muted" style="width: 60px;">#{{position}}</td>
+                <td>
+                    <div class="d-flex align-items-center">
+                        <div class="bg-info" style="height: 10px; width: {{facility}}%; min-width: 1px;"></div>
+                        <span class="small ms-2">{{facility}}%</span>
+                    </div>
+                </td>
+                <td class="small text-muted text-end" style="width: 60px;">n={{n}}</td>
+            </tr>
+            {{/position_facility}}
+        </tbody>
+    </table>
+    {{/has_position}}
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <h5 class="mb-2">{{#str}}examrev_tpl_time_fast_heading, local_meetinghouse_transcript, {{n_rushers}}{{/str}}</h5>
+            <p class="text-muted small mb-2">
+                {{#str}}examrev_tpl_time_fast_intro, local_meetinghouse_transcript{{/str}}
+            </p>
+            <table class="table table-sm mb-0">
+                <thead>
+                    <tr class="text-muted small">
+                        <th>{{#str}}examrev_tpl_col_cohort, local_meetinghouse_transcript{{/str}}</th>
+                        <th>{{#str}}examrev_tpl_col_group, local_meetinghouse_transcript{{/str}}</th>
+                        <th>{{#str}}examrev_tpl_col_student, local_meetinghouse_transcript{{/str}}</th>
+                        <th class="text-end">{{#str}}examrev_tpl_col_time, local_meetinghouse_transcript{{/str}}</th>
+                        <th class="text-end">{{#str}}examrev_tpl_col_score, local_meetinghouse_transcript{{/str}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#rushers}}
+                    <tr>
+                        <td class="small text-muted">{{cohort}}</td>
+                        <td class="small text-muted">{{group}}</td>
+                        <td class="small">{{fullname}}</td>
+                        <td class="text-end small">{{#str}}examrev_tpl_mins, local_meetinghouse_transcript, {{wall_mins}}{{/str}}</td>
+                        <td class="text-end small">{{score_pct}}%</td>
+                    </tr>
+                    {{/rushers}}
+                </tbody>
+            </table>
+        </div>
+        <div class="col-md-6">
+            <h5 class="mb-2">{{#str}}examrev_tpl_time_slow_heading, local_meetinghouse_transcript, {{n_strugglers}}{{/str}}</h5>
+            <p class="text-muted small mb-2">
+                {{#str}}examrev_tpl_time_slow_intro, local_meetinghouse_transcript{{/str}}
+            </p>
+            <table class="table table-sm mb-0">
+                <thead>
+                    <tr class="text-muted small">
+                        <th>{{#str}}examrev_tpl_col_cohort, local_meetinghouse_transcript{{/str}}</th>
+                        <th>{{#str}}examrev_tpl_col_group, local_meetinghouse_transcript{{/str}}</th>
+                        <th>{{#str}}examrev_tpl_col_student, local_meetinghouse_transcript{{/str}}</th>
+                        <th class="text-end">{{#str}}examrev_tpl_col_time, local_meetinghouse_transcript{{/str}}</th>
+                        <th class="text-end">{{#str}}examrev_tpl_col_score, local_meetinghouse_transcript{{/str}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#strugglers}}
+                    <tr>
+                        <td class="small text-muted">{{cohort}}</td>
+                        <td class="small text-muted">{{group}}</td>
+                        <td class="small">{{fullname}}</td>
+                        <td class="text-end small">{{#str}}examrev_tpl_mins, local_meetinghouse_transcript, {{wall_mins}}{{/str}}</td>
+                        <td class="text-end small">{{score_pct}}%</td>
+                    </tr>
+                    {{/strugglers}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+
+    {{> local_meetinghouse_transcript/examreview/admin_commentary_block}}
+
+</div>

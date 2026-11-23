@@ -1,0 +1,76 @@
+/**
+ * Styles for mod_mhattendance.
+ *
+ * @package    mod_mhattendance
+ * @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+ * @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+ */
+
+/* stylelint-disable declaration-no-important -- Row tints and the right-to-left alignment must beat Bootstrap's table rules. */
+
+/* RTL general */
+body.dir-rtl .mhattendance-view table th,
+body.dir-rtl .mhattendance-view table td {
+    text-align: right;
+}
+
+body.dir-rtl .mhattendance-view table .text-center {
+    text-align: center !important;
+}
+
+/* -----------------------------------------------------------------
+   Absence escalation bands. Whole row tinted by absent_pct, in shares
+   of the site's absence limit: bands below the limit escalate warning
+   levels, bands at and above it mark a student past it.
+   ----------------------------------------------------------------- */
+.path-mod-mhattendance tr.cab-band-track > td {
+    background-color: #d4edda !important;
+}
+.path-mod-mhattendance tr.cab-band-watch > td {
+    background-color: #e2f0a8 !important;
+}
+.path-mod-mhattendance tr.cab-band-concern > td {
+    background-color: #e6dcf2 !important;
+}
+.path-mod-mhattendance tr.cab-band-intervene > td {
+    background-color: #ffe5cc !important;
+}
+.path-mod-mhattendance tr.cab-band-limit > td {
+    background-color: #f5c6cb !important;
+}
+.path-mod-mhattendance tr.cab-band-over > td {
+    background-color: #d6d6d6 !important;
+}
+
+/* Same bands available as cell/element classes for non-table contexts
+   (e.g. summary cards in sessions.php). */
+.path-mod-mhattendance .cab-band-track {
+    background-color: #d4edda;
+}
+.path-mod-mhattendance .cab-band-watch {
+    background-color: #e2f0a8;
+}
+.path-mod-mhattendance .cab-band-concern {
+    background-color: #e6dcf2;
+}
+.path-mod-mhattendance .cab-band-intervene {
+    background-color: #ffe5cc;
+}
+.path-mod-mhattendance .cab-band-limit {
+    background-color: #f5c6cb;
+}
+.path-mod-mhattendance .cab-band-over {
+    background-color: #d6d6d6;
+}
+
+/* Attendance calendar: even day cells tall enough for a day's session badges. */
+.path-mod-mhattendance .mhattendance-calendar td {
+    height: 5.5rem;
+    width: 14%;
+}
+
+/* Filter drop-downs sit on one line with their labels. */
+.path-mod-mhattendance .mhattendance-autoselect select {
+    width: auto;
+    min-width: 180px;
+}

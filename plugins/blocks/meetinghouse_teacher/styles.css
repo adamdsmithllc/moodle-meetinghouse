@@ -1,0 +1,19 @@
+/**
+ * Styles for block_meetinghouse_teacher.
+ *
+ * @package    block_meetinghouse_teacher
+ * @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+ * @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+ */
+
+.block_meetinghouse_teacher .tp-section {
+    border-bottom: 1px solid #eee;
+    padding-bottom: 8px;
+}
+.block_meetinghouse_teacher .tp-section:last-child {
+    border-bottom: none;
+}
+body.dir-rtl .block_meetinghouse_teacher {
+    direction: rtl;
+    text-align: right;
+}

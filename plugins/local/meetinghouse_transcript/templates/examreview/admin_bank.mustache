@@ -1,0 +1,142 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/examreview/admin_bank
+
+    Admin bank comparison subpage - classical facility vs IRT b,
+    with a clear explanation and a helpful empty state.
+
+    Context shape - see report_renderer::admin_bank_payload.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "has_commentary": true,
+        "commentary": {
+            "summary": "The exam performed as expected.",
+            "observations": [
+                "Reliability is good."
+            ],
+            "recommendations": [
+                "Review the two flagged items."
+            ]
+        },
+        "commentary_gen_url": "https://example.com/local/meetinghouse_transcript/admin_exam_psychometrics.php?quizid=1&gen=1",
+        "commentary_disabled": false,
+        "has_catquiz": true,
+        "n_items": 12,
+        "n_drifted": 1,
+        "items": [
+            {
+                "name": "Q07",
+                "facility": "41.0",
+                "b_bank": "0.35",
+                "a_bank": "1.10",
+                "b_implied": "1.20",
+                "drift": "0.85",
+                "is_drifted": true
+            }
+        ]
+    }
+}}
+<div class="local-transcript-examrev-admin-bank">
+
+    <p class="text-muted mb-3">
+        {{#str}}examrev_tpl_bank_intro, local_meetinghouse_transcript{{/str}}
+    </p>
+
+    <details class="mb-3">
+        <summary class="text-primary small" style="cursor: pointer;">
+            {{#str}}examrev_tpl_bank_help_summary, local_meetinghouse_transcript{{/str}}
+        </summary>
+        <div class="border rounded p-3 mt-2 small">
+            <p class="mb-2">
+                {{#str}}examrev_tpl_bank_help_only, local_meetinghouse_transcript{{/str}}
+            </p>
+            <p class="mb-2">
+                {{#str}}examrev_tpl_bank_help_foreach, local_meetinghouse_transcript{{/str}}
+            </p>
+            <ul class="mb-2">
+                <li>{{#str}}examrev_tpl_bank_help_b, local_meetinghouse_transcript{{/str}}</li>
+                <li>{{#str}}examrev_tpl_bank_help_a, local_meetinghouse_transcript{{/str}}</li>
+                <li>{{#str}}examrev_tpl_bank_help_pct, local_meetinghouse_transcript{{/str}}</li>
+                <li>{{#str}}examrev_tpl_bank_help_implied, local_meetinghouse_transcript{{/str}}</li>
+                <li>{{#str}}examrev_tpl_bank_help_drift, local_meetinghouse_transcript{{/str}}</li>
+            </ul>
+            <p class="mb-2">
+                {{#str}}examrev_tpl_bank_help_flag, local_meetinghouse_transcript{{/str}}
+            </p>
+            <p class="mb-0">
+                {{#str}}examrev_tpl_bank_help_blank, local_meetinghouse_transcript{{/str}}
+            </p>
+        </div>
+    </details>
+
+    {{^has_catquiz}}
+    <div class="alert alert-info py-3 px-3 small">
+        <p class="mb-2">
+            <strong>{{#str}}examrev_tpl_bank_none_heading, local_meetinghouse_transcript{{/str}}</strong>
+        </p>
+        <p class="mb-0">
+            {{#str}}examrev_tpl_bank_none_body, local_meetinghouse_transcript{{/str}}
+        </p>
+    </div>
+    {{/has_catquiz}}
+
+    {{#has_catquiz}}
+    <p class="text-muted small mb-3">
+        {{#str}}examrev_tpl_bank_calibrated, local_meetinghouse_transcript, {{n_items}}{{/str}}
+        {{#n_drifted}}
+        <strong class="text-warning">{{#str}}examrev_tpl_bank_drifted, local_meetinghouse_transcript, {{.}}{{/str}}</strong>
+        {{/n_drifted}}
+        {{^n_drifted}}
+        {{#str}}examrev_tpl_bank_nodrift, local_meetinghouse_transcript{{/str}}
+        {{/n_drifted}}
+    </p>
+
+    <table class="table table-sm">
+        <thead>
+            <tr class="text-muted small">
+                <th>{{#str}}examrev_tpl_col_item, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_col_pctcorrect, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_bank_col_b, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_bank_col_a, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_bank_col_implied, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_bank_col_drift, local_meetinghouse_transcript{{/str}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#items}}
+            <tr>
+                <td><span class="font-monospace small">{{name}}</span></td>
+                <td class="text-end small">{{facility}}%</td>
+                <td class="text-end small">{{b_bank}}</td>
+                <td class="text-end small text-muted">{{a_bank}}</td>
+                <td class="text-end small">{{#b_implied}}{{.}}{{/b_implied}}{{^b_implied}}-{{/b_implied}}</td>
+                <td class="text-end small {{#is_drifted}}fw-medium text-warning{{/is_drifted}}">{{#drift}}{{.}}{{/drift}}{{^drift}}-{{/drift}}</td>
+            </tr>
+            {{/items}}
+        </tbody>
+    </table>
+    {{/has_catquiz}}
+
+
+    {{> local_meetinghouse_transcript/examreview/admin_commentary_block}}
+
+</div>

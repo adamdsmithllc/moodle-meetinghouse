@@ -1,0 +1,171 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/examreview/coordinator_cohort
+
+    Coordinator-tier cohort exam review report.
+
+    Information rule: this template only ever receives student-level
+    summaries (per-class averages, sub-skill weaknesses). It NEVER
+    receives item-level data, item flags, or psychometric commentary
+    on the test itself - those are admin-only.
+
+    Context shape:
+      cohort_name        Cohort display name
+      n_classes          int
+      n_students         int (total across classes)
+      cohort_avg         "82.5"
+      classes            array of per-class rows - see ?_payload code
+      has_cross_class    bool
+      cross_class        array of cross-class weak patterns
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "cohort_name": "Cohort 1",
+        "exam_name": "Midterm exam",
+        "n_classes": 2,
+        "n_students": 40,
+        "cohort_avg": "82.5",
+        "classes": [
+            {
+                "group_name": "Class A",
+                "n": 20,
+                "avg_pct": "84.0",
+                "range_text": "70-95%",
+                "drill_url": "https://example.com/local/meetinghouse_transcript/teacher_exam_class_report.php?quizid=1&groupid=2",
+                "three_lowest": [
+                    {
+                        "label": "Inference",
+                        "section": "Reading",
+                        "avgpct": "55.0",
+                        "is_red": false,
+                        "is_amber": true
+                    }
+                ]
+            }
+        ],
+        "has_cross_class": true,
+        "cross_class": [
+            {
+                "label": "Inference",
+                "section": "Reading",
+                "class_count": 2,
+                "class_list": "Class A, Class B",
+                "avg_avgpct": "54.5"
+            }
+        ]
+    }
+}}
+<div class="local-transcript-examrev-coordinator">
+
+    <div class="text-muted small mb-3">
+        {{cohort_name}} &middot; {{n_classes}}
+        {{#str}}examrev_c_classes_lc, local_meetinghouse_transcript{{/str}} &middot;
+        {{n_students}} {{#str}}examrev_c_students_lc, local_meetinghouse_transcript{{/str}}
+    </div>
+
+    <div class="row g-2 mb-4">
+        <div class="col-sm-3">
+            <div class="card h-100">
+                <div class="card-body py-2 px-3">
+                    <div class="text-muted small">{{#str}}examrev_c_cohortavg, local_meetinghouse_transcript{{/str}}</div>
+                    <div class="h5 mb-0">{{cohort_avg}}%</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-3">
+            <div class="card h-100">
+                <div class="card-body py-2 px-3">
+                    <div class="text-muted small">{{#str}}examrev_c_classes, local_meetinghouse_transcript{{/str}}</div>
+                    <div class="h5 mb-0">{{n_classes}}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-3">
+            <div class="card h-100">
+                <div class="card-body py-2 px-3">
+                    <div class="text-muted small">{{#str}}examrev_c_students, local_meetinghouse_transcript{{/str}}</div>
+                    <div class="h5 mb-0">{{n_students}}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h5 class="mb-2">{{#str}}examrev_c_classes_heading, local_meetinghouse_transcript{{/str}}</h5>
+    <div class="mb-4">
+        {{#classes}}
+        <div class="card mb-2">
+            <div class="card-body py-2 px-3">
+                <div class="d-flex justify-content-between align-items-baseline">
+                    <div>
+                        <span class="fw-medium">{{group_name}}</span>
+                        <span class="text-muted small ms-2">{{exam_name}}</span>
+                    </div>
+                    <div class="small">
+                        <span class="me-3 text-muted">{{n}} {{#str}}examrev_c_n_short, local_meetinghouse_transcript{{/str}}</span>
+                        <span class="me-3"><span class="text-muted">{{#str}}examrev_t_classavg, local_meetinghouse_transcript{{/str}}</span> <span class="fw-medium">{{avg_pct}}%</span></span>
+                        <span class="me-3 text-muted">{{range_text}}</span>
+                        <a href="{{drill_url}}" class="btn btn-sm btn-outline-primary">{{#str}}examrev_c_drill, local_meetinghouse_transcript{{/str}}</a>
+                    </div>
+                </div>
+                {{#three_lowest.0}}
+                <div class="small mt-2">
+                    <span class="text-muted me-2">{{#str}}examrev_c_lowest, local_meetinghouse_transcript{{/str}}:</span>
+                    {{#three_lowest}}
+                    <span class="me-3">
+                        {{label}}
+                        <span class="{{#is_red}}text-danger{{/is_red}}{{#is_amber}}text-warning{{/is_amber}} fw-medium">{{avgpct}}%</span>
+                    </span>
+                    {{/three_lowest}}
+                </div>
+                {{/three_lowest.0}}
+            </div>
+        </div>
+        {{/classes}}
+    </div>
+
+    {{#has_cross_class}}
+    <h5 class="mb-2">{{#str}}examrev_c_crossclass_heading, local_meetinghouse_transcript{{/str}}</h5>
+    <p class="text-muted small mb-2">{{#str}}examrev_c_crossclass_desc, local_meetinghouse_transcript{{/str}}</p>
+    <table class="table table-sm">
+        <thead>
+            <tr class="text-muted small">
+                <th>{{#str}}examrev_t_subskill, local_meetinghouse_transcript{{/str}}</th>
+                <th>{{#str}}examrev_t_section, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_c_classcount, local_meetinghouse_transcript{{/str}}</th>
+                <th>{{#str}}examrev_c_classes_affected, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_c_avgavg, local_meetinghouse_transcript{{/str}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#cross_class}}
+            <tr>
+                <td>{{label}}</td>
+                <td class="text-muted">{{section}}</td>
+                <td class="text-end fw-medium">{{class_count}}</td>
+                <td class="small text-muted">{{class_list}}</td>
+                <td class="text-end">{{avg_avgpct}}%</td>
+            </tr>
+            {{/cross_class}}
+        </tbody>
+    </table>
+    {{/has_cross_class}}
+
+</div>

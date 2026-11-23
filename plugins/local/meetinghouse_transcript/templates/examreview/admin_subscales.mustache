@@ -1,0 +1,159 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/examreview/admin_subscales
+
+    Admin subscales subpage - per-section stats, inter-section
+    correlations, per-sub-skill rollup.
+
+    Context shape - see report_renderer::admin_subscales_payload.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "has_commentary": true,
+        "commentary": {
+            "summary": "The exam performed as expected.",
+            "observations": [
+                "Reliability is good."
+            ],
+            "recommendations": [
+                "Review the two flagged items."
+            ]
+        },
+        "commentary_gen_url": "https://example.com/local/meetinghouse_transcript/admin_exam_psychometrics.php?quizid=1&gen=1",
+        "commentary_disabled": false,
+        "has_sections": true,
+        "sections": [
+            {
+                "name": "Listening",
+                "n": 40,
+                "mean": "70.1",
+                "sd": "13.0"
+            }
+        ],
+        "has_correlations": true,
+        "correlations": [
+            {
+                "a": "Listening",
+                "b": "Reading",
+                "n": 40,
+                "r": "0.62"
+            }
+        ],
+        "has_subskills": true,
+        "subskills": [
+            {
+                "section": "Reading",
+                "label": "Inference",
+                "n": 40,
+                "mean": "48.0",
+                "sd": "20.1",
+                "is_red": true,
+                "is_amber": false
+            }
+        ]
+    }
+}}
+<div class="local-transcript-examrev-admin-subscales">
+
+    {{#has_sections}}
+    <h5 class="mb-2">{{#str}}examrev_tpl_sub_sections_heading, local_meetinghouse_transcript{{/str}}</h5>
+    <table class="table table-sm mb-4">
+        <thead>
+            <tr class="text-muted small">
+                <th>{{#str}}examrev_tpl_col_section, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_col_n, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_col_meanpct, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_col_sdpct, local_meetinghouse_transcript{{/str}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#sections}}
+            <tr>
+                <td>{{name}}</td>
+                <td class="text-end small text-muted">{{n}}</td>
+                <td class="text-end">{{mean}}%</td>
+                <td class="text-end small text-muted">{{sd}}%</td>
+            </tr>
+            {{/sections}}
+        </tbody>
+    </table>
+    {{/has_sections}}
+
+    {{#has_correlations}}
+    <h5 class="mb-2">{{#str}}examrev_tpl_sub_corr_heading, local_meetinghouse_transcript{{/str}}</h5>
+    <p class="text-muted small mb-2">
+        {{#str}}examrev_tpl_sub_corr_intro, local_meetinghouse_transcript{{/str}}
+    </p>
+    <table class="table table-sm mb-4" style="max-width: 600px;">
+        <thead>
+            <tr class="text-muted small">
+                <th>{{#str}}examrev_tpl_sub_col_section_a, local_meetinghouse_transcript{{/str}}</th>
+                <th>{{#str}}examrev_tpl_sub_col_section_b, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_col_n, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_sub_col_r, local_meetinghouse_transcript{{/str}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#correlations}}
+            <tr>
+                <td>{{a}}</td>
+                <td>{{b}}</td>
+                <td class="text-end small text-muted">{{n}}</td>
+                <td class="text-end fw-medium">{{r}}</td>
+            </tr>
+            {{/correlations}}
+        </tbody>
+    </table>
+    {{/has_correlations}}
+
+    {{#has_subskills}}
+    <h5 class="mb-2">{{#str}}examrev_tpl_sub_rollup_heading, local_meetinghouse_transcript{{/str}}</h5>
+    <p class="text-muted small mb-2">
+        {{#str}}examrev_tpl_sub_rollup_intro, local_meetinghouse_transcript{{/str}}
+    </p>
+    <table class="table table-sm">
+        <thead>
+            <tr class="text-muted small">
+                <th>{{#str}}examrev_tpl_col_section, local_meetinghouse_transcript{{/str}}</th>
+                <th>{{#str}}examrev_tpl_sub_col_subskill, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_col_n, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_col_meanpct, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_col_sdpct, local_meetinghouse_transcript{{/str}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#subskills}}
+            <tr>
+                <td class="text-muted small">{{section}}</td>
+                <td>{{label}}</td>
+                <td class="text-end small text-muted">{{n}}</td>
+                <td class="text-end fw-medium {{#is_red}}text-danger{{/is_red}}{{#is_amber}}text-warning{{/is_amber}}">{{mean}}%</td>
+                <td class="text-end small text-muted">{{sd}}%</td>
+            </tr>
+            {{/subskills}}
+        </tbody>
+    </table>
+    {{/has_subskills}}
+
+
+    {{> local_meetinghouse_transcript/examreview/admin_commentary_block}}
+
+</div>

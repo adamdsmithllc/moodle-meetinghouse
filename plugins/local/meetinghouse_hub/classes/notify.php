@@ -1,0 +1,150 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * The hub's notices to staff about requests, coverage and class assignments.
+ *
+ * @package    local_meetinghouse_hub
+ * @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+ * @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+ */
+
+namespace local_meetinghouse_hub;
+
+/**
+ * The hub's notices to staff: a decision on their request, a coverage they
+ * give or receive, a class they are put on.
+ *
+ * Sent through the Message API as the hub's notice provider, from the
+ * site's support address, so each person chooses how they receive them. A
+ * notice that cannot be sent never fails the decision it reports.
+ */
+class notify {
+    /**
+     * Send one notice to an active user; a failure is logged, never thrown.
+     *
+     * @param int $userid Recipient.
+     * @param string $subjectkey Hub string for the subject.
+     * @param string $bodykey Hub string for the body.
+     * @param mixed $a String placeholders.
+     * @return void
+     */
+    public static function send(int $userid, string $subjectkey, string $bodykey, $a = null): void {
+        global $DB;
+        $user = $DB->get_record('user', ['id' => $userid, 'deleted' => 0, 'suspended' => 0]);
+        if (!$user) {
+            return;
+        }
+        try {
+            $subject = get_string($subjectkey, 'local_meetinghouse_hub', $a);
+            $body = get_string($bodykey, 'local_meetinghouse_hub', $a);
+            // The provider is registered by the upgrade that ships db/messages.php;
+            // until that has run, mail goes out directly so no notice is lost.
+            if (!$DB->record_exists('message_providers', ['component' => 'local_meetinghouse_hub', 'name' => 'notice'])) {
+                email_to_user($user, \core_user::get_support_user(), $subject, $body, text_to_html($body));
+                return;
+            }
+            $message = new \core\message\message();
+            $message->component = 'local_meetinghouse_hub';
+            $message->name = 'notice';
+            $message->userfrom = \core_user::get_support_user();
+            $message->userto = $user;
+            $message->subject = $subject;
+            $message->fullmessage = $body;
+            $message->fullmessageformat = FORMAT_PLAIN;
+            $message->fullmessagehtml = text_to_html($body);
+            $message->smallmessage = $subject;
+            $message->notification = 1;
+            $message->contexturl = (new \moodle_url('/local/meetinghouse_hub/dashboard.php'))->out(false);
+            $message->contexturlname = get_string('pluginname', 'local_meetinghouse_hub');
+            message_send($message);
+        } catch (\Throwable $e) {
+            debugging('local_meetinghouse_hub notify: ' . $e->getMessage(), DEBUG_DEVELOPER);
+        }
+    }
+
+    /**
+     * A decision on a request, to the person who filed it.
+     *
+     * @param int $userid The requester.
+     * @param string $type Request type code (attendance_adjust, behavior_remove, class_coverage, leave, pd).
+     * @param bool $approved
+     * @param string $notes The reviewer's note, if any.
+     */
+    public static function decision(int $userid, string $type, bool $approved, string $notes = ''): void {
+        $sm = get_string_manager();
+        $what = $sm->string_exists('notify_what_' . $type, 'local_meetinghouse_hub')
+            ? get_string('notify_what_' . $type, 'local_meetinghouse_hub') : $type;
+        self::send($userid, 'notify_decision_subject', 'notify_decision_body', (object) [
+            'what' => $what,
+            'outcome' => get_string($approved ? 'approved' : 'rejected', 'local_meetinghouse_hub'),
+            'notes' => $notes !== '' ? $notes : '-',
+            'url' => (new \moodle_url('/local/meetinghouse_hub/dashboard.php'))->out(false),
+        ]);
+    }
+
+    /**
+     * A coverage assignment: the covering teacher hears whom they cover, the
+     * covered teacher hears who covers.
+     *
+     * @param int $requesterid The teacher being covered.
+     * @param int $coveredby The covering teacher.
+     * @param int $date Midnight of the coverage day.
+     */
+    public static function coverage(int $requesterid, int $coveredby, int $date): void {
+        global $DB;
+        $requester = $DB->get_record('user', ['id' => $requesterid]);
+        $cover = $DB->get_record('user', ['id' => $coveredby]);
+        if (!$requester || !$cover) {
+            return;
+        }
+        $day = userdate($date, get_string('strftimedaydate', 'langconfig'));
+        $url = (new \moodle_url('/local/meetinghouse_hub/dashboard.php'))->out(false);
+        self::send(
+            $coveredby,
+            'notify_cover_subject',
+            'notify_cover_body',
+            (object) ['teacher' => fullname($requester), 'date' => $day, 'url' => $url]
+        );
+        self::send(
+            $requesterid,
+            'notify_covered_subject',
+            'notify_covered_body',
+            (object) ['teacher' => fullname($cover), 'date' => $day, 'url' => $url]
+        );
+    }
+
+    /**
+     * A teacher put on a class's schedule.
+     *
+     * @param int $userid The teacher.
+     * @param \stdClass $class The hub class row.
+     * @param int $from First day the rows apply.
+     */
+    public static function assigned(int $userid, \stdClass $class, int $from): void {
+        global $DB;
+        $course = $DB->get_record('course', ['id' => $class->courseid], 'id, shortname, fullname');
+        $label = ($class->name ?? '') ?: ($DB->get_field('groups', 'name', ['id' => (int) $class->groupid]) ?: '');
+        // Sent from pages and tasks alike, so the context is named instead of read off the page.
+        $options = ['context' => \context_system::instance()];
+        self::send($userid, 'notify_assigned_subject', 'notify_assigned_body', (object) [
+            'class' => format_string($label !== '' ? $label : ($course->shortname ?? ''), true, $options),
+            'course' => format_string($course->fullname ?? '', true, $options),
+            'from' => userdate($from, get_string('strftimedaydate', 'langconfig')),
+            'url' => (new \moodle_url('/local/meetinghouse_hub/dashboard.php'))->out(false),
+        ]);
+    }
+}

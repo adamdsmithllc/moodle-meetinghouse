@@ -1,0 +1,128 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/examreview/student
+
+    Student-tier exam review report.
+
+    Information rule: this template only ever receives student-level data
+    about the student themselves. No peer comparisons, no class averages,
+    no rank, no specific item references, no commentary on the test.
+    The renderer is responsible for never populating those fields here.
+
+    Context shape:
+      exam_name        Quiz name
+      exam_date        Localised date string
+      score_text       e.g. "42 / 49"
+      score_pct        e.g. "85.7%"
+      duration_text    e.g. "59 min"
+      duration_limit   e.g. "60 allowed"
+      sections         array of {label, pct, pct_int, color_class}
+      focus_items      array of {label} (free-text bullets, never item refs)
+      has_focus        bool - show the focus block at all
+      no_focus_msg     string - shown when no focus areas (e.g. high scorer)
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "exam_date": "12 November 2026",
+        "score_text": "42 / 49",
+        "score_pct": "85.7%",
+        "duration_text": "59 min",
+        "duration_limit": "of 60 allowed",
+        "sections": [
+            {
+                "label": "Listening",
+                "pct": "88.0",
+                "pct_int": 88,
+                "color_class": "bg-success"
+            }
+        ],
+        "has_focus": true,
+        "focus_items": [
+            {
+                "label": "Reading for detail"
+            }
+        ],
+        "no_focus_msg": ""
+    }
+}}
+<div class="local-transcript-examrev-student" style="max-width: 720px;">
+
+    <div class="mb-3 text-muted small">{{exam_date}}</div>
+
+    <div class="row g-2 mb-4">
+        <div class="col-sm-6">
+            <div class="card h-100">
+                <div class="card-body py-2 px-3">
+                    <div class="text-muted small">{{#str}}examrev_s_yourscore, local_meetinghouse_transcript{{/str}}</div>
+                    <div class="h4 mb-0">{{score_text}}</div>
+                    <div class="text-muted small">{{score_pct}}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6">
+            <div class="card h-100">
+                <div class="card-body py-2 px-3">
+                    <div class="text-muted small">{{#str}}examrev_s_timeused, local_meetinghouse_transcript{{/str}}</div>
+                    <div class="h4 mb-0">{{duration_text}}</div>
+                    <div class="text-muted small">{{duration_limit}}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h5 class="mb-2">{{#str}}examrev_s_byskill, local_meetinghouse_transcript{{/str}}</h5>
+    <div class="mb-4">
+        {{#sections}}
+        <div class="row g-2 align-items-center mb-1">
+            <div class="col-4 text-muted small">{{label}}</div>
+            <div class="col-6">
+                <div class="progress" style="height: 8px;">
+                    <div class="progress-bar {{color_class}}"
+                         role="progressbar"
+                         style="width: {{pct_int}}%;"
+                         aria-valuenow="{{pct_int}}"
+                         aria-valuemin="0"
+                         aria-valuemax="100"></div>
+                </div>
+            </div>
+            <div class="col-2 text-end fw-medium small">{{pct}}%</div>
+        </div>
+        {{/sections}}
+    </div>
+
+    {{#has_focus}}
+    <div class="alert alert-warning py-2 px-3">
+        <div class="fw-medium small mb-1">{{#str}}examrev_s_focus_heading, local_meetinghouse_transcript{{/str}}</div>
+        <ul class="mb-0 small">
+            {{#focus_items}}
+            <li>{{label}}</li>
+            {{/focus_items}}
+        </ul>
+    </div>
+    {{/has_focus}}
+
+    {{^has_focus}}
+    {{#no_focus_msg}}
+    <div class="alert alert-success py-2 px-3 small mb-0">{{no_focus_msg}}</div>
+    {{/no_focus_msg}}
+    {{/has_focus}}
+
+</div>

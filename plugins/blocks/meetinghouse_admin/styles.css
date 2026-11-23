@@ -1,0 +1,118 @@
+/**
+ * Styles for block_meetinghouse_admin.
+ *
+ * @package    block_meetinghouse_admin
+ * @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+ * @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+ */
+
+/* stylelint-disable declaration-no-important -- The theme's link rule is !important; only !important restores the color. */
+
+/* Grid layout: auto-fills columns, min 180px each. Tuned for the
+   ~830px wide Boost dashboard column - typically lays out 3 columns
+   per row with comfortable label width and minimal wrapping.
+   On the much wider NET dashboard (no limitedwidth cap) the same
+   minmax produces 6 columns naturally. */
+.block_meetinghouse_admin .pm-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+}
+
+/* When placed in the main content area (wider). */
+.block_meetinghouse_admin.block .pm-grid {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
+/* When on the dashboard center column. */
+#region-main .block_meetinghouse_admin .pm-grid {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
+.block_meetinghouse_admin .pm-grid-cell {
+    min-width: 0;
+}
+
+.block_meetinghouse_admin .pm-section {
+    background: rgba(0, 0, 0, 0.015);
+    border-radius: 6px;
+    padding: 10px 12px;
+    height: 100%;
+}
+
+.block_meetinghouse_admin .pm-section-header {
+    padding-bottom: 6px;
+    margin-bottom: 4px;
+    border-bottom: 2px solid rgba(0, 0, 0, 0.06);
+}
+
+.block_meetinghouse_admin .pm-link {
+    text-decoration: none;
+    color: inherit;
+    display: block;
+    padding: 3px 6px;
+    border-radius: 4px;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    transition: background-color 0.1s;
+}
+
+.block_meetinghouse_admin .pm-link:hover {
+    background-color: rgba(0, 0, 0, 0.06);
+    text-decoration: none;
+}
+
+.block_meetinghouse_admin .pm-link .icon {
+    opacity: 0.5;
+    margin-right: 3px;
+    width: 14px;
+    height: 14px;
+}
+
+/* Dropdown styling inside the block */
+.block_meetinghouse_admin .dropdown-toggle {
+    font-size: 0.82rem;
+    padding: 3px 6px;
+    display: block;
+    border-radius: 4px;
+}
+
+.block_meetinghouse_admin .dropdown-toggle:hover {
+    background-color: rgba(0, 0, 0, 0.06);
+}
+
+.block_meetinghouse_admin .dropdown-menu {
+    font-size: 0.82rem;
+}
+
+/* Sidebar fallback: single column when block is in a narrow region */
+.block-region .block_meetinghouse_admin .pm-grid {
+    grid-template-columns: 1fr;
+}
+
+/* RTL */
+body.dir-rtl .block_meetinghouse_admin .pm-link {
+    padding-left: 6px;
+    padding-right: 6px;
+}
+
+body.dir-rtl .block_meetinghouse_admin .pm-link .icon {
+    margin-right: 0;
+    margin-left: 3px;
+}
+
+/* Theme link-colour defence. NELT's Boost theme sets `a` to a gold
+   accent that reads as low-contrast yellow against the block's white
+   background. !important is required because the theme rule itself
+   uses !important; specificity alone won't beat it. Excludes anything
+   explicitly given an accent class (alerts, buttons, dropdowns, badges,
+   any .text-* utility) so those keep their intended colour. */
+.block_meetinghouse_admin a:not(.alert-link):not(.btn):not(.dropdown-toggle):not(.dropdown-item):not(.badge):not([class*="text-"]) {
+    color: inherit !important;
+}
+
+/* stylelint-disable-next-line max-line-length */
+.block_meetinghouse_admin a:not(.alert-link):not(.btn):not(.dropdown-toggle):not(.dropdown-item):not(.badge):not([class*="text-"]):hover {
+    color: inherit !important;
+    text-decoration: underline;
+}

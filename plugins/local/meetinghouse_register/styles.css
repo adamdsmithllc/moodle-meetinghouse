@@ -1,0 +1,217 @@
+/**
+ * Styles for local_meetinghouse_register.
+ *
+ * @package    local_meetinghouse_register
+ * @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+ * @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+ */
+
+/* local_meetinghouse_register
+   Public language picker, registration form, and admin link table.
+   All colors are explicit so the page never depends on theme link or text
+   colors. Scoped to the mhreg-page body class to avoid leaking site-wide.
+   Loaded automatically by Moodle as the plugin stylesheet. */
+/* stylelint-disable declaration-no-important -- The honeypot field must stay hidden whatever the form's own rules say. */
+
+body.mhreg-page #region-main,
+body.mhreg-page .region-main-content {
+    background: #f4f5f8;
+}
+
+/* ---- Shared container ---- */
+.mhreg-picker,
+.mhreg-form {
+    max-width: 960px;
+    margin: 1.5rem auto;
+    padding: 2rem 1.75rem 2.5rem;
+    background: #fff;
+    border: 1px solid #e2e5ec;
+    border-radius: 16px;
+    box-shadow: 0 6px 28px rgba(19, 34, 107, 0.08);
+    color: #1f2330;
+}
+
+.mhreg-form {
+    max-width: 680px;
+}
+
+/* ---- Headings ---- */
+.mhreg-heading {
+    text-align: center;
+    color: #13226b;
+    font-weight: 800;
+    font-size: 2rem;
+    line-height: 1.2;
+    margin: 0.25rem 0 1.75rem;
+}
+
+.mhreg-subheading {
+    text-align: center;
+    color: #5a6075;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin: 2.25rem 0 1.1rem;
+}
+
+.mhreg-partner {
+    text-align: center;
+    color: #13226b;
+    font-size: 1.05rem;
+    background: #eef2ff;
+    border: 1px solid #c9d4ff;
+    border-radius: 10px;
+    padding: 0.6rem 1rem;
+    margin: 0 auto 1.5rem;
+    max-width: 620px;
+}
+
+/* ---- Shared button base ---- */
+.mhreg-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    text-decoration: none;
+    color: #1f2330;
+    background: #fff;
+    border: 1.5px solid #d5d9e3;
+    border-radius: 12px;
+    /* stylelint-disable time-min-milliseconds -- The press effect is meant to be this quick. */
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease,
+        transform 0.05s ease,
+        background 0.15s ease;
+    /* stylelint-enable time-min-milliseconds */
+}
+
+.mhreg-btn:hover,
+.mhreg-btn:focus {
+    text-decoration: none;
+    color: #13226b;
+    background: #f7f9ff;
+    border-color: #2f4fd0;
+    box-shadow: 0 4px 16px rgba(47, 79, 208, 0.18);
+}
+
+.mhreg-btn:active {
+    transform: translateY(1px);
+}
+
+/* ---- Top (most common) languages: large buttons ---- */
+.mhreg-top {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.9rem;
+}
+
+.mhreg-btn-top {
+    padding: 1.4rem 1rem;
+    min-height: 118px;
+}
+
+.mhreg-btn-top .mhreg-autonym {
+    color: #13226b;
+    font-size: 1.55rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.mhreg-btn-top .mhreg-tagline {
+    margin-top: 0.45rem;
+    color: #5a6075;
+    font-size: 0.9rem;
+    line-height: 1.3;
+}
+
+/* ---- Common languages: column grid ---- */
+.mhreg-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 0.6rem;
+}
+
+.mhreg-btn-grid {
+    padding: 0.7rem 0.9rem;
+    min-height: 62px;
+}
+
+.mhreg-btn-grid .mhreg-autonym-sm {
+    color: #13226b;
+    font-size: 1.1rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.mhreg-btn-grid .mhreg-tagline-sm {
+    margin-top: 0.15rem;
+    color: #7a8096;
+    font-size: 0.78rem;
+    line-height: 1.25;
+}
+
+.mhreg-btn[dir="rtl"] {
+    direction: rtl;
+}
+
+/* ---- Registration form ---- */
+.mhreg-form .mhreg-changelang {
+    display: block;
+    text-align: center;
+    margin: 0 0 1.25rem;
+    color: #2f4fd0;
+    font-size: 0.95rem;
+}
+
+.mhreg-form .mform .col-form-label,
+.mhreg-form .mform label {
+    color: #1f2330;
+}
+
+/* Keep the honeypot field out of sight and out of the visual flow. */
+.mhreg-form .fitem_id_website,
+.mhreg-form #fitem_id_website {
+    position: absolute !important;
+    left: -10000px !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+/* ---- Admin: B2B link table ---- */
+.mhreg-urlfield {
+    font-family: monospace;
+    font-size: 0.85rem;
+    width: 100%;
+    max-width: 460px;
+    padding: 0.3rem 0.45rem;
+    border: 1px solid #d5d9e3;
+    border-radius: 6px;
+    background: #f6f7fb;
+    color: #1f2330;
+}
+
+.mhreg-linktable .mhreg-urlfield {
+    max-width: 420px;
+}
+
+/* ---- Small screens ---- */
+@media (max-width: 480px) {
+    .mhreg-picker,
+    .mhreg-form {
+        margin: 0.5rem;
+        padding: 1.25rem 1rem 1.75rem;
+    }
+    .mhreg-heading {
+        font-size: 1.6rem;
+    }
+    .mhreg-btn-top .mhreg-autonym {
+        font-size: 1.3rem;
+    }
+    .mhreg-top {
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    }
+}

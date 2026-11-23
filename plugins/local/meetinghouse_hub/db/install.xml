@@ -1,0 +1,442 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<XMLDB PATH="local/meetinghouse_hub/db" VERSION="2026100400" COMMENT="Teacher Hub tables">
+  <TABLES>
+
+    <TABLE NAME="local_meetinghouse_hub_shifts" COMMENT="Shift definitions (morning, afternoon, evening)">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="100" NOTNULL="true" COMMENT="e.g. Morning, Afternoon, Evening"/>
+        <FIELD NAME="shortname" TYPE="char" LENGTH="20" NOTNULL="true" COMMENT="e.g. morning, afternoon, evening"/>
+        <FIELD NAME="weekhours" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="20" COMMENT="Expected weekly hours for this shift"/>
+        <FIELD NAME="starttime" TYPE="char" LENGTH="5" NOTNULL="true" COMMENT="HH:MM format e.g. 08:00"/>
+        <FIELD NAME="endtime" TYPE="char" LENGTH="5" NOTNULL="true" COMMENT="HH:MM format e.g. 14:00"/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="shortname_idx" UNIQUE="true" FIELDS="shortname"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_hub_timeslots" COMMENT="Individual time slot definitions within shifts">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="shiftid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="100" NOTNULL="true" COMMENT="e.g. Period 1, Period 2"/>
+        <FIELD NAME="starttime" TYPE="char" LENGTH="5" NOTNULL="true" COMMENT="HH:MM"/>
+        <FIELD NAME="endtime" TYPE="char" LENGTH="5" NOTNULL="true" COMMENT="HH:MM"/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="shiftid_fk" TYPE="foreign" FIELDS="shiftid" REFTABLE="local_meetinghouse_hub_shifts" REFFIELDS="id"/>
+      </KEYS>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_hub_contracts" COMMENT="LEGACY - no longer used. Kept for data preservation.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="contracttype" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="fulltime"/>
+        <FIELD NAME="shiftid" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="weekhours" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="20"/>
+        <FIELD NAME="startdate" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="enddate" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="notes" TYPE="text" NOTNULL="false"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="active"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="userid_fk" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="shiftid_fk" TYPE="foreign" FIELDS="shiftid" REFTABLE="local_meetinghouse_hub_shifts" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="userid_dates_idx" UNIQUE="false" FIELDS="userid, startdate"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_hub_roster" COMMENT="Faculty roster with department and status">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="department" TYPE="char" LENGTH="100" NOTNULL="false" COMMENT="Free text entered on the roster, e.g. English"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="active" COMMENT="active, onleave, former, candidate"/>
+        <FIELD NAME="notes" TYPE="text" NOTNULL="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="userid_fk" TYPE="foreign-unique" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="department_idx" UNIQUE="false" FIELDS="department"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_hub_leave" COMMENT="Leave requests submitted by teachers">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="leavetype" TYPE="char" LENGTH="50" NOTNULL="true" DEFAULT="annual" COMMENT="annual, sick, personal, emergency, other"/>
+        <FIELD NAME="startdate" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="enddate" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="reason" TYPE="text" NOTNULL="false"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="pending" COMMENT="pending, approved, rejected, cancelled"/>
+        <FIELD NAME="reviewedby" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="reviewedon" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="reviewnotes" TYPE="text" NOTNULL="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="userid_fk" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="userid_dates_idx" UNIQUE="false" FIELDS="userid, startdate"/>
+        <INDEX NAME="status_idx" UNIQUE="false" FIELDS="status"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_hub_schedule" COMMENT="Teacher scheduled to a timeslot on a day of week">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="timeslotid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="dayofweek" TYPE="int" LENGTH="1" NOTNULL="true" COMMENT="0=Sunday, 1=Monday ... 6=Saturday"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="false" COMMENT="Linked Moodle course if applicable"/>
+        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="false" COMMENT="Linked Moodle group if applicable"/>
+        <FIELD NAME="building" TYPE="char" LENGTH="50" NOTNULL="false" COMMENT="Building number"/>
+        <FIELD NAME="floor" TYPE="char" LENGTH="20" NOTNULL="false" COMMENT="Floor number"/>
+        <FIELD NAME="classroom" TYPE="char" LENGTH="50" NOTNULL="false" COMMENT="Classroom number"/>
+        <FIELD NAME="campusid" TYPE="int" LENGTH="10" NOTNULL="false" COMMENT="Campus reference"/>
+        <FIELD NAME="buildingid" TYPE="int" LENGTH="10" NOTNULL="false" COMMENT="Building reference"/>
+        <FIELD NAME="roomid" TYPE="int" LENGTH="10" NOTNULL="false" COMMENT="Room reference"/>
+        <FIELD NAME="classid" TYPE="int" LENGTH="10" NOTNULL="true" COMMENT="Class reference"/>
+        <FIELD NAME="effectivefrom" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="effectiveto" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="iscore" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="userid_fk" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="timeslotid_fk" TYPE="foreign" FIELDS="timeslotid" REFTABLE="local_meetinghouse_hub_timeslots" REFFIELDS="id"/>
+        <KEY NAME="classid_fk" TYPE="foreign" FIELDS="classid" REFTABLE="local_meetinghouse_hub_classes" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="userid_day_slot_idx" UNIQUE="false" FIELDS="userid, dayofweek, timeslotid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_hub_availability" COMMENT="Teacher availability per timeslot per day">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="timeslotid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="dayofweek" TYPE="int" LENGTH="1" NOTNULL="true"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="available" COMMENT="available, unavailable, overtime_only"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="userid_fk" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="timeslotid_fk" TYPE="foreign" FIELDS="timeslotid" REFTABLE="local_meetinghouse_hub_timeslots" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="userid_day_slot_uniq" UNIQUE="true" FIELDS="userid, timeslotid, dayofweek"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_hub_substitutions" COMMENT="Substitution records when one teacher covers another">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="scheduleid" TYPE="int" LENGTH="10" NOTNULL="true" COMMENT="The schedule entry being covered"/>
+        <FIELD NAME="originaluserid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="substituserid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="subdate" TYPE="int" LENGTH="10" NOTNULL="true" COMMENT="The specific date of the substitution"/>
+        <FIELD NAME="reason" TYPE="text" NOTNULL="false"/>
+        <FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="scheduleid_fk" TYPE="foreign" FIELDS="scheduleid" REFTABLE="local_meetinghouse_hub_schedule" REFFIELDS="id"/>
+        <KEY NAME="originaluserid_fk" TYPE="foreign" FIELDS="originaluserid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="substituserid_fk" TYPE="foreign" FIELDS="substituserid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="subdate_idx" UNIQUE="false" FIELDS="subdate"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_hub_pd" COMMENT="Professional development activity log">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="title" TYPE="char" LENGTH="255" NOTNULL="true"/>
+        <FIELD NAME="pdtype" TYPE="char" LENGTH="50" NOTNULL="true" COMMENT="workshop, course, conference, selfstudy, webinar, other"/>
+        <FIELD NAME="provider" TYPE="char" LENGTH="255" NOTNULL="false" COMMENT="Institution or provider name"/>
+        <FIELD NAME="description" TYPE="text" NOTNULL="false"/>
+        <FIELD NAME="hours" TYPE="number" LENGTH="6" DECIMALS="2" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="startdate" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="enddate" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="pending" COMMENT="pending, approved, rejected"/>
+        <FIELD NAME="reviewedby" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="reviewedon" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="certfileid" TYPE="int" LENGTH="10" NOTNULL="false" COMMENT="Moodle file ID for certificate"/>
+        <FIELD NAME="externalurl" TYPE="char" LENGTH="1333" NOTNULL="false" COMMENT="Link to external certificate or course"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="userid_fk" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="userid_status_idx" UNIQUE="false" FIELDS="userid, status"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_hub_pd_targets" COMMENT="Annual PD hour targets per contract type">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="contracttype" TYPE="char" LENGTH="20" NOTNULL="true"/>
+        <FIELD NAME="year" TYPE="int" LENGTH="4" NOTNULL="true"/>
+        <FIELD NAME="targethours" TYPE="number" LENGTH="6" DECIMALS="2" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="type_year_uniq" UNIQUE="true" FIELDS="contracttype, year"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_hub_campuses" COMMENT="Campus definitions">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="100" NOTNULL="true"/>
+        <FIELD NAME="shortname" TYPE="char" LENGTH="20" NOTNULL="true"/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="tenantid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="local_meetinghouse_transcript_tenants.id of the school that owns this row; 0 = shared by every school. No FK, the transcript plugin may be absent"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="tenantid_idx" UNIQUE="false" FIELDS="tenantid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_hub_buildings" COMMENT="Building definitions per campus">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="campusid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="100" NOTNULL="true"/>
+        <FIELD NAME="ismock" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="campusid_fk" TYPE="foreign" FIELDS="campusid" REFTABLE="local_meetinghouse_hub_campuses" REFFIELDS="id"/>
+      </KEYS>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_hub_rooms" COMMENT="Room definitions per building">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="buildingid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="100" NOTNULL="true"/>
+        <FIELD NAME="floor" TYPE="char" LENGTH="20" NOTNULL="false"/>
+        <FIELD NAME="capacity" TYPE="int" LENGTH="4" NOTNULL="false"/>
+        <FIELD NAME="roomtype" TYPE="char" LENGTH="50" NOTNULL="true" DEFAULT="classroom" COMMENT="classroom, lab, office, meeting, other"/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="buildingid_fk" TYPE="foreign" FIELDS="buildingid" REFTABLE="local_meetinghouse_hub_buildings" REFFIELDS="id"/>
+      </KEYS>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_hub_classes" COMMENT="Class: links group to shift, room, date range">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="shiftid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="campusid" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="buildingid" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="roomid" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="attendanceid" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="startdate" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="enddate" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="active" COMMENT="active, ended"/>
+        <FIELD NAME="branchid" TYPE="int" LENGTH="10" NOTNULL="false" COMMENT="local_meetinghouse_hub_branches.id, null on tenants without branches"/>
+        <FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="ismock" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="courseid_fk" TYPE="foreign" FIELDS="courseid" REFTABLE="course" REFFIELDS="id"/>
+        <KEY NAME="groupid_fk" TYPE="foreign" FIELDS="groupid" REFTABLE="groups" REFFIELDS="id"/>
+        <KEY NAME="shiftid_fk" TYPE="foreign" FIELDS="shiftid" REFTABLE="local_meetinghouse_hub_shifts" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="status_idx" UNIQUE="false" FIELDS="status"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_hub_requests" COMMENT="Teacher-submitted requests for attendance adjustments and behavior entry removals">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" COMMENT="Teacher who submitted the request"/>
+        <FIELD NAME="requesttype" TYPE="char" LENGTH="40" NOTNULL="true" COMMENT="attendance_adjust | behavior_remove"/>
+        <FIELD NAME="targetid" TYPE="int" LENGTH="10" NOTNULL="true" COMMENT="PK of the target attendance or behavior record"/>
+        <FIELD NAME="targetcontext" TYPE="text" NOTNULL="false" COMMENT="JSON snapshot of the target at request time"/>
+        <FIELD NAME="requestedchange" TYPE="char" LENGTH="20" NOTNULL="false" COMMENT="For attendance: P|A|L|E. Empty for removals."/>
+        <FIELD NAME="reason" TYPE="text" NOTNULL="true"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="pending" COMMENT="pending, approved, rejected, cancelled"/>
+        <FIELD NAME="reviewedby" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="reviewedon" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="reviewnotes" TYPE="text" NOTNULL="false"/>
+        <FIELD NAME="appliedat" TYPE="int" LENGTH="10" NOTNULL="false" COMMENT="When the change was applied to the target"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="userid_fk" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="status_idx" UNIQUE="false" FIELDS="status"/>
+        <INDEX NAME="type_status_idx" UNIQUE="false" FIELDS="requesttype, status"/>
+        <INDEX NAME="user_created_idx" UNIQUE="false" FIELDS="userid, timecreated"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_hub_coverage" COMMENT="Approved class coverage assignments (one-off substitutions)">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="requesterid" TYPE="int" LENGTH="10" NOTNULL="true" COMMENT="Teacher who needed coverage"/>
+        <FIELD NAME="coveredby" TYPE="int" LENGTH="10" NOTNULL="true" COMMENT="Teacher covering the classes"/>
+        <FIELD NAME="coveragedate" TYPE="int" LENGTH="10" NOTNULL="true" COMMENT="Midnight timestamp of the covered date"/>
+        <FIELD NAME="requestid" TYPE="int" LENGTH="10" NOTNULL="false" COMMENT="FK to local_meetinghouse_hub_requests row"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="requesterid_fk" TYPE="foreign" FIELDS="requesterid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="coveredby_fk" TYPE="foreign" FIELDS="coveredby" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="coveredby_date_idx" UNIQUE="false" FIELDS="coveredby, coveragedate"/>
+        <INDEX NAME="requester_date_idx" UNIQUE="false" FIELDS="requesterid, coveragedate"/>
+      </INDEXES>
+    </TABLE>
+
+
+    <TABLE NAME="local_meetinghouse_hub_branches" COMMENT="Organizational branches; top of the branch, client, program, cohort hierarchy.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="shortname" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="description" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="tenantid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="local_meetinghouse_transcript_tenants.id of the school that owns this row; 0 = shared by every school. No FK, the transcript plugin may be absent"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="tenantid_idx" UNIQUE="false" FIELDS="tenantid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_hub_clients" COMMENT="Clients under each branch.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="branchid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="shortname" TYPE="char" LENGTH="50" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="contactname" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="contactemail" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="notes" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="ismock" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="branchid_fk" TYPE="foreign" FIELDS="branchid" REFTABLE="local_meetinghouse_hub_branches" REFFIELDS="id"/>
+      </KEYS>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_hub_portfolios" COMMENT="Named portfolios grouping programs under a client.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="clientid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="shortname" TYPE="char" LENGTH="50" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="clientid_fk" TYPE="foreign" FIELDS="clientid" REFTABLE="local_meetinghouse_hub_clients" REFFIELDS="id"/>
+      </KEYS>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_hub_programs" COMMENT="Programs within a client portfolio; linked to Moodle cohort.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="clientid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="portfolioid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="cohortid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="programtype" TYPE="char" LENGTH="50" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="active" SEQUENCE="false"/>
+        <FIELD NAME="startdate" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="enddate" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="notes" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="clientid_fk" TYPE="foreign" FIELDS="clientid" REFTABLE="local_meetinghouse_hub_clients" REFFIELDS="id"/>
+        <KEY NAME="portfolioid_fk" TYPE="foreign" FIELDS="portfolioid" REFTABLE="local_meetinghouse_hub_portfolios" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="status_idx" UNIQUE="false" FIELDS="status"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_hub_cohort_mock" COMMENT="Cohort-level mock flag (since {cohort} is Moodle core, we keep this in a sidecar table).">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="cohortid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="cohortid_fk" TYPE="foreign-unique" FIELDS="cohortid" REFTABLE="cohort" REFFIELDS="id"/>
+      </KEYS>
+    </TABLE>
+  </TABLES>
+</XMLDB>

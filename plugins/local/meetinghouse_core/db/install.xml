@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<XMLDB PATH="local/meetinghouse_core/db" VERSION="20260417" COMMENT="XMLDB file for local_meetinghouse_core"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
+>
+  <TABLES>
+    <TABLE NAME="local_meetinghouse_core_institution" COMMENT="Singleton-ish: one row per install representing the hosting institution.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="shortname" TYPE="char" LENGTH="50" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="type_key" TYPE="char" LENGTH="50" NOTNULL="true" SEQUENCE="false" COMMENT="university|trainingcenter|company|government|mixed"/>
+        <FIELD NAME="logo_url" TYPE="char" LENGTH="500" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="primary_color" TYPE="char" LENGTH="7" NOTNULL="false" SEQUENCE="false" COMMENT="hex color with leading hash"/>
+        <FIELD NAME="timezone" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="default_language" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Moodle UI language code"/>
+        <FIELD NAME="default_native_language" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="ISO 639-1 code for student native language default"/>
+        <FIELD NAME="show_native_name_field" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false"/>
+        <FIELD NAME="placement_course_shortname" TYPE="char" LENGTH="100" NOTNULL="false" DEFAULT="GEN-ENG-PT" SEQUENCE="false"/>
+        <FIELD NAME="settings_json" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="feature toggles and other JSON settings"/>
+        <FIELD NAME="setup_completed" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="shortname" UNIQUE="true" FIELDS="shortname"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_core_division_types" COMMENT="Vocabulary of division types per institution (e.g., college, department, branch).">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="institution_id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="typekey" TYPE="char" LENGTH="50" NOTNULL="true" SEQUENCE="false" COMMENT="machine identifier, e.g., college"/>
+        <FIELD NAME="label" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="label_plural" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="institution_fk" TYPE="foreign" FIELDS="institution_id" REFTABLE="local_meetinghouse_core_institution" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="institution_typekey" UNIQUE="true" FIELDS="institution_id, typekey"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_core_divisions" COMMENT="Recursive n-level division tree under the institution.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="institution_id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="parent_id" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="null for root divisions"/>
+        <FIELD NAME="type_id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="shortname" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="idnumber" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false" COMMENT="optional external reference"/>
+        <FIELD NAME="description" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="settings_json" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="path" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="materialized path, slash-separated ids"/>
+        <FIELD NAME="depth" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="institution_fk" TYPE="foreign" FIELDS="institution_id" REFTABLE="local_meetinghouse_core_institution" REFFIELDS="id"/>
+        <KEY NAME="parent_fk" TYPE="foreign" FIELDS="parent_id" REFTABLE="local_meetinghouse_core_divisions" REFFIELDS="id"/>
+        <KEY NAME="type_fk" TYPE="foreign" FIELDS="type_id" REFTABLE="local_meetinghouse_core_division_types" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="inst_parent" UNIQUE="false" FIELDS="institution_id, parent_id"/>
+        <INDEX NAME="path_idx" UNIQUE="false" FIELDS="path"/>
+        <INDEX NAME="shortname_idx" UNIQUE="false" FIELDS="shortname"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_core_division_users" COMMENT="Role assignments at division nodes. Cascade to all descendants.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="division_id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="roleid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="standard Moodle role id"/>
+        <FIELD NAME="timeassigned" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="division_fk" TYPE="foreign" FIELDS="division_id" REFTABLE="local_meetinghouse_core_divisions" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="division_user_role" UNIQUE="true" FIELDS="division_id, userid, roleid"/>
+        <INDEX NAME="userid_idx" UNIQUE="false" FIELDS="userid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_core_learner_types" COMMENT="Learner type templates defining profile fields and sub-classification rules.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="institution_id" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="null for system types, set for custom types"/>
+        <FIELD NAME="typekey" TYPE="char" LENGTH="50" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="label" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="description" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="profile_field_template_json" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="sub_classification_rules_json" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="is_system" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="institution_fk" TYPE="foreign" FIELDS="institution_id" REFTABLE="local_meetinghouse_core_institution" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="typekey_idx" UNIQUE="false" FIELDS="typekey"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_core_clients" COMMENT="Contract or service entities attached to a division node, with assigned learner type.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="division_id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="learner_type_id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="shortname" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="idnumber" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="description" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="contract_start" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="contract_end" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="default_native_language" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="overrides institution default for this client's students"/>
+        <FIELD NAME="settings_json" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="active" SEQUENCE="false" COMMENT="active|inactive|archived"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="division_fk" TYPE="foreign" FIELDS="division_id" REFTABLE="local_meetinghouse_core_divisions" REFFIELDS="id"/>
+        <KEY NAME="learner_type_fk" TYPE="foreign" FIELDS="learner_type_id" REFTABLE="local_meetinghouse_core_learner_types" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="shortname_idx" UNIQUE="false" FIELDS="shortname"/>
+        <INDEX NAME="status_idx" UNIQUE="false" FIELDS="status"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_core_cohorts" COMMENT="Extends Moodle cohorts with client reference, program metadata, grade category link.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="cohortid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="FK to mdl_cohort"/>
+        <FIELD NAME="client_id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="program_key" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="program_label" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="start_date" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="end_date" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="linked_grade_category_id" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="FK to mdl_grade_categories"/>
+        <FIELD NAME="fallback_to_course_total" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false"/>
+        <FIELD NAME="settings_json" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="cohort_fk_unique" TYPE="foreign-unique" FIELDS="cohortid" REFTABLE="cohort" REFFIELDS="id"/>
+        <KEY NAME="client_fk" TYPE="foreign" FIELDS="client_id" REFTABLE="local_meetinghouse_core_clients" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="program_key_idx" UNIQUE="false" FIELDS="program_key"/>
+      </INDEXES>
+    </TABLE>
+  </TABLES>
+</XMLDB>

@@ -1,0 +1,472 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    NELT Meetinghouse Suite - smoke-test question bank
+
+    10 synthetic items covering CEFR A1 through B2+ (2 per band).
+    Not intended for real-world placement. Used only to verify
+    end-to-end pipeline: import, IRT parsing, adaptive selection,
+    theta estimation, CEFR mapping, placement review.
+
+    All items are multichoice, 4 options, A-position correct
+    rotated across items to exercise the answer-position balance
+    check in the validator. Real banks should follow the item-
+    writing guidance in mod/mhcat/docs/item-bank-format.md.
+-->
+<quiz>
+
+  <question type="category">
+    <category><text>$course$/top/Smoke Test</text></category>
+    <info format="html"><text>Smoke-test items for pipeline verification.</text></info>
+  </question>
+
+  <question type="multichoice">
+    <name><text>Smoke 01 A1 Grammar</text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>She ___ a teacher.</p>]]></text>
+    </questiontext>
+    <generalfeedback format="html">
+      <text><![CDATA[b=-3.00, a=0.85 | CEFR: A1 | GSE: 22 | Grammar]]></text>
+    </generalfeedback>
+    <defaultgrade>1.0000000</defaultgrade>
+    <penalty>0.3333333</penalty>
+    <hidden>0</hidden>
+    <idnumber></idnumber>
+    <single>true</single>
+    <shuffleanswers>true</shuffleanswers>
+    <answernumbering>abc</answernumbering>
+    <showstandardinstruction>1</showstandardinstruction>
+    <correctfeedback format="html"><text>Correct.</text></correctfeedback>
+    <partiallycorrectfeedback format="html"><text>Partial.</text></partiallycorrectfeedback>
+    <incorrectfeedback format="html"><text>Incorrect.</text></incorrectfeedback>
+    <shownumcorrect/>
+    <answer fraction="100" format="html">
+      <text><![CDATA[is]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[are]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[am]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[be]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <tags>
+      <tag><text>cefr:A1</text></tag>
+      <tag><text>gse:22</text></tag>
+      <tag><text>skill:Grammar</text></tag>
+      <tag><text>irt_b:-3.00</text></tag>
+      <tag><text>irt_a:0.85</text></tag>
+    </tags>
+  </question>
+
+  <question type="multichoice">
+    <name><text>Smoke 02 A1 Vocabulary</text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>The opposite of 'hot' is ___.</p>]]></text>
+    </questiontext>
+    <generalfeedback format="html">
+      <text><![CDATA[b=-2.80, a=0.90 | CEFR: A1 | GSE: 24 | Vocabulary]]></text>
+    </generalfeedback>
+    <defaultgrade>1.0000000</defaultgrade>
+    <penalty>0.3333333</penalty>
+    <hidden>0</hidden>
+    <idnumber></idnumber>
+    <single>true</single>
+    <shuffleanswers>true</shuffleanswers>
+    <answernumbering>abc</answernumbering>
+    <showstandardinstruction>1</showstandardinstruction>
+    <correctfeedback format="html"><text>Correct.</text></correctfeedback>
+    <partiallycorrectfeedback format="html"><text>Partial.</text></partiallycorrectfeedback>
+    <incorrectfeedback format="html"><text>Incorrect.</text></incorrectfeedback>
+    <shownumcorrect/>
+    <answer fraction="0" format="html">
+      <text><![CDATA[warm]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="100" format="html">
+      <text><![CDATA[cold]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[cool]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[dry]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <tags>
+      <tag><text>cefr:A1</text></tag>
+      <tag><text>gse:24</text></tag>
+      <tag><text>skill:Vocabulary</text></tag>
+      <tag><text>irt_b:-2.80</text></tag>
+      <tag><text>irt_a:0.90</text></tag>
+    </tags>
+  </question>
+
+  <question type="multichoice">
+    <name><text>Smoke 03 A2 Grammar</text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>I ___ to the cinema last week.</p>]]></text>
+    </questiontext>
+    <generalfeedback format="html">
+      <text><![CDATA[b=-1.50, a=1.00 | CEFR: A2 | GSE: 30 | Grammar]]></text>
+    </generalfeedback>
+    <defaultgrade>1.0000000</defaultgrade>
+    <penalty>0.3333333</penalty>
+    <hidden>0</hidden>
+    <idnumber></idnumber>
+    <single>true</single>
+    <shuffleanswers>true</shuffleanswers>
+    <answernumbering>abc</answernumbering>
+    <showstandardinstruction>1</showstandardinstruction>
+    <correctfeedback format="html"><text>Correct.</text></correctfeedback>
+    <partiallycorrectfeedback format="html"><text>Partial.</text></partiallycorrectfeedback>
+    <incorrectfeedback format="html"><text>Incorrect.</text></incorrectfeedback>
+    <shownumcorrect/>
+    <answer fraction="0" format="html">
+      <text><![CDATA[go]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[gone]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="100" format="html">
+      <text><![CDATA[went]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[going]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <tags>
+      <tag><text>cefr:A2</text></tag>
+      <tag><text>gse:30</text></tag>
+      <tag><text>skill:Grammar</text></tag>
+      <tag><text>irt_b:-1.50</text></tag>
+      <tag><text>irt_a:1.00</text></tag>
+    </tags>
+  </question>
+
+  <question type="multichoice">
+    <name><text>Smoke 04 A2 Vocabulary</text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>My sister works in a hospital. She is a ___.</p>]]></text>
+    </questiontext>
+    <generalfeedback format="html">
+      <text><![CDATA[b=-1.20, a=0.95 | CEFR: A2 | GSE: 32 | Vocabulary]]></text>
+    </generalfeedback>
+    <defaultgrade>1.0000000</defaultgrade>
+    <penalty>0.3333333</penalty>
+    <hidden>0</hidden>
+    <idnumber></idnumber>
+    <single>true</single>
+    <shuffleanswers>true</shuffleanswers>
+    <answernumbering>abc</answernumbering>
+    <showstandardinstruction>1</showstandardinstruction>
+    <correctfeedback format="html"><text>Correct.</text></correctfeedback>
+    <partiallycorrectfeedback format="html"><text>Partial.</text></partiallycorrectfeedback>
+    <incorrectfeedback format="html"><text>Incorrect.</text></incorrectfeedback>
+    <shownumcorrect/>
+    <answer fraction="0" format="html">
+      <text><![CDATA[teacher]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[engineer]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[lawyer]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="100" format="html">
+      <text><![CDATA[nurse]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <tags>
+      <tag><text>cefr:A2</text></tag>
+      <tag><text>gse:32</text></tag>
+      <tag><text>skill:Vocabulary</text></tag>
+      <tag><text>irt_b:-1.20</text></tag>
+      <tag><text>irt_a:0.95</text></tag>
+    </tags>
+  </question>
+
+  <question type="multichoice">
+    <name><text>Smoke 05 B1 Grammar</text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>If I ___ more time, I would learn a new language.</p>]]></text>
+    </questiontext>
+    <generalfeedback format="html">
+      <text><![CDATA[b=0.00, a=1.10 | CEFR: B1 | GSE: 43 | Grammar]]></text>
+    </generalfeedback>
+    <defaultgrade>1.0000000</defaultgrade>
+    <penalty>0.3333333</penalty>
+    <hidden>0</hidden>
+    <idnumber></idnumber>
+    <single>true</single>
+    <shuffleanswers>true</shuffleanswers>
+    <answernumbering>abc</answernumbering>
+    <showstandardinstruction>1</showstandardinstruction>
+    <correctfeedback format="html"><text>Correct.</text></correctfeedback>
+    <partiallycorrectfeedback format="html"><text>Partial.</text></partiallycorrectfeedback>
+    <incorrectfeedback format="html"><text>Incorrect.</text></incorrectfeedback>
+    <shownumcorrect/>
+    <answer fraction="100" format="html">
+      <text><![CDATA[had]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[have]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[would have]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[have had]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <tags>
+      <tag><text>cefr:B1</text></tag>
+      <tag><text>gse:43</text></tag>
+      <tag><text>skill:Grammar</text></tag>
+      <tag><text>irt_b:0.00</text></tag>
+      <tag><text>irt_a:1.10</text></tag>
+    </tags>
+  </question>
+
+  <question type="multichoice">
+    <name><text>Smoke 06 B1 Vocabulary</text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>The meeting was ___ because the manager was ill.</p>]]></text>
+    </questiontext>
+    <generalfeedback format="html">
+      <text><![CDATA[b=0.30, a=1.05 | CEFR: B1 | GSE: 45 | Vocabulary]]></text>
+    </generalfeedback>
+    <defaultgrade>1.0000000</defaultgrade>
+    <penalty>0.3333333</penalty>
+    <hidden>0</hidden>
+    <idnumber></idnumber>
+    <single>true</single>
+    <shuffleanswers>true</shuffleanswers>
+    <answernumbering>abc</answernumbering>
+    <showstandardinstruction>1</showstandardinstruction>
+    <correctfeedback format="html"><text>Correct.</text></correctfeedback>
+    <partiallycorrectfeedback format="html"><text>Partial.</text></partiallycorrectfeedback>
+    <incorrectfeedback format="html"><text>Incorrect.</text></incorrectfeedback>
+    <shownumcorrect/>
+    <answer fraction="0" format="html">
+      <text><![CDATA[arrived]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="100" format="html">
+      <text><![CDATA[cancelled]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[attended]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[opened]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <tags>
+      <tag><text>cefr:B1</text></tag>
+      <tag><text>gse:45</text></tag>
+      <tag><text>skill:Vocabulary</text></tag>
+      <tag><text>irt_b:0.30</text></tag>
+      <tag><text>irt_a:1.05</text></tag>
+    </tags>
+  </question>
+
+  <question type="multichoice">
+    <name><text>Smoke 07 B2 Grammar</text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>She insisted that he ___ the truth about the incident.</p>]]></text>
+    </questiontext>
+    <generalfeedback format="html">
+      <text><![CDATA[b=1.40, a=1.20 | CEFR: B2 | GSE: 55 | Grammar]]></text>
+    </generalfeedback>
+    <defaultgrade>1.0000000</defaultgrade>
+    <penalty>0.3333333</penalty>
+    <hidden>0</hidden>
+    <idnumber></idnumber>
+    <single>true</single>
+    <shuffleanswers>true</shuffleanswers>
+    <answernumbering>abc</answernumbering>
+    <showstandardinstruction>1</showstandardinstruction>
+    <correctfeedback format="html"><text>Correct.</text></correctfeedback>
+    <partiallycorrectfeedback format="html"><text>Partial.</text></partiallycorrectfeedback>
+    <incorrectfeedback format="html"><text>Incorrect.</text></incorrectfeedback>
+    <shownumcorrect/>
+    <answer fraction="0" format="html">
+      <text><![CDATA[tells]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[told]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="100" format="html">
+      <text><![CDATA[tell]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[telling]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <tags>
+      <tag><text>cefr:B2</text></tag>
+      <tag><text>gse:55</text></tag>
+      <tag><text>skill:Grammar</text></tag>
+      <tag><text>irt_b:1.40</text></tag>
+      <tag><text>irt_a:1.20</text></tag>
+    </tags>
+  </question>
+
+  <question type="multichoice">
+    <name><text>Smoke 08 B2 Vocabulary</text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Despite the ___ in technology, many rural areas still lack reliable internet.</p>]]></text>
+    </questiontext>
+    <generalfeedback format="html">
+      <text><![CDATA[b=1.70, a=1.15 | CEFR: B2 | GSE: 58 | Vocabulary]]></text>
+    </generalfeedback>
+    <defaultgrade>1.0000000</defaultgrade>
+    <penalty>0.3333333</penalty>
+    <hidden>0</hidden>
+    <idnumber></idnumber>
+    <single>true</single>
+    <shuffleanswers>true</shuffleanswers>
+    <answernumbering>abc</answernumbering>
+    <showstandardinstruction>1</showstandardinstruction>
+    <correctfeedback format="html"><text>Correct.</text></correctfeedback>
+    <partiallycorrectfeedback format="html"><text>Partial.</text></partiallycorrectfeedback>
+    <incorrectfeedback format="html"><text>Incorrect.</text></incorrectfeedback>
+    <shownumcorrect/>
+    <answer fraction="0" format="html">
+      <text><![CDATA[advantages]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[adventures]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[announcements]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="100" format="html">
+      <text><![CDATA[advances]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <tags>
+      <tag><text>cefr:B2</text></tag>
+      <tag><text>gse:58</text></tag>
+      <tag><text>skill:Vocabulary</text></tag>
+      <tag><text>irt_b:1.70</text></tag>
+      <tag><text>irt_a:1.15</text></tag>
+    </tags>
+  </question>
+
+  <question type="multichoice">
+    <name><text>Smoke 09 B2+ Grammar</text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Had I ___ of the delay earlier, I would have changed my plans.</p>]]></text>
+    </questiontext>
+    <generalfeedback format="html">
+      <text><![CDATA[b=2.20, a=1.10 | CEFR: B2+ | GSE: 62 | Grammar]]></text>
+    </generalfeedback>
+    <defaultgrade>1.0000000</defaultgrade>
+    <penalty>0.3333333</penalty>
+    <hidden>0</hidden>
+    <idnumber></idnumber>
+    <single>true</single>
+    <shuffleanswers>true</shuffleanswers>
+    <answernumbering>abc</answernumbering>
+    <showstandardinstruction>1</showstandardinstruction>
+    <correctfeedback format="html"><text>Correct.</text></correctfeedback>
+    <partiallycorrectfeedback format="html"><text>Partial.</text></partiallycorrectfeedback>
+    <incorrectfeedback format="html"><text>Incorrect.</text></incorrectfeedback>
+    <shownumcorrect/>
+    <answer fraction="100" format="html">
+      <text><![CDATA[known]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[knew]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[know]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[knowing]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <tags>
+      <tag><text>cefr:B2+</text></tag>
+      <tag><text>gse:62</text></tag>
+      <tag><text>skill:Grammar</text></tag>
+      <tag><text>irt_b:2.20</text></tag>
+      <tag><text>irt_a:1.10</text></tag>
+    </tags>
+  </question>
+
+  <question type="multichoice">
+    <name><text>Smoke 10 B2+ Vocabulary</text></name>
+    <questiontext format="html">
+      <text><![CDATA[<p>The policy was met with widespread ___ from both ends of the political spectrum.</p>]]></text>
+    </questiontext>
+    <generalfeedback format="html">
+      <text><![CDATA[b=2.40, a=1.05 | CEFR: B2+ | GSE: 64 | Vocabulary]]></text>
+    </generalfeedback>
+    <defaultgrade>1.0000000</defaultgrade>
+    <penalty>0.3333333</penalty>
+    <hidden>0</hidden>
+    <idnumber></idnumber>
+    <single>true</single>
+    <shuffleanswers>true</shuffleanswers>
+    <answernumbering>abc</answernumbering>
+    <showstandardinstruction>1</showstandardinstruction>
+    <correctfeedback format="html"><text>Correct.</text></correctfeedback>
+    <partiallycorrectfeedback format="html"><text>Partial.</text></partiallycorrectfeedback>
+    <incorrectfeedback format="html"><text>Incorrect.</text></incorrectfeedback>
+    <shownumcorrect/>
+    <answer fraction="0" format="html">
+      <text><![CDATA[sceptic]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="100" format="html">
+      <text><![CDATA[skepticism]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[skeptical]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <answer fraction="0" format="html">
+      <text><![CDATA[skeptic]]></text>
+      <feedback format="html"><text></text></feedback>
+    </answer>
+    <tags>
+      <tag><text>cefr:B2+</text></tag>
+      <tag><text>gse:64</text></tag>
+      <tag><text>skill:Vocabulary</text></tag>
+      <tag><text>irt_b:2.40</text></tag>
+      <tag><text>irt_a:1.05</text></tag>
+    </tags>
+  </question>
+
+</quiz>

@@ -1,0 +1,215 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/examreview/admin
+
+    Admin-tier exam psychometrics report.
+
+    Information rule: this is the privileged tier - shows what the lower
+    three tiers must NEVER see. Item-level facility, discrimination,
+    ceiling flags, suspected-miskey flags, KR-20, full LLM operational
+    analysis. Restricted to manager archetype via require_capability.
+
+    Context shape - see report_renderer::admin_payload for full list.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "n_attempters": 40,
+        "n_items": 50,
+        "mean_pct": "68.2",
+        "sd_pct": "12.4",
+        "mean_score": "34.1",
+        "max_possible": 50,
+        "kr20": "0.84",
+        "kr20_band": "good",
+        "has_flagged": true,
+        "n_flagged": 1,
+        "timing_available": true,
+        "flagged_items": [
+            {
+                "name": "Q07",
+                "n": 40,
+                "facility": "12.5",
+                "discrimination": "-0.10",
+                "has_timing": true,
+                "mean_secs": 48,
+                "is_miskey": true,
+                "is_floor": false,
+                "is_lowdisc": false,
+                "flags_text": "Suspected miskey"
+            }
+        ],
+        "n_clean": 1,
+        "clean_items": [
+            {
+                "name": "Q01",
+                "n": 40,
+                "facility": "77.5",
+                "discrimination": "0.35",
+                "has_timing": true,
+                "mean_secs": 31
+            }
+        ],
+        "gen_url": "https://example.com/local/meetinghouse_transcript/admin_exam_psychometrics.php?quizid=1&gen=1",
+        "has_commentary": true,
+        "commentary": {
+            "summary": "The exam performed as expected.",
+            "reliability_assessment": "Reliability is good for a classroom test.",
+            "flagged_items": [
+                {
+                    "name": "Q07",
+                    "issue": "Suspected miskey.",
+                    "recommendation": "Check the answer key."
+                }
+            ],
+            "recommendations": [
+                "Review Q07 before the next administration."
+            ]
+        }
+    }
+}}
+<div class="local-transcript-examrev-admin">
+
+    <div class="row g-2 mb-4">
+        <div class="col-sm-3">
+            <div class="card h-100"><div class="card-body py-2 px-3">
+                <div class="text-muted small">{{#str}}examrev_tpl_attempters, local_meetinghouse_transcript{{/str}}</div>
+                <div class="h5 mb-0">{{n_attempters}}</div>
+            </div></div>
+        </div>
+        <div class="col-sm-3">
+            <div class="card h-100"><div class="card-body py-2 px-3">
+                <div class="text-muted small">{{#str}}examrev_tpl_items, local_meetinghouse_transcript{{/str}}</div>
+                <div class="h5 mb-0">{{n_items}}</div>
+            </div></div>
+        </div>
+        <div class="col-sm-3">
+            <div class="card h-100"><div class="card-body py-2 px-3">
+                <div class="text-muted small">{{#str}}examrev_tpl_mean_sd, local_meetinghouse_transcript{{/str}}</div>
+                <div class="h5 mb-0">{{mean_pct}}% &plusmn; {{sd_pct}}%</div>
+                <div class="text-muted small">{{mean_score}} / {{max_possible}}</div>
+            </div></div>
+        </div>
+        <div class="col-sm-3">
+            <div class="card h-100"><div class="card-body py-2 px-3">
+                <div class="text-muted small">{{#str}}examrev_tpl_kr20, local_meetinghouse_transcript{{/str}}</div>
+                <div class="h5 mb-0">{{kr20}}</div>
+                <div class="text-muted small text-capitalize">{{kr20_band}}</div>
+            </div></div>
+        </div>
+    </div>
+
+    {{#has_flagged}}
+    <h5 class="mb-2">{{#str}}examrev_tpl_items_flagged_heading, local_meetinghouse_transcript, {{n_flagged}}{{/str}}</h5>
+    <p class="text-muted small mb-2">
+        {{#str}}examrev_tpl_items_flagged_intro, local_meetinghouse_transcript{{/str}}
+    </p>
+    <table class="table table-sm mb-4">
+        <thead>
+            <tr class="text-muted small">
+                <th>{{#str}}examrev_tpl_col_item, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_col_n, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_items_col_facility, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_items_col_disc, local_meetinghouse_transcript{{/str}}</th>
+                {{#timing_available}}<th class="text-end">{{#str}}examrev_tpl_items_col_meantime, local_meetinghouse_transcript{{/str}}</th>{{/timing_available}}
+                <th>{{#str}}examrev_tpl_items_col_flags, local_meetinghouse_transcript{{/str}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#flagged_items}}
+            <tr>
+                <td><span class="font-monospace small">{{name}}</span></td>
+                <td class="text-end small">{{n}}</td>
+                <td class="text-end small">{{facility}}%</td>
+                <td class="text-end small">{{discrimination}}</td>
+                {{#timing_available}}<td class="text-end small">{{#has_timing}}{{#str}}examrev_tpl_secs, local_meetinghouse_transcript, {{mean_secs}}{{/str}}{{/has_timing}}{{^has_timing}}-{{/has_timing}}</td>{{/timing_available}}
+                <td class="small {{#is_miskey}}text-danger fw-medium{{/is_miskey}}{{#is_floor}}text-danger{{/is_floor}}{{#is_lowdisc}}text-warning{{/is_lowdisc}}">{{flags_text}}</td>
+            </tr>
+            {{/flagged_items}}
+        </tbody>
+    </table>
+    {{/has_flagged}}
+
+    <h5 class="mb-2">{{#str}}examrev_tpl_items_clean_heading, local_meetinghouse_transcript, {{n_clean}}{{/str}}</h5>
+    <p class="text-muted small mb-2">
+        {{#str}}examrev_tpl_items_clean_intro, local_meetinghouse_transcript{{/str}}
+    </p>
+    <details class="mb-4">
+        <summary class="small text-muted" style="cursor: pointer;">{{#str}}examrev_tpl_items_clean_show, local_meetinghouse_transcript{{/str}}</summary>
+        <table class="table table-sm mt-2">
+            <thead>
+                <tr class="text-muted small">
+                    <th>{{#str}}examrev_tpl_col_item, local_meetinghouse_transcript{{/str}}</th>
+                    <th class="text-end">{{#str}}examrev_tpl_col_n, local_meetinghouse_transcript{{/str}}</th>
+                    <th class="text-end">{{#str}}examrev_tpl_items_col_facility, local_meetinghouse_transcript{{/str}}</th>
+                    <th class="text-end">{{#str}}examrev_tpl_items_col_disc, local_meetinghouse_transcript{{/str}}</th>
+                    {{#timing_available}}<th class="text-end">{{#str}}examrev_tpl_items_col_meantime, local_meetinghouse_transcript{{/str}}</th>{{/timing_available}}
+                </tr>
+            </thead>
+            <tbody>
+                {{#clean_items}}
+                <tr>
+                    <td><span class="font-monospace small">{{name}}</span></td>
+                    <td class="text-end small">{{n}}</td>
+                    <td class="text-end small">{{facility}}%</td>
+                    <td class="text-end small">{{discrimination}}</td>
+                    {{#timing_available}}<td class="text-end small">{{#has_timing}}{{#str}}examrev_tpl_secs, local_meetinghouse_transcript, {{mean_secs}}{{/str}}{{/has_timing}}{{^has_timing}}-{{/has_timing}}</td>{{/timing_available}}
+                </tr>
+                {{/clean_items}}
+            </tbody>
+        </table>
+    </details>
+
+    <div class="border rounded p-3 mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="mb-0">{{#str}}examrev_tpl_items_analysis_heading, local_meetinghouse_transcript{{/str}}</h5>
+            <a href="{{gen_url}}" class="btn btn-sm btn-outline-primary">{{#has_commentary}}{{#str}}examrev_tpl_regenerate, local_meetinghouse_transcript{{/str}}{{/has_commentary}}{{^has_commentary}}{{#str}}examrev_tpl_generate, local_meetinghouse_transcript{{/str}}{{/has_commentary}}</a>
+        </div>
+        {{#has_commentary}}
+            {{#commentary.summary}}<p>{{commentary.summary}}</p>{{/commentary.summary}}
+            {{#commentary.reliability_assessment}}
+                <h6 class="mt-3">{{#str}}examrev_tpl_items_reliability, local_meetinghouse_transcript{{/str}}</h6>
+                <p class="small">{{commentary.reliability_assessment}}</p>
+            {{/commentary.reliability_assessment}}
+            {{#commentary.flagged_items.0}}
+                <h6 class="mt-3">{{#str}}examrev_tpl_flagged_items, local_meetinghouse_transcript{{/str}}</h6>
+                <ul class="small">
+                    {{#commentary.flagged_items}}
+                    <li><span class="font-monospace">{{name}}</span> - <em>{{issue}}</em> {{recommendation}}</li>
+                    {{/commentary.flagged_items}}
+                </ul>
+            {{/commentary.flagged_items.0}}
+            {{#commentary.recommendations.0}}
+                <h6 class="mt-3">{{#str}}examrev_tpl_recommendations, local_meetinghouse_transcript{{/str}}</h6>
+                <ul class="small">
+                    {{#commentary.recommendations}}
+                    <li>{{.}}</li>
+                    {{/commentary.recommendations}}
+                </ul>
+            {{/commentary.recommendations.0}}
+        {{/has_commentary}}
+        {{^has_commentary}}
+            <p class="text-muted small mb-0">
+                {{#str}}examrev_tpl_items_nocommentary, local_meetinghouse_transcript{{/str}}
+            </p>
+        {{/has_commentary}}
+    </div>
+
+</div>

@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<XMLDB PATH="mod/mhcat/db" VERSION="2026100500" COMMENT="CAT Quiz database tables"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd">
+  <TABLES>
+
+    <TABLE NAME="mhcat" COMMENT="CAT Quiz activity instances">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="course" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Course ID"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Activity name"/>
+        <FIELD NAME="intro" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Activity description"/>
+        <FIELD NAME="introformat" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="questioncategoryid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Question bank category to draw items from"/>
+        <FIELD NAME="includesubcategories" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false"/>
+        <FIELD NAME="minitems" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="5" SEQUENCE="false"/>
+        <FIELD NAME="maxitems" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="40" SEQUENCE="false"/>
+        <FIELD NAME="sethreshold" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="0.30" SEQUENCE="false" DECIMALS="4" COMMENT="Standard error threshold to stop"/>
+        <FIELD NAME="startingtheta" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="0.00" SEQUENCE="false" DECIMALS="4"/>
+        <FIELD NAME="mintheta" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="-4.00" SEQUENCE="false" DECIMALS="4"/>
+        <FIELD NAME="maxtheta" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="4.00" SEQUENCE="false" DECIMALS="4"/>
+        <FIELD NAME="strandquotas" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Strand quotas CODE:N in order; empty means one pool"/>
+        <FIELD NAME="randomesque" TYPE="int" LENGTH="3" NOTNULL="true" DEFAULT="5" SEQUENCE="false" COMMENT="Top k for the random pick"/>
+        <FIELD NAME="reportceiling" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="B1, B2, C1, or empty for the full scale"/>
+        <FIELD NAME="effortscoring" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Leave rapid answers out of the score"/>
+        <FIELD NAME="strandcheck" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Show the strand check to staff"/>
+        <FIELD NAME="allowretakes" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="retakegapdays" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="30" SEQUENCE="false" COMMENT="Minimum days between sittings"/>
+        <FIELD NAME="attemptlabel" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Label for new attempts: entry, exit or empty"/>
+        <FIELD NAME="cefr_a1" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="-2.50" SEQUENCE="false" DECIMALS="4"/>
+        <FIELD NAME="cefr_a2" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="-1.50" SEQUENCE="false" DECIMALS="4"/>
+        <FIELD NAME="cefr_b1" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="-0.50" SEQUENCE="false" DECIMALS="4"/>
+        <FIELD NAME="cefr_b2" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="0.50" SEQUENCE="false" DECIMALS="4"/>
+        <FIELD NAME="cefr_c1" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="1.50" SEQUENCE="false" DECIMALS="4"/>
+        <FIELD NAME="quizpassword" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Access password"/>
+        <FIELD NAME="timelimit" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Time limit in seconds, 0=unlimited"/>
+        <FIELD NAME="timeopen" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Open time, 0=always"/>
+        <FIELD NAME="timeclose" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Close time, 0=never"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="course" UNIQUE="false" FIELDS="course"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="mhcat_items" COMMENT="IRT item parameters for questions">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="catquizid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="questionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Moodle question bank question ID"/>
+        <FIELD NAME="difficulty" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="0.00" SEQUENCE="false" DECIMALS="4" COMMENT="b parameter"/>
+        <FIELD NAME="discrimination" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="1.00" SEQUENCE="false" DECIMALS="4" COMMENT="a parameter"/>
+        <FIELD NAME="guessing" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="0.20" SEQUENCE="false" DECIMALS="4" COMMENT="c parameter"/>
+        <FIELD NAME="status" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="0=disabled, 1=active, 2=calibrating, 3=removed by hand"/>
+        <FIELD NAME="strand" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="Strand code, upper case"/>
+        <FIELD NAME="gse" TYPE="number" LENGTH="5" NOTNULL="false" DECIMALS="1" SEQUENCE="false" COMMENT="From the gse tag"/>
+        <FIELD NAME="bucket" TYPE="char" LENGTH="30" NOTNULL="false" SEQUENCE="false" COMMENT="From the bucket tag, display only"/>
+        <FIELD NAME="calibstatus" TYPE="char" LENGTH="30" NOTNULL="false" SEQUENCE="false" COMMENT="From the calibration_status tag or an upload"/>
+        <FIELD NAME="exposuregroup" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="From the exposure_group tag"/>
+        <FIELD NAME="passagekey" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false" COMMENT="passage tag or fp: fingerprint"/>
+        <FIELD NAME="wordcount" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Words in question and answers"/>
+        <FIELD NAME="irtsource" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="tags, feedback, gse, default or upload"/>
+        <FIELD NAME="timesadministered" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timescorrect" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="catquizid" TYPE="foreign" FIELDS="catquizid" REFTABLE="mhcat" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="questionid" UNIQUE="false" FIELDS="questionid"/>
+        <INDEX NAME="mhcat_question" UNIQUE="true" FIELDS="catquizid,questionid"/>
+        <INDEX NAME="catquizid_strand_status" UNIQUE="false" FIELDS="catquizid,strand,status"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="mhcat_attempts" COMMENT="Student CAT test attempts">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="catquizid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="currenttheta" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="0.00" SEQUENCE="false" DECIMALS="4"/>
+        <FIELD NAME="currentse" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="9.00" SEQUENCE="false" DECIMALS="4"/>
+        <FIELD NAME="itemsadministered" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="itemscorrect" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="currentitemid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Item on screen; kept at closing as the not-reached item"/>
+        <FIELD NAME="currentoptions" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false" COMMENT="Answer ids in display order"/>
+        <FIELD NAME="timeserved" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="When the current item was served"/>
+        <FIELD NAME="quotas" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Quota snapshot at start"/>
+        <FIELD NAME="calibrated" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 only if every scored item was calibrated"/>
+        <FIELD NAME="purpose" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="entry, exit or empty"/>
+        <FIELD NAME="effortlevel" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="none, low, medium, high"/>
+        <FIELD NAME="effortflags" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Comma list of flag codes with counts"/>
+        <FIELD NAME="rapidcount" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Rapid answers"/>
+        <FIELD NAME="grantid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The staff grant this attempt used"/>
+        <FIELD NAME="confidence" TYPE="int" LENGTH="3" NOTNULL="false" SEQUENCE="false" COMMENT="Integrity confidence 0-100 at closing"/>
+        <FIELD NAME="integrityflags" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON list of integrity flags at closing"/>
+        <FIELD NAME="cefrlevel" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="gselevel" TYPE="number" LENGTH="10" NOTNULL="false" SEQUENCE="false" DECIMALS="2"/>
+        <FIELD NAME="stopreason" TYPE="char" LENGTH="30" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="inprogress" SEQUENCE="false" COMMENT="inprogress, completed, abandoned or superseded"/>
+        <FIELD NAME="timestarted" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="When the attempt was actually started"/>
+        <FIELD NAME="timefinished" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="When the attempt closed"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="catquizid" TYPE="foreign" FIELDS="catquizid" REFTABLE="mhcat" REFFIELDS="id"/>
+        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="mhcat_user_status" UNIQUE="false" FIELDS="catquizid,userid,status"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="mhcat_responses" COMMENT="Individual item responses within attempts">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="attemptid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="itemid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="mhcat_items.id"/>
+        <FIELD NAME="questionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="strand" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="Strand at the time"/>
+        <FIELD NAME="correct" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0=incorrect, 1=correct"/>
+        <FIELD NAME="answerid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="question_answers.id chosen"/>
+        <FIELD NAME="optionorder" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false" COMMENT="Answer ids as shown"/>
+        <FIELD NAME="param_a" TYPE="number" LENGTH="10" NOTNULL="false" DECIMALS="4" SEQUENCE="false" COMMENT="a used"/>
+        <FIELD NAME="param_b" TYPE="number" LENGTH="10" NOTNULL="false" DECIMALS="4" SEQUENCE="false" COMMENT="b used"/>
+        <FIELD NAME="param_c" TYPE="number" LENGTH="10" NOTNULL="false" DECIMALS="4" SEQUENCE="false" COMMENT="c used"/>
+        <FIELD NAME="theta_before" TYPE="number" LENGTH="10" NOTNULL="false" DECIMALS="4" SEQUENCE="false" COMMENT="Estimate at selection"/>
+        <FIELD NAME="se_before" TYPE="number" LENGTH="10" NOTNULL="false" DECIMALS="4" SEQUENCE="false" COMMENT="Standard error at selection"/>
+        <FIELD NAME="theta_after" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="0.00" SEQUENCE="false" DECIMALS="4"/>
+        <FIELD NAME="se_after" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="0.00" SEQUENCE="false" DECIMALS="4"/>
+        <FIELD NAME="info_value" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="0.00" SEQUENCE="false" DECIMALS="4" COMMENT="Fisher information at selection"/>
+        <FIELD NAME="answerposition" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="-1" SEQUENCE="false" COMMENT="Position of selected answer in shuffled display (0-based, -1=unknown)"/>
+        <FIELD NAME="responsetime" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Time to respond in milliseconds"/>
+        <FIELD NAME="timeserved" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Server time served"/>
+        <FIELD NAME="rapid" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Under the time floor"/>
+        <FIELD NAME="scored" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Counted in the final score"/>
+        <FIELD NAME="sequencenumber" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="attemptid" TYPE="foreign" FIELDS="attemptid" REFTABLE="mhcat_attempts" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="attempt_seq" UNIQUE="true" FIELDS="attemptid,sequencenumber"/>
+        <INDEX NAME="itemid" UNIQUE="false" FIELDS="itemid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="mhcat_attempt_strands" COMMENT="Per-strand results of an attempt">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="attemptid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="strand" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="answered" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="correct" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="expected" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" DECIMALS="4"/>
+        <FIELD NAME="variance" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" DECIMALS="4"/>
+        <FIELD NAME="zscore" TYPE="number" LENGTH="10" NOTNULL="false" SEQUENCE="false" DECIMALS="4"/>
+        <FIELD NAME="checkflag" TYPE="char" LENGTH="10" NOTNULL="true" DEFAULT="toofew" SEQUENCE="false" COMMENT="lower, inline, higher or toofew"/>
+        <FIELD NAME="theta" TYPE="number" LENGTH="10" NOTNULL="false" SEQUENCE="false" DECIMALS="4"/>
+        <FIELD NAME="se" TYPE="number" LENGTH="10" NOTNULL="false" SEQUENCE="false" DECIMALS="4"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="attemptid" TYPE="foreign" FIELDS="attemptid" REFTABLE="mhcat_attempts" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="attempt_strand" UNIQUE="true" FIELDS="attemptid,strand"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="mhcat_grants" COMMENT="New sittings allowed by staff">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="catquizid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="grantedby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="reason" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="setaside" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Attempt set aside with this grant, if any"/>
+        <FIELD NAME="attemptid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Attempt that used this grant"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="catquizid" TYPE="foreign" FIELDS="catquizid" REFTABLE="mhcat" REFFIELDS="id"/>
+        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="catquiz_user_open" UNIQUE="false" FIELDS="catquizid,userid,attemptid"/>
+      </INDEXES>
+    </TABLE>
+
+  </TABLES>
+</XMLDB>

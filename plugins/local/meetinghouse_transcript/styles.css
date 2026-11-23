@@ -1,0 +1,162 @@
+/**
+ * Styles for local_meetinghouse_transcript.
+ *
+ * @package    local_meetinghouse_transcript
+ * @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+ * @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+ */
+
+/* stylelint-disable unit-disallowed-list -- Print rules size type in points. */
+/* stylelint-disable declaration-no-important -- Print rules and table row tints must beat Bootstrap's table and layout rules. */
+
+.path-local-meetinghouse_transcript .local-transcript-view {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bs-body-bg, #fff);
+}
+
+.path-local-meetinghouse_transcript .local-transcript-view h4 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--bs-secondary-color, #6c757d);
+}
+
+.path-local-meetinghouse_transcript .local-transcript-view .card {
+    transition: box-shadow 0.15s ease;
+}
+
+.path-local-meetinghouse_transcript .local-transcript-view .card:hover {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.path-local-meetinghouse_transcript .local-transcript-view .badge {
+    font-weight: 500;
+}
+
+/* RTL support */
+body.dir-rtl.path-local-meetinghouse_transcript .local-transcript-view {
+    direction: rtl;
+    text-align: right;
+}
+
+body.dir-rtl.path-local-meetinghouse_transcript .local-transcript-view .row > [class*="col-sm-4"] {
+    text-align: right;
+}
+
+body.dir-rtl.path-local-meetinghouse_transcript .local-transcript-view table th,
+body.dir-rtl.path-local-meetinghouse_transcript .local-transcript-view table td {
+    text-align: right;
+}
+
+body.dir-rtl.path-local-meetinghouse_transcript .local-transcript-view table .text-center {
+    text-align: center !important;
+}
+
+/* Print styles. Every selector sits under a body class of the suite, so
+   printing any other Moodle page is left alone. */
+@media print {
+    .path-local-meetinghouse_transcript .d-print-none,
+    .path-local-meetinghouse_transcript #page-header,
+    .path-local-meetinghouse_transcript #page-footer,
+    .path-local-meetinghouse_transcript .navbar,
+    .path-local-meetinghouse_transcript .drawer,
+    .path-local-meetinghouse_transcript .block,
+    .path-local-meetinghouse_transcript nav,
+    .path-local-meetinghouse_transcript .secondary-navigation {
+        display: none !important;
+    }
+
+    .path-local-meetinghouse_transcript .local-transcript-view {
+        border: none !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+    }
+
+    .path-local-meetinghouse_transcript .card {
+        break-inside: avoid;
+    }
+
+    .path-local-meetinghouse_transcript table {
+        break-inside: avoid;
+    }
+
+    body.path-local-meetinghouse_transcript {
+        font-size: 10pt;
+    }
+}
+
+/* The attendance sessions page and the incident report each have a Print
+   button and no print rules of their own: they have always printed
+   through the rules above, which used to cover every page. */
+@media print {
+    .path-mod-mhattendance .d-print-none,
+    .path-mod-mhattendance #page-header,
+    .path-mod-mhattendance #page-footer,
+    .path-mod-mhattendance .navbar,
+    .path-mod-mhattendance .drawer,
+    .path-mod-mhattendance .block,
+    .path-mod-mhattendance nav,
+    .path-mod-mhattendance .secondary-navigation,
+    .path-blocks-meetinghouse_admin .d-print-none,
+    .path-blocks-meetinghouse_admin #page-header,
+    .path-blocks-meetinghouse_admin #page-footer,
+    .path-blocks-meetinghouse_admin .navbar,
+    .path-blocks-meetinghouse_admin .drawer,
+    .path-blocks-meetinghouse_admin .block,
+    .path-blocks-meetinghouse_admin nav,
+    .path-blocks-meetinghouse_admin .secondary-navigation {
+        display: none !important;
+    }
+
+    .path-mod-mhattendance .card,
+    .path-blocks-meetinghouse_admin .card,
+    .path-mod-mhattendance table,
+    .path-blocks-meetinghouse_admin table {
+        break-inside: avoid;
+    }
+
+    body.path-mod-mhattendance,
+    body.path-blocks-meetinghouse_admin {
+        font-size: 10pt;
+    }
+}
+
+/* Exam schedule: band by exam day so each day's sittings read as one
+   block. Scoped under .table and forced, because Bootstrap's .table td
+   rules tie on specificity and win on source order. */
+.path-local-meetinghouse_transcript .table tbody tr.mh-sched-band-b > td {
+    background-color: #e7edf4 !important;
+}
+.path-local-meetinghouse_transcript .table tbody tr.mh-sched-daystart > td {
+    border-top: 3px solid #5f7793 !important;
+}
+.path-local-meetinghouse_transcript .table tbody tr.mh-sched-orphaned > td {
+    color: #a32d2d;
+    text-decoration: line-through;
+}
+.path-local-meetinghouse_transcript .table tbody tr.mh-sched-unsaved > td {
+    opacity: 0.6;
+}
+.path-local-meetinghouse_transcript .mh-sched-table {
+    font-size: 0.8rem;
+}
+.path-local-meetinghouse_transcript .mh-sched-weekday {
+    display: block;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #5f7793;
+    font-weight: 600;
+}
+
+@media print {
+    /* Backgrounds are unreliable on paper; the day rule carries it. */
+    .path-local-meetinghouse_transcript .table tbody tr.mh-sched-daystart > td {
+        border-top: 3px solid #000 !important;
+    }
+    .path-local-meetinghouse_transcript .table tbody tr.mh-sched-band-b > td {
+        background-color: transparent !important;
+    }
+    .path-local-meetinghouse_transcript .mh-sched-table {
+        font-size: 8pt;
+    }
+}

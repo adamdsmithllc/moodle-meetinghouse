@@ -1,0 +1,100 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/examreview/admin_aberrant
+
+    Admin aberrant patterns subpage - person-fit outliers.
+
+    Context shape - see report_renderer::admin_aberrant_payload.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "has_commentary": true,
+        "commentary": {
+            "summary": "The exam performed as expected.",
+            "observations": [
+                "Reliability is good."
+            ],
+            "recommendations": [
+                "Review the two flagged items."
+            ]
+        },
+        "commentary_gen_url": "https://example.com/local/meetinghouse_transcript/admin_exam_psychometrics.php?quizid=1&gen=1",
+        "commentary_disabled": false,
+        "n_aberrant": 2,
+        "n_total": 40,
+        "has_aberrant": true,
+        "aberrant": [
+            {
+                "cohort": "Cohort 1",
+                "group": "Class A",
+                "fullname": "Sam Student",
+                "score": 31,
+                "errs": 44,
+                "nge": "0.34"
+            }
+        ]
+    }
+}}
+<div class="local-transcript-examrev-admin-aberrant">
+
+    <p class="text-muted mb-3">
+        {{#str}}examrev_tpl_aberr_intro, local_meetinghouse_transcript{{/str}}
+    </p>
+
+    <p class="text-muted small mb-3">
+        {{#str}}examrev_tpl_aberr_flagged, local_meetinghouse_transcript, { "flagged": {{#quote}}{{n_aberrant}}{{/quote}}, "total": {{#quote}}{{n_total}}{{/quote}} }{{/str}}
+    </p>
+
+    {{^has_aberrant}}
+    <p class="text-muted">{{#str}}examrev_tpl_aberr_none, local_meetinghouse_transcript{{/str}}</p>
+    {{/has_aberrant}}
+
+    {{#has_aberrant}}
+    <table class="table table-sm">
+        <thead>
+            <tr class="text-muted small">
+                <th>{{#str}}examrev_tpl_col_cohort, local_meetinghouse_transcript{{/str}}</th>
+                <th>{{#str}}examrev_tpl_col_group, local_meetinghouse_transcript{{/str}}</th>
+                <th>{{#str}}examrev_tpl_col_student, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_aberr_col_correct, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_aberr_col_errs, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_aberr_col_nge, local_meetinghouse_transcript{{/str}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#aberrant}}
+            <tr>
+                <td class="small text-muted">{{cohort}}</td>
+                <td class="small text-muted">{{group}}</td>
+                <td class="small">{{fullname}}</td>
+                <td class="text-end small">{{score}}</td>
+                <td class="text-end small">{{errs}}</td>
+                <td class="text-end small fw-medium text-warning">{{nge}}</td>
+            </tr>
+            {{/aberrant}}
+        </tbody>
+    </table>
+    {{/has_aberrant}}
+
+
+    {{> local_meetinghouse_transcript/examreview/admin_commentary_block}}
+
+</div>

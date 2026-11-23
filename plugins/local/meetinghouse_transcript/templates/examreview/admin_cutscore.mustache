@@ -1,0 +1,151 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/examreview/admin_cutscore
+
+    Admin cut-score subpage - pass rate, borderline pool.
+
+    Context shape - see report_renderer::admin_cutscore_payload.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "has_commentary": true,
+        "commentary": {
+            "summary": "The exam performed as expected.",
+            "observations": [
+                "Reliability is good."
+            ],
+            "recommendations": [
+                "Review the two flagged items."
+            ]
+        },
+        "commentary_gen_url": "https://example.com/local/meetinghouse_transcript/admin_exam_psychometrics.php?quizid=1&gen=1",
+        "commentary_disabled": false,
+        "cut_form_url": "https://example.com/local/meetinghouse_transcript/admin_exam_psychometrics.php",
+        "cut_form_quizid": 1,
+        "cut_pct": 60,
+        "n_total": 40,
+        "n_pass": 31,
+        "pass_pct": "77.5",
+        "n_fail": 9,
+        "borderline_band": 5,
+        "n_borderline": 4,
+        "sem": "3.1",
+        "has_borderline": true,
+        "borderline_pool": [
+            {
+                "cohort": "Cohort 1",
+                "group": "Class A",
+                "fullname": "Sam Student",
+                "pct": "58.0",
+                "diff": "-2.0",
+                "is_below": true,
+                "is_at_or_above": false
+            }
+        ]
+    }
+}}
+<div class="local-transcript-examrev-admin-cutscore">
+
+    <p class="text-muted mb-3">
+        {{#str}}examrev_tpl_cut_intro, local_meetinghouse_transcript{{/str}}
+    </p>
+
+    <form method="get" action="{{cut_form_url}}" class="mb-3">
+        <input type="hidden" name="quizid" value="{{cut_form_quizid}}">
+        <input type="hidden" name="view" value="cutscore">
+        <div class="d-flex align-items-center gap-2">
+            <label for="cutpct" class="small text-muted mb-0">{{#str}}examrev_tpl_cut_label, local_meetinghouse_transcript{{/str}}</label>
+            <input id="cutpct" type="number" name="cutpct" value="{{cut_pct}}"
+                   min="0" max="100" step="1"
+                   class="form-control form-control-sm" style="width: 90px;">
+            <button type="submit" class="btn btn-sm btn-outline-primary">{{#str}}apply, local_meetinghouse_transcript{{/str}}</button>
+        </div>
+    </form>
+
+    <div class="row g-2 mb-4">
+        <div class="col-sm-3">
+            <div class="card h-100"><div class="card-body py-2 px-3">
+                <div class="text-muted small">{{#str}}examrev_tpl_cut_total, local_meetinghouse_transcript{{/str}}</div>
+                <div class="h5 mb-0">{{n_total}}</div>
+            </div></div>
+        </div>
+        <div class="col-sm-3">
+            <div class="card h-100"><div class="card-body py-2 px-3">
+                <div class="text-muted small">{{#str}}examrev_tpl_cut_atorabove, local_meetinghouse_transcript, {{cut_pct}}{{/str}}</div>
+                <div class="h5 mb-0 text-success">{{n_pass}}</div>
+                <div class="text-muted small">{{pass_pct}}%</div>
+            </div></div>
+        </div>
+        <div class="col-sm-3">
+            <div class="card h-100"><div class="card-body py-2 px-3">
+                <div class="text-muted small">{{#str}}examrev_tpl_cut_below, local_meetinghouse_transcript, {{cut_pct}}{{/str}}</div>
+                <div class="h5 mb-0 text-danger">{{n_fail}}</div>
+            </div></div>
+        </div>
+        <div class="col-sm-3">
+            <div class="card h-100"><div class="card-body py-2 px-3">
+                <div class="text-muted small">{{#str}}examrev_tpl_cut_borderline, local_meetinghouse_transcript, {{borderline_band}}{{/str}}</div>
+                <div class="h5 mb-0 text-warning">{{n_borderline}}</div>
+                {{#sem}}<div class="text-muted small">{{#str}}examrev_tpl_cut_sem_band, local_meetinghouse_transcript{{/str}}</div>{{/sem}}
+                {{^sem}}<div class="text-muted small">{{#str}}examrev_tpl_cut_default_band, local_meetinghouse_transcript{{/str}}</div>{{/sem}}
+            </div></div>
+        </div>
+    </div>
+
+    {{#has_borderline}}
+    <h5 class="mb-2">{{#str}}examrev_tpl_cut_pool_heading, local_meetinghouse_transcript{{/str}}</h5>
+    <p class="text-muted small mb-2">
+        {{#str}}examrev_tpl_cut_pool_intro, local_meetinghouse_transcript, {{borderline_band}}{{/str}}
+    </p>
+    <table class="table table-sm">
+        <thead>
+            <tr class="text-muted small">
+                <th>{{#str}}examrev_tpl_col_cohort, local_meetinghouse_transcript{{/str}}</th>
+                <th>{{#str}}examrev_tpl_col_group, local_meetinghouse_transcript{{/str}}</th>
+                <th>{{#str}}examrev_tpl_col_student, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_col_score, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_cut_col_diff, local_meetinghouse_transcript{{/str}}</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#borderline_pool}}
+            <tr>
+                <td class="small text-muted">{{cohort}}</td>
+                <td class="small text-muted">{{group}}</td>
+                <td class="small">{{fullname}}</td>
+                <td class="text-end small">{{pct}}%</td>
+                <td class="text-end small {{#is_below}}text-danger{{/is_below}}{{#is_at_or_above}}text-success{{/is_at_or_above}}">
+                    {{#is_at_or_above}}+{{/is_at_or_above}}{{diff}}
+                </td>
+                <td class="small text-muted">
+                    {{#is_below}}{{#str}}examrev_tpl_cut_word_below, local_meetinghouse_transcript{{/str}}{{/is_below}}{{#is_at_or_above}}{{#str}}examrev_tpl_cut_word_atabove, local_meetinghouse_transcript{{/str}}{{/is_at_or_above}}
+                </td>
+            </tr>
+            {{/borderline_pool}}
+        </tbody>
+    </table>
+    {{/has_borderline}}
+
+
+    {{> local_meetinghouse_transcript/examreview/admin_commentary_block}}
+
+</div>

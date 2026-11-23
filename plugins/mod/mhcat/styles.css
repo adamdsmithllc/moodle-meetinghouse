@@ -1,0 +1,357 @@
+/**
+ * Styles for mod_mhcat.
+ *
+ * @package    mod_mhcat
+ * @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+ * @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+ */
+
+/* stylelint-disable declaration-no-important -- Badge colors must beat Bootstrap's badge backgrounds. */
+
+.mhcat-attempt-container {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.mhcat-question {
+    background: #fff;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 15px;
+}
+
+.mhcat-question-text {
+    font-size: 1.1em;
+    line-height: 1.6;
+    margin-bottom: 10px;
+}
+
+/* Answer options: full-card tap targets */
+.mhcat-options {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.mhcat-option {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    border: 2px solid #dee2e6;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    background: #fff;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+}
+
+.mhcat-option:hover {
+    border-color: #90caf9;
+    background: #f5f9ff;
+}
+
+.mhcat-option:active {
+    transform: scale(0.99);
+}
+
+/* Hide the real radio button */
+.mhcat-option input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+/* Selection indicator (replaces radio button) */
+.mhcat-option-marker {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid #ced4da;
+    background: #fff;
+    transition: all 0.15s ease;
+}
+
+.mhcat-option-text {
+    flex: 1;
+    line-height: 1.5;
+}
+
+/* Wrapping paragraphs inside options shouldn't add extra margin */
+.mhcat-option-text p {
+    margin: 0;
+}
+
+/* Selected state */
+.mhcat-option.selected {
+    border-color: #1976d2;
+    background: #e3f2fd;
+    box-shadow: 0 0 0 1px #1976d2;
+}
+
+.mhcat-option.selected .mhcat-option-marker {
+    background: #1976d2;
+    border-color: #1976d2;
+    box-shadow: inset 0 0 0 3px #fff;
+}
+
+.mhcat-option.selected:hover {
+    background: #d6ebfc;
+}
+
+.mhcat-feedback {
+    padding: 10px 15px;
+    border-radius: 4px;
+    font-weight: 500;
+}
+
+.mhcat-feedback-correct {
+    background-color: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+}
+
+.mhcat-feedback-incorrect {
+    background-color: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+}
+
+/* Result card */
+.mhcat-result-card {
+    text-align: center;
+    padding: 30px;
+}
+
+.mhcat-result-value {
+    font-size: 3em;
+    font-weight: 700;
+    margin: 10px 0;
+}
+
+.mhcat-result-cefr {
+    display: inline-block;
+    font-size: 1.4em;
+    padding: 5px 15px;
+    border-radius: 4px;
+    color: #fff;
+}
+
+/* CEFR badge colors: one light-to-dark ramp, Pre-A1 lightest, C2 darkest,
+   kept in step with local_meetinghouse_core\cefr_mapper::band_colors(). */
+.mhcat-cefr-prea1 {
+    background-color: #dde3f0 !important;
+    color: #1a1f2e !important;
+}
+.mhcat-cefr-a1 {
+    background-color: #b4c0db !important;
+    color: #1a1f2e !important;
+}
+.mhcat-cefr-a2 {
+    background-color: #8c9fc6 !important;
+    color: #1a1f2e !important;
+}
+.mhcat-cefr-b1 {
+    background-color: #5b74ab !important;
+    color: #fff !important;
+}
+.mhcat-cefr-b2 {
+    background-color: #3a5596 !important;
+    color: #fff !important;
+}
+.mhcat-cefr-c1 {
+    background-color: #1e3a84 !important;
+    color: #fff !important;
+}
+.mhcat-cefr-c2 {
+    background-color: #061c71 !important;
+    color: #fff !important;
+}
+
+/* The light end of the ramp is close to the progress track, so dashboard
+   bars carry a Slate outline to stay visible. */
+.progress > .progress-bar[class*="mhcat-cefr-"] {
+    box-shadow: inset 0 0 0 1px #4a5468;
+}
+
+/* Confidence score badges */
+.mhcat-confidence-high {
+    background-color: #27ae60 !important;
+    color: #fff !important;
+}
+.mhcat-confidence-medium {
+    background-color: #f39c12 !important;
+    color: #000 !important;
+}
+.mhcat-confidence-low {
+    background-color: #c0392b !important;
+    color: #fff !important;
+}
+
+.mhcat-result-details {
+    margin-top: 15px;
+}
+
+.mhcat-result-details table td:first-child {
+    width: 40%;
+    color: #666;
+}
+
+.mhcat-loading {
+    text-align: center;
+    padding: 60px;
+    color: #666;
+    font-size: 1.1em;
+}
+
+/* Submit button */
+.mhcat-submit-area {
+    margin-top: 16px;
+}
+
+.mhcat-submit-area .btn {
+    width: 100%;
+    padding: 12px;
+    font-size: 1.05em;
+    font-weight: 600;
+    border-radius: 10px;
+}
+
+.mhcat-submit-area .btn:disabled {
+    opacity: 0.4;
+}
+
+.mhcat-admin-box {
+    background-color: #f8f9fa;
+    border-left: 4px solid #0d6efd;
+}
+
+.mhcat-dashboard .card {
+    margin-bottom: 15px;
+}
+
+@media (max-width: 768px) {
+    .mhcat-attempt-container {
+        padding: 10px;
+    }
+    .mhcat-result-value {
+        font-size: 2em;
+    }
+    .mhcat-question {
+        padding: 15px;
+    }
+    .mhcat-option {
+        padding: 12px 14px;
+        gap: 12px;
+    }
+    .mhcat-option-marker {
+        width: 20px;
+        height: 20px;
+    }
+}
+
+/* Timer */
+.mhcat-timer {
+    font-size: 1.1em;
+    padding: 8px 12px;
+    background: #f8f9fa;
+    border-radius: 4px;
+    text-align: center;
+}
+.mhcat-timer.text-danger {
+    background: #fde8e8;
+    animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+    0%,
+    100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.7;
+    }
+}
+
+/* Password form */
+.mhcat-password-form .card {
+    max-width: 400px;
+}
+
+/* Charts on the attempt detail and progress pages. The max-width of each is its viewBox width. */
+.mhcat-chart {
+    width: 100%;
+    height: auto;
+}
+
+.mhcat-chart-attempt {
+    max-width: 760px;
+}
+
+.mhcat-chart-progress {
+    max-width: 720px;
+}
+
+.mhcat-chart-grid {
+    stroke: var(--bs-border-color, #dee2e6);
+    stroke-dasharray: 3 3;
+}
+
+.mhcat-chart-label {
+    font-size: 11px;
+    fill: var(--bs-secondary-color, #6c757d);
+}
+
+.mhcat-chart-band {
+    fill: var(--bs-primary, #0f6cbf);
+    fill-opacity: .12;
+    stroke: none;
+}
+
+.mhcat-chart-range {
+    stroke: var(--bs-primary, #0f6cbf);
+    stroke-opacity: .35;
+    stroke-width: 6;
+    stroke-linecap: round;
+}
+
+.mhcat-chart-line {
+    fill: none;
+    stroke: var(--bs-primary, #0f6cbf);
+    stroke-width: 2;
+}
+
+.mhcat-chart-point {
+    fill: var(--bs-primary, #0f6cbf);
+    stroke: var(--bs-body-bg, #fff);
+}
+
+.mhcat-chart-right {
+    fill: var(--bs-success, #357a32);
+    stroke: var(--bs-body-bg, #fff);
+}
+
+.mhcat-chart-wrong {
+    fill: var(--bs-danger, #ca3120);
+    stroke: var(--bs-body-bg, #fff);
+}
+
+/* Results report: the column picker. */
+.mhcat-col-menu {
+    min-width: 220px;
+}
+
+/* Dashboard: the level distribution bars. */
+.mhcat-dash-bar {
+    height: 20px;
+    min-width: 100px;
+}

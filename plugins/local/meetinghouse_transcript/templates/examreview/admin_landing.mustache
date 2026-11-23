@@ -1,0 +1,233 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/examreview/admin_landing
+
+    Admin landing dashboard, with plain-English help.
+
+    Context shape - see report_renderer::admin_landing_payload.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "has_commentary": true,
+        "commentary": {
+            "summary": "The exam performed as expected.",
+            "observations": [
+                "Reliability is good."
+            ],
+            "recommendations": [
+                "Review the two flagged items."
+            ]
+        },
+        "commentary_gen_url": "https://example.com/local/meetinghouse_transcript/admin_exam_psychometrics.php?quizid=1&gen=1",
+        "commentary_disabled": false,
+        "n_attempters": 40,
+        "n_items": 50,
+        "mean_pct": "68.2",
+        "sd_pct": "12.4",
+        "mean_score": "34.1",
+        "max_possible": 50,
+        "kr20": "0.84",
+        "kr20_band": "good",
+        "sem": "4.9",
+        "has_dist": true,
+        "distribution": {
+            "median": "69.0",
+            "sd": "12.4",
+            "skew": "-0.21",
+            "histogram": [
+                {
+                    "lo": 60,
+                    "hi": 69,
+                    "bar_pct": 80,
+                    "n": 12
+                }
+            ],
+            "percentiles": {
+                "p5": 45,
+                "p25": 60,
+                "p50": 69,
+                "p75": 77,
+                "p95": 88
+            }
+        },
+        "n_flagged": 3,
+        "n_miskey": 1,
+        "n_floor": 0,
+        "n_lowdisc": 2,
+        "n_ceiling": 0,
+        "has_sections": true,
+        "sections": [
+            {
+                "name": "Listening",
+                "n": 40,
+                "mean": "70.1",
+                "sd": "13.0"
+            }
+        ]
+    }
+}}
+<div class="local-transcript-examrev-admin-landing">
+
+    <p class="text-muted mb-3">
+        {{#str}}examrev_tpl_land_intro, local_meetinghouse_transcript{{/str}}
+    </p>
+
+    <details class="mb-3">
+        <summary class="text-primary small" style="cursor: pointer;">
+            {{#str}}examrev_tpl_land_help_summary, local_meetinghouse_transcript{{/str}}
+        </summary>
+        <div class="border rounded p-3 mt-2 small">
+            <ul class="mb-2">
+                <li>{{#str}}examrev_tpl_land_help_attempters, local_meetinghouse_transcript{{/str}}</li>
+                <li>{{#str}}examrev_tpl_land_help_items, local_meetinghouse_transcript{{/str}}</li>
+                <li>{{#str}}examrev_tpl_land_help_mean, local_meetinghouse_transcript{{/str}}</li>
+                <li>{{#str}}examrev_tpl_land_help_kr20, local_meetinghouse_transcript{{/str}}</li>
+                <li>{{#str}}examrev_tpl_land_help_sem, local_meetinghouse_transcript{{/str}}</li>
+            </ul>
+            <p class="mb-2">{{#str}}examrev_tpl_land_help_hist, local_meetinghouse_transcript{{/str}}</p>
+            <p class="mb-0">{{#str}}examrev_tpl_land_help_sections, local_meetinghouse_transcript{{/str}}</p>
+        </div>
+    </details>
+
+    <div class="row g-2 mb-4">
+        <div class="col-sm-3">
+            <div class="card h-100"><div class="card-body py-2 px-3">
+                <div class="text-muted small">{{#str}}examrev_tpl_attempters, local_meetinghouse_transcript{{/str}}</div>
+                <div class="h5 mb-0">{{n_attempters}}</div>
+            </div></div>
+        </div>
+        <div class="col-sm-3">
+            <div class="card h-100"><div class="card-body py-2 px-3">
+                <div class="text-muted small">{{#str}}examrev_tpl_items, local_meetinghouse_transcript{{/str}}</div>
+                <div class="h5 mb-0">{{n_items}}</div>
+            </div></div>
+        </div>
+        <div class="col-sm-3">
+            <div class="card h-100"><div class="card-body py-2 px-3">
+                <div class="text-muted small">{{#str}}examrev_tpl_mean_sd, local_meetinghouse_transcript{{/str}}</div>
+                <div class="h5 mb-0">{{mean_pct}}% &plusmn; {{sd_pct}}%</div>
+                <div class="text-muted small">{{mean_score}} / {{max_possible}}</div>
+            </div></div>
+        </div>
+        <div class="col-sm-3">
+            <div class="card h-100"><div class="card-body py-2 px-3">
+                <div class="text-muted small">{{#str}}examrev_tpl_kr20, local_meetinghouse_transcript{{/str}}</div>
+                <div class="h5 mb-0">{{kr20}}</div>
+                <div class="text-muted small text-capitalize">
+                    {{kr20_band}}{{#sem}} &middot; {{#str}}examrev_tpl_land_sem, local_meetinghouse_transcript, {{sem}}{{/str}}{{/sem}}
+                </div>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-7">
+            {{#has_dist}}
+            <div class="card h-100">
+                <div class="card-body py-2 px-3">
+                    <h6 class="text-muted mb-2">{{#str}}examrev_tpl_land_dist_heading, local_meetinghouse_transcript{{/str}}</h6>
+                    {{#distribution}}
+                    <div class="small text-muted mb-2">
+                        {{#str}}examrev_tpl_land_dist_stats, local_meetinghouse_transcript, { "median": {{#quote}}{{median}}{{/quote}}, "sd": {{#quote}}{{sd}}{{/quote}}, "skew": {{#quote}}{{skew}}{{/quote}} }{{/str}}
+                    </div>
+                    <table class="table table-sm table-borderless mb-2">
+                        <tbody>
+                            {{#histogram}}
+                            <tr>
+                                <td class="text-muted small" style="width: 70px;">{{lo}}-{{hi}}%</td>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="bg-primary" style="height: 12px; width: {{bar_pct}}%; min-width: 1px;"></div>
+                                        <span class="small ms-2">{{n}}</span>
+                                    </div>
+                                </td>
+                            </tr>
+                            {{/histogram}}
+                        </tbody>
+                    </table>
+                    <div class="small text-muted">
+                        {{#str}}examrev_tpl_land_percentiles, local_meetinghouse_transcript{{/str}}
+                        p5 {{percentiles.p5}}%,
+                        p25 {{percentiles.p25}}%,
+                        p50 {{percentiles.p50}}%,
+                        p75 {{percentiles.p75}}%,
+                        p95 {{percentiles.p95}}%
+                    </div>
+                    {{/distribution}}
+                </div>
+            </div>
+            {{/has_dist}}
+        </div>
+        <div class="col-md-5">
+            <div class="card h-100">
+                <div class="card-body py-2 px-3">
+                    <h6 class="text-muted mb-2">{{#str}}examrev_tpl_flagged_items, local_meetinghouse_transcript{{/str}}</h6>
+                    {{#n_flagged}}
+                    <div class="h5 mb-2">{{n_flagged}} / {{n_items}}</div>
+                    <p class="text-muted small mb-2">
+                        {{#str}}examrev_tpl_land_flagged_intro, local_meetinghouse_transcript{{/str}}
+                    </p>
+                    <ul class="small list-unstyled mb-0">
+                        {{#n_miskey}}<li class="text-danger">{{#str}}examrev_tpl_land_n_miskey, local_meetinghouse_transcript, {{n_miskey}}{{/str}}</li>{{/n_miskey}}
+                        {{#n_floor}}<li class="text-danger">{{#str}}examrev_tpl_land_n_floor, local_meetinghouse_transcript, {{n_floor}}{{/str}}</li>{{/n_floor}}
+                        {{#n_lowdisc}}<li class="text-warning">{{#str}}examrev_tpl_land_n_lowdisc, local_meetinghouse_transcript, {{n_lowdisc}}{{/str}}</li>{{/n_lowdisc}}
+                        {{#n_ceiling}}<li class="text-muted">{{#str}}examrev_tpl_land_n_ceiling, local_meetinghouse_transcript, {{n_ceiling}}{{/str}}</li>{{/n_ceiling}}
+                    </ul>
+                    {{/n_flagged}}
+                    {{^n_flagged}}
+                    <p class="text-muted small mb-0">{{#str}}examrev_tpl_land_noflagged, local_meetinghouse_transcript{{/str}}</p>
+                    {{/n_flagged}}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{#has_sections}}
+    <h5 class="mb-2">{{#str}}examrev_tpl_land_sections_heading, local_meetinghouse_transcript{{/str}}</h5>
+    <p class="text-muted small mb-2">
+        {{#str}}examrev_tpl_land_sections_intro, local_meetinghouse_transcript{{/str}}
+    </p>
+    <table class="table table-sm mb-4">
+        <thead>
+            <tr class="text-muted small">
+                <th>{{#str}}examrev_tpl_col_section, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_col_n, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_col_meanpct, local_meetinghouse_transcript{{/str}}</th>
+                <th class="text-end">{{#str}}examrev_tpl_col_sdpct, local_meetinghouse_transcript{{/str}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#sections}}
+            <tr>
+                <td>{{name}}</td>
+                <td class="text-end small">{{n}}</td>
+                <td class="text-end">{{mean}}%</td>
+                <td class="text-end small text-muted">{{sd}}%</td>
+            </tr>
+            {{/sections}}
+        </tbody>
+    </table>
+    {{/has_sections}}
+
+
+    {{> local_meetinghouse_transcript/examreview/admin_commentary_block}}
+
+</div>

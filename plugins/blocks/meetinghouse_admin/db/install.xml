@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<XMLDB PATH="blocks/meetinghouse_admin/db" VERSION="20260406" COMMENT="block_meetinghouse_admin tables">
+  <TABLES>
+    <TABLE NAME="block_meetinghouse_admin_appraisal_periods" COMMENT="Faculty appraisal periods">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" COMMENT="Period title"/>
+        <FIELD NAME="description" TYPE="text" NOTNULL="false" COMMENT="Optional description"/>
+        <FIELD NAME="period_start" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="Appraisal period start"/>
+        <FIELD NAME="period_end" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="Appraisal period end"/>
+        <FIELD NAME="scoring_start" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="When scoring opens"/>
+        <FIELD NAME="scoring_end" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="When scoring closes"/>
+        <FIELD NAME="status" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" COMMENT="0=draft,1=active,2=closed"/>
+        <FIELD NAME="cohortid" TYPE="int" LENGTH="10" NOTNULL="false" DEFAULT="0" COMMENT="Cohort to pull teachers from"/>
+        <FIELD NAME="academic_year" TYPE="char" LENGTH="20" NOTNULL="false" COMMENT="e.g. 2025-2026"/>
+        <FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+    </TABLE>
+
+    <TABLE NAME="block_meetinghouse_admin_appraisal_scores" COMMENT="Per-teacher per-KPI scores">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="periodid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="teacherid" TYPE="int" LENGTH="10" NOTNULL="true" COMMENT="User being appraised"/>
+        <FIELD NAME="scorerid" TYPE="int" LENGTH="10" NOTNULL="true" COMMENT="User who scored"/>
+        <FIELD NAME="kpi_key" TYPE="char" LENGTH="100" NOTNULL="true" COMMENT="objective_kpi compound key"/>
+        <FIELD NAME="score" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" COMMENT="1-5 Likert"/>
+        <FIELD NAME="comment" TYPE="text" NOTNULL="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_period" TYPE="foreign" FIELDS="periodid" REFTABLE="block_meetinghouse_admin_appraisal_periods" REFFIELDS="id"/>
+        <KEY NAME="fk_teacher" TYPE="foreign" FIELDS="teacherid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="fk_scorer" TYPE="foreign" FIELDS="scorerid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_period_teacher" UNIQUE="false" FIELDS="periodid, teacherid"/>
+        <INDEX NAME="ix_period_teacher_kpi" UNIQUE="true" FIELDS="periodid, teacherid, scorerid, kpi_key"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="block_meetinghouse_admin_observations" COMMENT="Classroom observation records">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="periodid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="teacherid" TYPE="int" LENGTH="10" NOTNULL="true" COMMENT="Teacher observed"/>
+        <FIELD NAME="observerid" TYPE="int" LENGTH="10" NOTNULL="true" COMMENT="Person observing"/>
+        <FIELD NAME="observation_date" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="false" DEFAULT="0"/>
+        <FIELD NAME="group_name" TYPE="char" LENGTH="100" NOTNULL="false"/>
+        <FIELD NAME="book" TYPE="char" LENGTH="100" NOTNULL="false"/>
+        <FIELD NAME="unit" TYPE="char" LENGTH="100" NOTNULL="false"/>
+        <FIELD NAME="observation_time" TYPE="char" LENGTH="20" NOTNULL="false"/>
+        <FIELD NAME="observation_data" TYPE="text" NOTNULL="false" COMMENT="JSON structured checklist"/>
+        <FIELD NAME="lesson_topic" TYPE="char" LENGTH="255" NOTNULL="false"/>
+        <FIELD NAME="strengths" TYPE="text" NOTNULL="false"/>
+        <FIELD NAME="areas_for_improvement" TYPE="text" NOTNULL="false"/>
+        <FIELD NAME="action_items" TYPE="text" NOTNULL="false"/>
+        <FIELD NAME="overall_rating" TYPE="int" LENGTH="2" NOTNULL="false" DEFAULT="0" COMMENT="1-5 scale"/>
+        <FIELD NAME="notes" TYPE="text" NOTNULL="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_period" TYPE="foreign" FIELDS="periodid" REFTABLE="block_meetinghouse_admin_appraisal_periods" REFFIELDS="id"/>
+        <KEY NAME="fk_teacher" TYPE="foreign" FIELDS="teacherid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="fk_observer" TYPE="foreign" FIELDS="observerid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_period_teacher" UNIQUE="false" FIELDS="periodid, teacherid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="block_meetinghouse_admin_teacher_profiles" COMMENT="Teacher employee ID and join date">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="employee_id" TYPE="char" LENGTH="50" NOTNULL="false"/>
+        <FIELD NAME="join_date" TYPE="int" LENGTH="10" NOTNULL="false" DEFAULT="0"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_user" TYPE="foreign-unique" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+    </TABLE>
+
+    <TABLE NAME="block_meetinghouse_admin_appraisal_feedback" COMMENT="Per-teacher narrative feedback and training recommendations">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="periodid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="teacherid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="scorerid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="additional_feedback" TYPE="text" NOTNULL="false"/>
+        <FIELD NAME="training_recommendations" TYPE="text" NOTNULL="false"/>
+        <FIELD NAME="private_feedback" TYPE="text" NOTNULL="false" COMMENT="Private feedback visible only to teacher, excluded from HR export"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_period" TYPE="foreign" FIELDS="periodid" REFTABLE="block_meetinghouse_admin_appraisal_periods" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_period_teacher_scorer" UNIQUE="true" FIELDS="periodid, teacherid, scorerid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="block_meetinghouse_admin_holidays" COMMENT="Cohort vacations, holidays, and canceled-class batches">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="cohortid" TYPE="int" LENGTH="10" NOTNULL="true" COMMENT="Target cohort"/>
+        <FIELD NAME="type" TYPE="char" LENGTH="20" NOTNULL="true" COMMENT="holiday|vacation|canceled"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="200" NOTNULL="false" COMMENT="Optional descriptive name"/>
+        <FIELD NAME="timestart" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="Midnight of first day"/>
+        <FIELD NAME="timeduration" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="Seconds covered"/>
+        <FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_cohort" TYPE="foreign" FIELDS="cohortid" REFTABLE="cohort" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_cohort_start" UNIQUE="false" FIELDS="cohortid, timestart"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="block_meetinghouse_admin_holiday_events" COMMENT="Per-course calendar event ids created by a holiday batch">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="batchid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="eventid" TYPE="int" LENGTH="10" NOTNULL="true" COMMENT="mdl_event.id"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_batch" TYPE="foreign" FIELDS="batchid" REFTABLE="block_meetinghouse_admin_holidays" REFFIELDS="id"/>
+        <KEY NAME="fk_event" TYPE="foreign" FIELDS="eventid" REFTABLE="event" REFFIELDS="id"/>
+      </KEYS>
+    </TABLE>
+      <TABLE NAME="block_meetinghouse_admin_login_env" COMMENT="Per-login connection detail for machine-level audit">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" COMMENT="Account that logged in"/>
+        <FIELD NAME="remoteaddr" TYPE="char" LENGTH="45" NOTNULL="false" COMMENT="Moodle resolved client IP"/>
+        <FIELD NAME="rawremote" TYPE="char" LENGTH="45" NOTNULL="false" COMMENT="Raw REMOTE_ADDR socket peer"/>
+        <FIELD NAME="xff" TYPE="char" LENGTH="255" NOTNULL="false" COMMENT="X-Forwarded-For chain if any"/>
+        <FIELD NAME="useragent" TYPE="text" NOTNULL="false" COMMENT="Browser user agent"/>
+        <FIELD NAME="seat" TYPE="char" LENGTH="100" NOTNULL="false" COMMENT="Per-machine seat stamp if present"/>
+        <FIELD NAME="device" TYPE="char" LENGTH="64" NOTNULL="false" COMMENT="Persistent per-browser device cookie id"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_user" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_remote_time" UNIQUE="false" FIELDS="remoteaddr, timecreated"/>
+        <INDEX NAME="ix_time" UNIQUE="false" FIELDS="timecreated"/>
+      </INDEXES>
+    </TABLE>
+  </TABLES>
+</XMLDB>
