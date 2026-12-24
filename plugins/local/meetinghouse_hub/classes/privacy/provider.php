@@ -198,6 +198,7 @@ class provider implements
             'coveredby' => 'privacy:metadata:coverage:coveredby',
             'coveragedate' => 'privacy:metadata:coverage:coveragedate',
             'requestid' => 'privacy:metadata:coverage:requestid',
+            'leaveid' => 'privacy:metadata:coverage:leaveid',
             'timecreated' => 'privacy:metadata:coverage:timecreated',
         ], 'privacy:metadata:coverage');
 
@@ -520,8 +521,11 @@ class provider implements
         foreach ($coverage as $row) {
             // The other teacher's identity is theirs, so only the user's side is named.
             $row->role = ((int) $row->coveredby === $userid) ? 'coveredby' : 'requester';
+            // The absence behind a cover row is the covered teacher's own leave,
+            // so it goes out to them and not to the teacher who covers.
+            $row->absence = ($row->role === 'requester' && !empty($row->leaveid)) ? (int) $row->leaveid : null;
         }
-        $write('privacy:path:coverage', self::shape($coverage, ['role'], ['coveragedate', 'timecreated']));
+        $write('privacy:path:coverage', self::shape($coverage, ['role', 'absence'], ['coveragedate', 'timecreated']));
 
         $substitutions = $DB->get_records_select(
             'local_meetinghouse_hub_substitutions',

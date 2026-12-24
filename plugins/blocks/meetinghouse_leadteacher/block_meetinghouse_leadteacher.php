@@ -289,6 +289,18 @@ class block_meetinghouse_leadteacher extends block_base {
             }
         }
 
+        if (
+            class_exists('\\local_meetinghouse_transcript\\exam_makeup_manager')
+            && \local_meetinghouse_transcript\exam_makeup_manager::can_open()
+        ) {
+            $grades .= $this->link(
+                '/local/meetinghouse_transcript/exam_makeups.php',
+                [],
+                'i/calendar',
+                get_string('makeups', 'local_meetinghouse_transcript')
+            );
+        }
+
         $html .= $this->section(get_string('sec_grades', 'block_meetinghouse_leadteacher'), $grades);
 
         // Students section.
@@ -318,7 +330,7 @@ class block_meetinghouse_leadteacher extends block_base {
                 . get_string('nothing_to_show', 'block_meetinghouse_leadteacher') . '</p>';
         }
 
-        return $html;
+        return '<div class="ltp-grid">' . $html . '</div>';
     }
 
     /**
@@ -332,7 +344,7 @@ class block_meetinghouse_leadteacher extends block_base {
         if ($links === '') {
             return '';
         }
-        return '<div class="ltp-section mb-3">'
+        return '<div class="ltp-section">'
             . '<div class="ltp-header small text-uppercase text-muted fw-bold mb-1">'
             . $heading . '</div>' . $links . '</div>';
     }

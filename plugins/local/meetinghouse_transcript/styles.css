@@ -160,3 +160,9 @@ body.dir-rtl.path-local-meetinghouse_transcript .local-transcript-view table .te
         font-size: 8pt;
     }
 }
+
+/* Student feedback: the way down from client to class. */
+.local-meetinghouse-transcript-stfb .mh-stfb-crumb + .mh-stfb-crumb::before {
+    content: "/";
+    padding: 0 0.5rem;
+}

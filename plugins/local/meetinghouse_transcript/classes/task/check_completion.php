@@ -189,7 +189,12 @@ class check_completion extends \core\task\scheduled_task {
             return true;
         }
         // A later sitting, a set-aside, a relabel or a deletion all change the level a document prints.
-        return \mod_mhcat\api::results_changed_since($userid, $since);
+        // The sitting that brings a student into a later program is not a result of this one.
+        return \mod_mhcat\api::results_changed_since(
+            $userid,
+            $since,
+            \local_meetinghouse_transcript\return_engine::sittings($userid)
+        );
     }
 
     /**

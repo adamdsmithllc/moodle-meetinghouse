@@ -36,6 +36,7 @@
 require_once(__DIR__ . '/../../config.php');
 
 use block_meetinghouse_admin\local\access;
+use block_meetinghouse_admin\local\placement_recommendation;
 
 require_once($CFG->libdir . '/gradelib.php');
 require_once($CFG->dirroot . '/group/lib.php');
@@ -74,15 +75,12 @@ if ($schoolscoped) {
     }
 }
 
-/** Mastery threshold: student must get this fraction correct to "own" a level. */
-const BLOCK_MEETINGHOUSE_ADMIN_PLACEMENT_MASTERY = 0.80;
-
 // Colors of the recommended placement levels, indexed as
-// block_meetinghouse_admin_placement_rubric_level() returns them.
+// placement_recommendation::rubric_level() returns them.
 $levelcolors = [
     -1 => 'background:#8b0000;color:#fff', // Unenrollable: dark red.
 ];
-foreach (['Pre-A1', 'A1', 'A2', 'B1', 'B2'] as $i => $band) {
+foreach (placement_recommendation::BANDS as $i => $band) {
     $levelcolors[$i] = \local_meetinghouse_core\cefr_mapper::band_style($band);
 }
 
@@ -155,63 +153,9 @@ function block_meetinghouse_admin_placement_quiz_mastery(int $userid, int $quizi
         ['qubaid' => $attempt->uniqueid]
     );
 
-    // Group by CEFR band.
-    $bandstats = [];
-    foreach ($qresults as $qr) {
-        // The CEFR level is read from the question name: "... CEFR-A1".
-        if (!preg_match('/CEFR-([A-Z]\d\+?)/i', $qr->qname, $m)) {
-            continue; // A question with no level in its name (an essay, say) is not counted.
-        }
-        $band = strtoupper($m[1]);
-        if (!isset($bandstats[$band])) {
-            $bandstats[$band] = ['correct' => 0, 'total' => 0];
-        }
-        $bandstats[$band]['total']++;
-        $result->raw_total++;
-
-        if ($qr->final_state === 'gradedright') {
-            $bandstats[$band]['correct']++;
-            $result->raw_correct++;
-        }
+    foreach (placement_recommendation::mastery($qresults) as $field => $value) {
+        $result->$field = $value;
     }
-
-    // Calculate mastery per band.
-    $orderedbands = ['A1', 'A2', 'B1'];
-    foreach ($orderedbands as $band) {
-        $bs = $bandstats[$band] ?? ['correct' => 0, 'total' => 0];
-        $pct = $bs['total'] > 0 ? ($bs['correct'] / $bs['total']) : 0;
-        $mastered = ($bs['total'] > 0 && $pct >= BLOCK_MEETINGHOUSE_ADMIN_PLACEMENT_MASTERY);
-        $result->bands[$band] = (object) [
-            'correct' => $bs['correct'],
-            'total'   => $bs['total'],
-            'pct'     => $pct,
-            'mastered' => $mastered,
-        ];
-    }
-
-    // Determine highest mastered level with cumulative requirement.
-    $bandtolevel = ['A1' => 1, 'A2' => 2, 'B1' => 3];
-    $highest = 0;
-    foreach ($orderedbands as $band) {
-        if (!$result->bands[$band]->mastered) {
-            break;
-        }
-        $highest = $bandtolevel[$band];
-    }
-    $result->mastered_level = $highest;
-
-    // Inconsistency check: fails lower band but passes higher one.
-    foreach ($orderedbands as $i => $band) {
-        if (!$result->bands[$band]->mastered) {
-            for ($j = $i + 1; $j < count($orderedbands); $j++) {
-                if ($result->bands[$orderedbands[$j]]->mastered) {
-                    $result->inconsistent = true;
-                    break 2;
-                }
-            }
-        }
-    }
-
     return $result;
 }
 
@@ -326,45 +270,6 @@ function block_meetinghouse_admin_placement_quiz_integrity(int $userid, int $qui
  */
 function block_meetinghouse_admin_placement_gse_label(float $gse, ?string $ceiling = null): string {
     return \local_meetinghouse_core\cefr_mapper::gse_to_level($gse, $ceiling)['label'];
-}
-
-/**
- * Rubric score (0-5) to placement level index.
- * 0 = unenrollable (-1), 1 = Pre-A1 (0), 2 = A1 (1), 3 = A2 (2), 4 = B1 (3),
- * 5 = B2 or above (4).
- *
- * @param float $score Rubric score
- * @return int
- */
-function block_meetinghouse_admin_placement_rubric_level(float $score): int {
-    if ($score < 0.5) {
-        return -1;
-    }
-    if ($score < 1.5) {
-        return 0;
-    }
-    if ($score < 2.5) {
-        return 1;
-    }
-    if ($score < 3.5) {
-        return 2;
-    }
-    if ($score < 4.5) {
-        return 3;
-    }
-    return 4;
-}
-
-/**
- * Writing total (0-15) to placement level index.
- * Parts 1, 3, 4 each scored /5. Part 2 (alphabet) is reference only.
- * Total = P1 + P3 + P4 = max 15. Average = total/3 = max 5.
- *
- * @param float $score Writing total
- * @return int
- */
-function block_meetinghouse_admin_placement_writing_level(float $score): int {
-    return block_meetinghouse_admin_placement_rubric_level($score / 3.0);
 }
 
 /**
@@ -540,14 +445,14 @@ function block_meetinghouse_admin_placement_analyze(
     if (isset($itemmap['writing_cat_total'])) {
         $wt = $grades[$itemmap['writing_cat_total']] ?? null;
         if ($wt !== null) {
-            $writinglevel = block_meetinghouse_admin_placement_writing_level($wt);
+            $writinglevel = placement_recommendation::writing_level($wt);
         }
     }
 
     if (isset($itemmap['speaking'])) {
         $sp = $grades[$itemmap['speaking']] ?? null;
         if ($sp !== null) {
-            $speakinglevel = block_meetinghouse_admin_placement_rubric_level($sp);
+            $speakinglevel = placement_recommendation::rubric_level($sp);
         }
     }
 
@@ -555,36 +460,16 @@ function block_meetinghouse_admin_placement_analyze(
     $a->writing_level = $writinglevel;
     $a->speaking_level = $speakinglevel;
 
-    // Combine: the quiz is primary, writing/speaking are adjusters.
-    $base = $quizlevel;
-    $pulldown = 0;
-
-    if ($base !== null) {
-        if ($writinglevel !== null && $writinglevel >= 0 && ($base - $writinglevel) >= 2) {
-            $pulldown++;
-            $a->flags[] = get_string('placement_flag_writingbelow', $c, $base - $writinglevel);
-        }
-        if ($speakinglevel !== null && $speakinglevel >= 0 && ($base - $speakinglevel) >= 2) {
-            $pulldown++;
-            $a->flags[] = get_string('placement_flag_speakingbelow', $c, $base - $speakinglevel);
-        }
-        $a->recommended_level = max(0, $base - $pulldown);
-    } else if ($writinglevel !== null || $speakinglevel !== null) {
-        // No quiz attempt: fall back to writing/speaking.
-        $totalw = 0;
-        $weighted = 0;
-        if ($writinglevel !== null && $writinglevel >= 0) {
-            $weighted += $writinglevel * 0.75;
-            $totalw += 0.75;
-        }
-        if ($speakinglevel !== null && $speakinglevel >= 0) {
-            $weighted += $speakinglevel * 0.25;
-            $totalw += 0.25;
-        }
-        $a->recommended_level = $totalw > 0 ? max(0, (int) round($weighted / $totalw)) : null;
+    $combined = placement_recommendation::combine($quizlevel, $writinglevel, $speakinglevel);
+    $a->recommended_level = $combined->level;
+    if ($combined->writinggap) {
+        $a->flags[] = get_string('placement_flag_writingbelow', $c, $combined->writinggap);
+    }
+    if ($combined->speakinggap) {
+        $a->flags[] = get_string('placement_flag_speakingbelow', $c, $combined->speakinggap);
+    }
+    if ($combined->noquiz) {
         $a->flags[] = get_string('placement_flag_noquiz', $c);
-    } else {
-        $a->recommended_level = null;
     }
 
     $a->flags = array_merge($a->concerns, $a->flags);
@@ -890,99 +775,12 @@ if (!$courseid) {
     }
 }
 
-// The words that mark the fixed-form placement quiz by its name: the
-// school's own, from the block settings. With none set there is no such
-// quiz and the page reads the CAT, writing and speaking only.
-// Keys are split on semicolons, not commas, because a quiz name may hold a
-// comma ("Reading, grammar and vocabulary") and so may its key.
-$quizkeys = array_filter(
-    array_map(
-        'trim',
-        explode(';', core_text::strtolower((string) get_config($component, 'placementquizname')))
-    ),
-    fn($key) => $key !== ''
-);
-$isplacementquiz = function (string $name) use ($quizkeys): bool {
-    foreach ($quizkeys as $key) {
-        if (str_contains($name, $key)) {
-            return true;
-        }
-    }
-    return false;
-};
-
-// Discover grade items and quiz ID.
-$gradeitems = [];
-$gradecats  = [];
-$itemmap    = [];
-$placementquizid = 0;
-
-if ($courseid) {
-    $gradecats = $DB->get_records(
-        'grade_categories',
-        ['courseid' => $courseid],
-        'depth ASC, fullname ASC',
-        'id,fullname,parent,depth'
-    );
-
-    $gradeitems = $DB->get_records_sql(
-        "SELECT gi.id, gi.itemname, gi.itemtype, gi.itemmodule, gi.iteminstance,
-                gi.grademax, gi.categoryid
-           FROM {grade_items} gi
-          WHERE gi.courseid = :cid AND gi.itemtype IN ('mod', 'manual')
-          ORDER BY gi.sortorder ASC",
-        ['cid' => $courseid]
-    );
-
-    foreach ($gradeitems as $gi) {
-        $n = core_text::strtolower($gi->itemname ?? '');
-        if (str_contains($n, 'part 1') || str_contains($n, 'word level')) {
-            $itemmap['writing_p1'] = $gi->id;
-        } else if (str_contains($n, 'part 2') || str_contains($n, 'alphabet')) {
-            $itemmap['writing_p2'] = $gi->id;
-        } else if (str_contains($n, 'part 3') || str_contains($n, 'sentence')) {
-            $itemmap['writing_p3'] = $gi->id;
-        } else if (str_contains($n, 'part 4') || str_contains($n, 'paragraph')) {
-            $itemmap['writing_p4'] = $gi->id;
-        } else if (str_contains($n, 'speaking') || str_contains($n, 'oral')) {
-            $itemmap['speaking'] = $gi->id;
-        } else if ($isplacementquiz($n) && ($gi->itemmodule ?? '') !== 'mhcat') {
-            // The adaptive test may share the quiz's name; it is told apart
-            // by its module, below.
-            $itemmap['quiz'] = $gi->id;
-            // Get the quiz ID if this is a quiz module grade item.
-            if (($gi->itemmodule ?? '') === 'quiz') {
-                $placementquizid = (int) $gi->iteminstance;
-            }
-        }
-        // Detect CAT quiz grade item (informational).
-        if (($gi->itemmodule ?? '') === 'mhcat') {
-            $itemmap['cat'] = $gi->id;
-        }
-    }
-
-    // If the placement item was found but not as a quiz, look for the quiz
-    // in the course by its name.
-    if ($placementquizid === 0 && isset($itemmap['quiz'])) {
-        $quizzes = $DB->get_records_sql(
-            "SELECT q.id, q.name FROM {quiz} q WHERE q.course = :cid",
-            ['cid' => $courseid]
-        );
-        foreach ($quizzes as $q) {
-            if ($isplacementquiz(core_text::strtolower($q->name))) {
-                $placementquizid = (int) $q->id;
-                break;
-            }
-        }
-    }
-
-    foreach ($gradecats as $gc) {
-        $cn = core_text::strtolower($gc->fullname ?? '');
-        if (str_contains($cn, 'writing')) {
-            $itemmap['writing_cat_total'] = 'cat_' . $gc->id;
-        }
-    }
-}
+// Grade items by the part each one plays, and the placement quiz.
+$placementmap = placement_recommendation::grade_map($courseid);
+$gradeitems = $placementmap->items;
+$gradecats = $placementmap->categories;
+$itemmap = $placementmap->map;
+$placementquizid = $placementmap->quizid;
 
 // Fetch student data.
 $students = [];
@@ -1260,7 +1058,7 @@ if (!empty($students) && $courseid) {
     echo html_writer::start_div('alert alert-info py-2 small');
     echo get_string('placement_detected', $component, s(implode(', ', $det)));
     echo html_writer::empty_tag('br');
-    echo get_string('placement_method', $component, BLOCK_MEETINGHOUSE_ADMIN_PLACEMENT_MASTERY * 100);
+    echo get_string('placement_method', $component, placement_recommendation::MASTERY * 100);
     if ($placementquizid > 0) {
         $reporturl = new moodle_url('/blocks/meetinghouse_admin/integrity_report.php', [
             'cohortid' => $cohortid, 'courseid' => $courseid,
@@ -1406,7 +1204,7 @@ if (!empty($students) && $courseid) {
             echo '<td class="text-center">' . round($wc, 1)
                 . ' <small class="text-muted">' . get_string('placement_average', $component, round($wc / 3, 1))
                 . '</small><br>'
-                . block_meetinghouse_admin_placement_level_badge(block_meetinghouse_admin_placement_writing_level($wc))
+                . block_meetinghouse_admin_placement_level_badge(placement_recommendation::writing_level($wc))
                 . '</td>';
         } else {
             echo $dash;
@@ -1417,7 +1215,7 @@ if (!empty($students) && $courseid) {
         if ($sp !== null) {
             $spc = ($sp < 0.5) ? ' text-danger fw-bold' : '';
             echo "<td class=\"text-center$spc\">" . round($sp, 1) . '<br>'
-                . block_meetinghouse_admin_placement_level_badge(block_meetinghouse_admin_placement_rubric_level($sp))
+                . block_meetinghouse_admin_placement_level_badge(placement_recommendation::rubric_level($sp))
                 . '</td>';
         } else {
             echo $dash;

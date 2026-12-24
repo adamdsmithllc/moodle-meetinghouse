@@ -171,6 +171,20 @@ $capabilities = [
         ],
     ],
 
+    // Schedule a makeup exam for one student. Held on the whole site it
+    // covers every class of the holder's school; held in a course, the
+    // holder's own classes there. The teacher archetype is left out: the
+    // client role shares it.
+    'local/meetinghouse_transcript:schedulemakeups' => [
+        'riskbitmask' => RISK_PERSONAL,
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_COURSE,
+        'archetypes' => [
+            'editingteacher' => CAP_ALLOW,
+            'manager' => CAP_ALLOW,
+        ],
+    ],
+
     // Enter scores into exam grade cells (teachers).
     'local/meetinghouse_transcript:enterexamgrades' => [
         'riskbitmask' => RISK_PERSONAL,

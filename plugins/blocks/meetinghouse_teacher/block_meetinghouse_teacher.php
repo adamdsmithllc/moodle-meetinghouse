@@ -202,14 +202,14 @@ class block_meetinghouse_teacher extends block_base {
                    FROM {local_meetinghouse_hub_coverage} c
                    JOIN {user} u ON u.id = c.requesterid
                   WHERE c.coveredby = :uid AND c.coveragedate = :day",
-                ['uid' => $targetuserid, 'day' => $today]
+                ['uid' => $targetuserid, 'day' => \local_meetinghouse_core\schedule_day::today()]
             );
             $coveredby = $DB->get_record_sql(
                 "SELECT c.id, u.firstname, u.lastname
                    FROM {local_meetinghouse_hub_coverage} c
                    JOIN {user} u ON u.id = c.coveredby
                   WHERE c.requesterid = :uid AND c.coveragedate = :day",
-                ['uid' => $targetuserid, 'day' => $today]
+                ['uid' => $targetuserid, 'day' => \local_meetinghouse_core\schedule_day::today()]
             );
         }
 
@@ -238,7 +238,7 @@ class block_meetinghouse_teacher extends block_base {
                 $hubscope
             );
 
-            $html .= '<div class="tp-section mb-3">';
+            $html .= '<div class="tp-section">';
             $html .= '<div class="tp-header small text-uppercase text-muted '
                 . 'fw-bold mb-2">' . get_string('sessions_to_cover', 'block_meetinghouse_teacher') . '</div>';
 
@@ -372,7 +372,7 @@ class block_meetinghouse_teacher extends block_base {
 
         // Today's sessions section, shown only when attendance exists.
         if (!empty($attmap)) {
-            $html .= '<div class="tp-section mb-3">';
+            $html .= '<div class="tp-section">';
             $html .= '<div class="tp-header small text-uppercase text-muted fw-bold mb-2">'
                 . get_string('todays_sessions', 'block_meetinghouse_teacher') . '</div>';
 
@@ -473,7 +473,7 @@ class block_meetinghouse_teacher extends block_base {
         }
 
         // My courses section.
-        $html .= '<div class="tp-section mb-3">';
+        $html .= '<div class="tp-section">';
         $html .= '<div class="tp-header small text-uppercase text-muted fw-bold mb-2">'
             . get_string('my_courses', 'block_meetinghouse_teacher') . '</div>';
 
@@ -521,11 +521,11 @@ class block_meetinghouse_teacher extends block_base {
                 ['uid' => $targetuserid, 'today' => $today] + $upparams
             );
             if (!empty($upcoming)) {
-                $html .= '<div class="tp-section mb-3">';
+                $html .= '<div class="tp-section">';
                 $html .= '<div class="tp-header small text-uppercase text-muted fw-bold mb-2">'
                     . get_string('upcoming_courses', 'block_meetinghouse_teacher') . '</div>';
                 foreach ($upcoming as $c) {
-                    $startlabel = userdate($c->startson, '%Y-%m-%d');
+                    $startlabel = \local_meetinghouse_core\schedule_day::format((int) $c->startson, '%Y-%m-%d');
                     $courseurl = new moodle_url('/course/view.php', ['id' => $c->id]);
                     $html .= '<a href="' . $courseurl->out(false)
                         . '" class="small d-block py-1 text-decoration-none">'
@@ -559,7 +559,7 @@ class block_meetinghouse_teacher extends block_base {
                 ['uid' => $targetuserid, 'staffcohort' => \local_meetinghouse_core\staff_cohort::name()] + $psparams
             );
             if (!empty($cohortrows)) {
-                $html .= '<div class="tp-section mb-3">';
+                $html .= '<div class="tp-section">';
                 $html .= '<div class="tp-header small text-uppercase text-muted fw-bold mb-2">'
                     . get_string('program_schedules', 'block_meetinghouse_teacher') . '</div>';
                 foreach ($cohortrows as $c) {
@@ -584,9 +584,14 @@ class block_meetinghouse_teacher extends block_base {
         // My week section, a schedule preview.
         if ($dbman->table_exists('local_meetinghouse_hub_schedule')) {
             [$wkscope, $wkparams] = self::schedule_scope($hubscope, 'twk');
+            // The dates of this teaching week: a row shows on a day only while
+            // it is in force, so a change in mid-week shows each teacher on
+            // their own days.
+            $weekstart = \local_meetinghouse_hub\work_week::week_start(\local_meetinghouse_core\schedule_day::today());
+            $firstday = \local_meetinghouse_core\teaching_week::first_day();
             $weekentries = $DB->get_records_sql(
                 "SELECT sc.id, sc.courseid, sc.groupid, sc.dayofweek,
-                        sc.classroom, sc.building, sc.iscore,
+                        sc.classroom, sc.building, sc.iscore, sc.effectivefrom, sc.effectiveto,
                         ts.starttime, ts.endtime,
                         c.shortname AS courseshortname,
                         g.name AS groupname
@@ -595,12 +600,18 @@ class block_meetinghouse_teacher extends block_base {
               LEFT JOIN {course} c ON c.id = sc.courseid
               LEFT JOIN {groups} g ON g.id = sc.groupid
                   WHERE sc.userid = :uid
-                    AND sc.effectivefrom <= :today
-                    AND (sc.effectiveto IS NULL OR sc.effectiveto = 0 OR sc.effectiveto >= :today2)
+                    AND sc.effectivefrom <= :weekend
+                    AND (sc.effectiveto IS NULL OR sc.effectiveto = 0 OR sc.effectiveto >= :weekstart)
                     AND $wkscope
                ORDER BY sc.dayofweek ASC, ts.starttime ASC",
-                ['uid' => $targetuserid, 'today' => $today, 'today2' => $today] + $wkparams
+                ['uid' => $targetuserid, 'weekend' => \local_meetinghouse_core\schedule_day::plus_days($weekstart, 7) - 1,
+                    'weekstart' => $weekstart] + $wkparams
             );
+            $weekentries = array_filter($weekentries, function ($e) use ($weekstart, $firstday) {
+                $day = \local_meetinghouse_core\schedule_day::plus_days($weekstart, ((int) $e->dayofweek - $firstday + 7) % 7);
+                return (int) $e->effectivefrom <= $day
+                    && \local_meetinghouse_core\schedule_day::in_force(empty($e->effectiveto) ? null : (int) $e->effectiveto, $day);
+            });
 
             if (!empty($weekentries)) {
                 $daynames = [];
@@ -613,12 +624,14 @@ class block_meetinghouse_teacher extends block_base {
                 }
                 ksort($byday);
 
-                $html .= '<div class="tp-section mb-3">';
+                $html .= '<div class="tp-section tp-wide">';
                 $html .= '<div class="tp-header small text-uppercase text-muted fw-bold mb-2">'
                     . get_string('myweek', 'block_meetinghouse_teacher') . '</div>';
                 $hasmockhelper = class_exists('\local_meetinghouse_hub\hours');
+                $html .= '<div class="tp-days">';
                 foreach ($byday as $d => $entries) {
                     $istoday = ($d === $dow);
+                    $html .= '<div>';
                     $html .= '<div class="small mb-1' . ($istoday ? ' fw-bold' : '') . '">'
                         . s($daynames[$d] ?? '?') . '</div>';
                     foreach ($entries as $e) {
@@ -648,7 +661,9 @@ class block_meetinghouse_teacher extends block_base {
                             . ($loc !== '' ? '   <em>' . $loc . '</em>' : '')
                             . '</div>';
                     }
+                    $html .= '</div>';
                 }
+                $html .= '</div>';
                 $html .= '<div class="mt-2">';
                 $html .= '<a href="' . (new moodle_url('/local/meetinghouse_hub/myschedule.php'))->out(false)
                     . '" class="small text-decoration-none">'
@@ -659,21 +674,21 @@ class block_meetinghouse_teacher extends block_base {
         }
 
         // Quick links section.
-        // Ordered alphabetically per the standing UX principle.
-        $html .= '<div class="tp-section">';
+        // In categories, each ordered by label.
+        $html .= '<div class="tp-section tp-wide">';
         $html .= '<div class="tp-header small text-uppercase text-muted fw-bold mb-1">'
             . get_string('quick_links', 'block_meetinghouse_teacher') . '</div>';
 
         $links = [
-            ['my_appraisal', '/blocks/meetinghouse_admin/appraisal.php', 'i/competencies'],
-            ['my_availability', '/local/meetinghouse_hub/availability.php', 'i/calendar'],
-            ['my_hours', '/local/meetinghouse_hub/myschedule.php', 'i/duration'],
-            ['my_observations', '/blocks/meetinghouse_admin/my_observations.php', 'i/preview'],
-            ['my_pd', '/local/meetinghouse_hub/pd.php', 'i/badge'],
-            ['request_attendance', '/local/meetinghouse_hub/request_attendance.php', 'i/edit'],
-            ['request_behavior', '/local/meetinghouse_hub/request_behavior.php', 'i/delete'],
-            ['request_coverage', '/local/meetinghouse_hub/request_coverage.php', 'i/userevent'],
-            ['request_leave', '/local/meetinghouse_hub/leave.php', 'i/calendareventtime'],
+            ['my_appraisal', '/blocks/meetinghouse_admin/appraisal.php', 'i/competencies', 'myrecord'],
+            ['my_availability', '/local/meetinghouse_hub/availability.php', 'i/calendar', 'schedules'],
+            ['my_hours', '/local/meetinghouse_hub/myschedule.php', 'i/duration', 'myrecord'],
+            ['my_observations', '/blocks/meetinghouse_admin/my_observations.php', 'i/preview', 'myrecord'],
+            ['my_pd', '/local/meetinghouse_hub/pd.php', 'i/badge', 'myrecord'],
+            ['request_attendance', '/local/meetinghouse_hub/request_attendance.php', 'i/edit', 'requests'],
+            ['request_behavior', '/local/meetinghouse_hub/request_behavior.php', 'i/delete', 'requests'],
+            ['request_coverage', '/local/meetinghouse_hub/request_coverage.php', 'i/userevent', 'requests'],
+            ['request_leave', '/local/meetinghouse_hub/leave.php', 'i/calendareventtime', 'requests'],
         ];
         // Alphabetize by visible label. Two links lead to the Program Manager
         // block, which this block does not require: no link to a page that is
@@ -686,7 +701,7 @@ class block_meetinghouse_teacher extends block_base {
             '/local/meetinghouse_hub/availability.php' => 'local/meetinghouse_hub:editavailability',
             '/local/meetinghouse_hub/pd.php' => 'local/meetinghouse_hub:submitpd',
         ];
-        $resolved = [];
+        $categories = array_fill_keys(['myrecord', 'requests', 'schedules'], []);
         foreach ($links as $l) {
             if (!$hasadminblock && strpos($l[1], '/blocks/meetinghouse_admin/') === 0) {
                 continue;
@@ -699,21 +714,46 @@ class block_meetinghouse_teacher extends block_base {
             ) {
                 continue;
             }
-            $resolved[] = [
-                'label' => get_string($l[0], 'block_meetinghouse_teacher'),
-                'url' => $l[1],
-                'icon' => $l[2],
-            ];
+            $categories[$l[3]][] = ['label' => get_string($l[0], 'block_meetinghouse_teacher'), 'url' => $l[1], 'icon' => $l[2]];
         }
-        usort($resolved, fn($a, $b) => strcasecmp($a['label'], $b['label']));
-
-        foreach ($resolved as $l) {
-            $html .= '<a href="' . (new moodle_url($l['url']))->out(false)
-                . '" class="small d-block py-1 text-decoration-none">'
-                . $OUTPUT->pix_icon($l['icon'], '', 'moodle', ['class' => 'icon', 'style' => 'width:14px'])
-                . ' ' . s($l['label']) . '</a>';
+        // Shown only to someone the pages let in: the schedule once it is
+        // published, the makeups once there is a class or a makeup.
+        if (
+            class_exists('\\local_meetinghouse_transcript\\exam_schedule_engine')
+                && \local_meetinghouse_transcript\exam_schedule_engine::can_view($targetuserid)
+        ) {
+            $categories['schedules'][] = ['label' => get_string('exam_schedule', 'block_meetinghouse_teacher'),
+                'url' => '/local/meetinghouse_transcript/exam_schedule.php', 'icon' => 'i/calendar'];
+        }
+        if (
+            class_exists('\\local_meetinghouse_transcript\\exam_makeup_manager')
+                && \local_meetinghouse_transcript\exam_makeup_manager::can_open((int) $targetuserid)
+        ) {
+            $categories['schedules'][] = ['label' => get_string('makeups', 'local_meetinghouse_transcript'),
+                'url' => '/local/meetinghouse_transcript/exam_makeups.php', 'icon' => 'i/calendar'];
+        }
+        if (
+            class_exists('\\local_meetinghouse_transcript\\student_feedback')
+                && \local_meetinghouse_transcript\student_feedback::has_survey((int) $targetuserid)
+        ) {
+            $categories['myrecord'][] = ['label' => get_string('my_student_feedback', 'block_meetinghouse_teacher'),
+                'url' => '/local/meetinghouse_transcript/student_feedback.php', 'icon' => 't/message'];
         }
 
+        $html .= '<div class="tp-cats">';
+        foreach (array_filter($categories) as $category => $links) {
+            \core_collator::asort_array_of_arrays_by_key($links, 'label');
+            $html .= '<div><div class="small text-muted fw-semibold mt-2 mb-1">'
+                . get_string('linkcat_' . $category, 'block_meetinghouse_teacher') . '</div>';
+            foreach ($links as $l) {
+                $html .= '<a href="' . (new moodle_url($l['url']))->out(false)
+                    . '" class="small d-block py-1 text-decoration-none">'
+                    . $OUTPUT->pix_icon($l['icon'], '', 'moodle', ['class' => 'icon', 'style' => 'width:14px'])
+                    . ' ' . s($l['label']) . '</a>';
+            }
+            $html .= '</div>';
+        }
+        $html .= '</div>';
         $html .= '</div>';
 
         // Exam grade entry section.
@@ -759,7 +799,7 @@ class block_meetinghouse_teacher extends block_base {
                     $params
                 );
                 if (!empty($teacherschemes)) {
-                    $html .= '<div class="tp-section mb-3">';
+                    $html .= '<div class="tp-section">';
                     $html .= '<div class="tp-header small text-uppercase text-muted fw-bold mb-2">'
                         . get_string('exam_grade_entry', 'block_meetinghouse_teacher')
                         . '</div>';
@@ -824,21 +864,6 @@ class block_meetinghouse_teacher extends block_base {
             }
         }
 
-        // Exam schedule: shown only once the schedule is published (or to
-        // its builders), since the page itself refuses everyone else.
-        if (
-            class_exists('\\local_meetinghouse_transcript\\exam_schedule_engine')
-                && $dbman2->table_exists('local_meetinghouse_transcript_exam_sittings')
-                && \local_meetinghouse_transcript\exam_schedule_engine::can_view($targetuserid)
-        ) {
-            $url = new moodle_url('/local/meetinghouse_transcript/exam_schedule.php');
-            $html .= '<div class="tp-section mb-3">';
-            $html .= '<a href="' . $url->out(false) . '" class="small d-block py-1 text-decoration-none">'
-                . $OUTPUT->pix_icon('i/calendar', '', 'moodle', ['class' => 'icon', 'style' => 'width:14px'])
-                . ' ' . get_string('exam_schedule', 'block_meetinghouse_teacher') . '</a>';
-            $html .= '</div>';
-        }
-
         // Exam reviews section.
         // Class-level exam review reports for groups the teacher leads.
         // The destination page does its own filtering by group membership
@@ -854,7 +879,7 @@ class block_meetinghouse_teacher extends block_base {
                 ['uid' => $targetuserid]
             );
             if ($hasanyclass || is_siteadmin($targetuserid)) {
-                $html .= '<div class="tp-section mb-3">';
+                $html .= '<div class="tp-section">';
                 $html .= '<div class="tp-header small text-uppercase text-muted fw-bold mb-2">'
                     . get_string('exam_reviews', 'block_meetinghouse_teacher') . '</div>';
                 $url = new moodle_url(
@@ -876,7 +901,7 @@ class block_meetinghouse_teacher extends block_base {
             }
         }
 
-        return $html;
+        return '<div class="tp-grid">' . $html . '</div>';
     }
 
     /**
@@ -935,8 +960,9 @@ class block_meetinghouse_teacher extends block_base {
         $html .= '<label class="small fw-semibold d-block mb-1" for="' . $selectid . '">';
         $html .= get_string('adminpreview_label_teacher', 'block_meetinghouse_teacher');
         $html .= '</label>';
+        $html .= '<div class="d-flex flex-wrap gap-2">';
         $html .= '<select name="set_admin_teacher" id="' . $selectid . '"'
-            . ' class="form-select form-select-sm">';
+            . ' class="form-select form-select-sm w-auto">';
         foreach ($teachers as $t) {
             $sel = ($t->id == $previewid) ? ' selected' : '';
             $label = trim($t->firstname . ' ' . $t->lastname);
@@ -944,8 +970,8 @@ class block_meetinghouse_teacher extends block_base {
                 . s($label) . '</option>';
         }
         $html .= '</select>';
-        $html .= '<button type="submit" class="btn btn-secondary btn-sm mt-1">'
-            . get_string('adminpreview_submit', 'block_meetinghouse_teacher') . '</button>';
+        $html .= '<button type="submit" class="btn btn-secondary btn-sm">'
+            . get_string('adminpreview_submit', 'block_meetinghouse_teacher') . '</button></div>';
         $html .= '</form>';
 
         try {
@@ -999,7 +1025,7 @@ class block_meetinghouse_teacher extends block_base {
         [$scopesql, $scopeparams] = self::schedule_scope($hubscope, 'tcv');
         $params += $scopeparams;
         $params['now'] = $today;
-        $params['now2'] = $today;
+        $params['now2'] = \local_meetinghouse_core\schedule_day::today();
         $params['dow'] = $dow;
 
         $rows = $DB->get_records_sql(
@@ -1198,7 +1224,7 @@ class block_meetinghouse_teacher extends block_base {
                          OR effectiveto >= :now2)",
                 ['uid' => $uid, 'dow' => $dow,
                 'now' => $today,
-                'now2' => $today]
+                'now2' => \local_meetinghouse_core\schedule_day::today()]
             );
             $groupcount = $DB->count_records(
                 'groups_members',

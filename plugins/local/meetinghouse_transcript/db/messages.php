@@ -61,6 +61,12 @@ $messageproviders = [
             'popup' => MESSAGE_PERMITTED + MESSAGE_DEFAULT_ENABLED,
         ],
     ],
+    'makeup_changed' => [
+        'defaults' => [
+            'email' => MESSAGE_PERMITTED + MESSAGE_DEFAULT_ENABLED,
+            'popup' => MESSAGE_PERMITTED + MESSAGE_DEFAULT_ENABLED,
+        ],
+    ],
     'sitting_changed' => [
         'defaults' => [
             'email' => MESSAGE_PERMITTED + MESSAGE_DEFAULT_ENABLED,

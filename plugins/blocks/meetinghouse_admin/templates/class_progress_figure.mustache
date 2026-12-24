@@ -1,0 +1,36 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_meetinghouse_admin/class_progress_figure
+
+    One comparison figure: the value with the number of students behind it,
+    or, when they are too few to compare with, only that number.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {"none": false, "few": false, "value": "71.4", "range": "60 - 82", "n": 24}
+}}
+{{#none}}<span class="text-muted">-</span>{{/none}}
+{{^none}}
+    {{#few}}<span class="mh-cp-sub">{{#str}}cprog_few, block_meetinghouse_admin, {{n}}{{/str}}</span>{{/few}}
+    {{^few}}
+        {{value}}
+        <span class="mh-cp-sub">{{#range}}{{range}}, {{/range}}{{#str}}cprog_n, block_meetinghouse_admin, {{n}}{{/str}}</span>
+    {{/few}}
+{{/none}}

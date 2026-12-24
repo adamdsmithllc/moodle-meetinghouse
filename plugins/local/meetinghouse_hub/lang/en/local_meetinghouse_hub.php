@@ -22,6 +22,68 @@
  * @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
  */
 
+$string['abs_back'] = 'Back to the list';
+$string['abs_cancel'] = 'Cancel absence';
+$string['abs_cancelconfirm'] = 'Cancel this absence and the cover it made?';
+$string['abs_cancelled'] = 'Absence of {$a->name} cancelled. Cover days it had made, now removed: {$a->removed}.';
+$string['abs_classes'] = 'Classes';
+$string['abs_continue'] = 'Continue';
+$string['abs_cover'] = 'Cover teacher';
+$string['abs_covercol'] = 'Cover';
+$string['abs_coverhelp'] = 'Covers every teaching day in the range that has no cover yet; change single days afterwards.';
+$string['abs_coversummary'] = '{$a->who}; {$a->covered} of {$a->days} days covered';
+$string['abs_day'] = 'Day';
+$string['abs_edithelp'] = 'Moving the first or last day: days that leave the absence lose the cover made here; days that join it keep cover already arranged for them, or else take the cover of the nearest earlier covered day. A cover teacher\'s access to the classes opens on the day and closes the day after.';
+$string['abs_elsewhereday'] = 'Also teaches classes of another school that day: a site administrator arranges this day\'s cover.';
+$string['abs_elsewheredays'] = 'Days left to a site administrator, because the teacher also teaches classes of another school on them: {$a}.';
+$string['abs_err_changed'] = 'This absence was changed by someone else after this page was opened. Nothing was saved; it is shown below as it now stands.';
+$string['abs_err_cover'] = 'Choose cover teachers from the list, other than the absent teacher.';
+$string['abs_err_dates'] = 'Give the first and the last day as real dates.';
+$string['abs_err_elsewhere'] = 'The teacher also teaches classes of another school on that day, so a site administrator arranges its cover. Nothing was saved.';
+$string['abs_err_extend'] = 'Extend moves the last day later: choose a date after {$a}.';
+$string['abs_err_notapproved'] = 'That absence is not an approved absence any more.';
+$string['abs_err_order'] = 'The last day cannot be before the first day.';
+$string['abs_err_overlap'] = 'These dates overlap another approved absence of this teacher: {$a->type}, {$a->from} to {$a->to}.';
+$string['abs_err_teacher'] = 'Choose a teacher from the list.';
+$string['abs_err_toolong'] = 'An absence can be at most {$a} days long.';
+$string['abs_err_type'] = 'Choose a type from the list.';
+$string['abs_extend'] = 'Extend';
+$string['abs_extended'] = 'Absence extended to {$a}.';
+$string['abs_extendto'] = 'Extend to';
+$string['abs_firstday'] = 'First day';
+$string['abs_frommanual'] = 'Arranged on Assign class coverage';
+$string['abs_fromrequest'] = 'Arranged by a coverage request';
+$string['abs_intro'] = 'Record an approved absence for a teacher, with a cover teacher for each day they would have taught. A leave request a teacher files is approved on Leave review, and then appears here to be given cover.';
+$string['abs_joined'] = 'Teaching days that joined the absence: {$a->joined} (took the cover of the nearest earlier covered day: {$a->covered}; kept cover arranged earlier: {$a->kept}; without cover: {$a->none}). Check them below.';
+$string['abs_keptelsewhere'] = 'Cover on these days stays, because the teacher also teaches classes of another school on them; a site administrator can remove it on Assign class coverage: {$a}.';
+$string['abs_lastday'] = 'Last day';
+$string['abs_new'] = 'New absence';
+$string['abs_nocover'] = 'No cover';
+$string['abs_none_all'] = 'No absences recorded.';
+$string['abs_none_current'] = 'No absence ends today or later, or in the last {$a} days.';
+$string['abs_noschedule'] = 'No teaching days in this range: the teacher has no schedule entries on an active class running on these days.';
+$string['abs_notactiveopt'] = '{$a} (not an active teacher)';
+$string['abs_note'] = 'Note';
+$string['abs_noteachingdays'] = 'No teaching days';
+$string['abs_onleaveopt'] = '{$a} (on leave)';
+$string['abs_otherteacher'] = 'Choose another teacher';
+$string['abs_pending'] = 'Leave requests waiting on Leave review: {$a}. Once approved, they appear here and can be given cover.';
+$string['abs_record'] = 'Record absence';
+$string['abs_recorded'] = 'Absence recorded for {$a->name}. Teaching days: {$a->days}; given cover: {$a->covered}; kept cover arranged earlier: {$a->kept}.';
+$string['abs_saved'] = 'Absence saved.';
+$string['abs_savedcounts'] = 'Cover days given: {$a->added}; changed: {$a->changed}; cleared: {$a->cleared}; removed with days that left the absence: {$a->removed}.';
+$string['abs_setall'] = 'Set every day to';
+$string['abs_stale'] = 'Left as they were, because their cover changed after this page was opened: {$a}.';
+$string['abs_tab_all'] = 'All';
+$string['abs_tab_current'] = 'Current and recent';
+$string['abs_teachingdays'] = 'Teaching days';
+$string['abs_warn_onleave'] = 'is on approved leave that day.';
+$string['abs_warn_teaches'] = 'also teaches {$a->class} at {$a->times} that day.';
+$string['abs_warn_teacheselsewhere'] = 'also teaches a class elsewhere at {$a} that day.';
+$string['abs_warnline'] = '{$a->name} {$a->warning}';
+$string['abs_whocount'] = '{$a->name} ({$a->count})';
+$string['abs_withoutcover'] = 'Without cover: {$a}';
+$string['absences'] = 'Teacher absences';
 $string['actions'] = 'Actions';
 $string['active'] = 'Active';
 $string['activeclasses'] = 'Active classes';
@@ -181,6 +243,8 @@ $string['client_unmarkmock'] = 'Unmark mock';
 $string['clientlistfields'] = 'Profile fields on the client class list';
 $string['clientlistfields_desc'] = 'Short names of the custom user profile fields printed on the client version of the class list, separated by commas, in the order they should appear. Each column is headed with the field\'s name. The word fullname places the student name column (it comes first when left out), and a colon and a number after an entry sets that column\'s width in millimeters on the PDF, as in id_number:30,fullname:55. Leave empty to print none. Fields on this site: {$a}';
 $string['clientsprograms'] = 'Clients and programs';
+$string['closeout_coverplace'] = 'kept the place in group {$a}: it is held as cover, which the coverage task ends';
+$string['closeout_covertoday'] = 'handed the place in group {$a} to today\'s cover, which the coverage task ends tomorrow';
 $string['closeout_ingroupstudent'] = 'in group {$a} but holds a student role in this course';
 $string['closeout_line'] = '{$a->name}: {$a->detail}';
 $string['closeout_otherliveclass'] = 'still rostered to another live class in group {$a}';
@@ -206,6 +270,7 @@ $string['coverage_assigned'] = 'Coverage assigned.';
 $string['coverage_baddate'] = 'Invalid coverage date.';
 $string['coverage_coveringteacher'] = 'Covering teacher';
 $string['coverage_date'] = 'Coverage date';
+$string['coverage_elsewhere'] = 'The teacher being covered also teaches classes of another school on that date, so a site administrator arranges that cover.';
 $string['coverage_footnote'] = 'Coverage access is automatically revoked the day after the coverage date by a scheduled task. Revoking manually here removes both the coverage row and the role assignments immediately.';
 $string['coverage_fromrequest'] = 'From request';
 $string['coverage_intro'] = 'Manually assign one teacher to cover another\'s classes on a specific date. No teacher-initiated request is required. The covering teacher receives attendance-take access at the requester\'s classes for that date only; the scheduled cleanup task revokes the access after the date has passed.';
@@ -357,6 +422,39 @@ $string['nodeficit'] = 'No deficit';
 $string['nopd'] = 'No professional development activities recorded.';
 $string['notassigned'] = 'Not assigned';
 $string['notes'] = 'Notes';
+$string['notify_abs_line'] = '{$a->date}: {$a->what}';
+$string['notify_abschanged_body'] = 'The cover for {$a->teacher} has changed.
+
+You now cover:
+
+{$a->lines}
+
+You no longer cover:
+
+{$a->lostlines}
+
+{$a->url}';
+$string['notify_abschanged_subject'] = 'Your cover for {$a->teacher} has changed';
+$string['notify_abscover_body'] = 'You have been assigned to cover the classes of {$a->teacher} on these days:
+
+{$a->lines}
+
+Their registers open to you on each of these days.
+
+{$a->url}';
+$string['notify_abscover_subject'] = 'You cover {$a->teacher}';
+$string['notify_abscovered_body'] = 'Who covers your classes while you are away:
+
+{$a->lines}
+
+{$a->url}';
+$string['notify_abscovered_subject'] = 'Cover for your absence';
+$string['notify_abslost_body'] = 'You no longer cover the classes of {$a->teacher} on these days:
+
+{$a->lostlines}
+
+{$a->url}';
+$string['notify_abslost_subject'] = 'You no longer cover {$a->teacher} on some days';
 $string['notify_assigned_body'] = 'You have been scheduled to teach {$a->class} ({$a->course}) from {$a->from}.
 
 {$a->url}';
@@ -481,6 +579,7 @@ $string['privacy:metadata:core_files'] = 'The certificate files teachers attach 
 $string['privacy:metadata:coverage'] = 'Class coverage: one teacher covering another teacher\'s classes on one date.';
 $string['privacy:metadata:coverage:coveragedate'] = 'The date covered.';
 $string['privacy:metadata:coverage:coveredby'] = 'The teacher who covers the classes.';
+$string['privacy:metadata:coverage:leaveid'] = 'The absence the coverage was recorded for, when it was recorded on Teacher absences.';
 $string['privacy:metadata:coverage:requesterid'] = 'The teacher whose classes are covered.';
 $string['privacy:metadata:coverage:requestid'] = 'The request the coverage came from, if any.';
 $string['privacy:metadata:coverage:timecreated'] = 'When the coverage was assigned.';
@@ -758,9 +857,8 @@ $string['sched_coverage'] = 'Coverage assignments';
 $string['sched_coveringteacher'] = 'Covering teacher';
 $string['sched_current'] = 'Current assignments';
 $string['sched_days'] = 'Days';
-$string['sched_deleted'] = 'Schedule entry deleted.';
-$string['sched_deletedcount'] = '{$a} schedule entries deleted.';
 $string['sched_deleteselected'] = 'Delete selected';
+$string['sched_endresult'] = 'Schedule entries ended yesterday: {$a->ended}; removed because they had not started: {$a->deleted}; already over and left as they were: {$a->past}.';
 $string['sched_filterteacher'] = 'Filter by teacher';
 $string['sched_manageclasses'] = 'Manage classes';
 $string['sched_managecoverage'] = 'Manage coverage on the <a href="{$a}">Assign class coverage</a> page.';
@@ -861,6 +959,7 @@ $string['sunday'] = 'Sunday';
 $string['targethours'] = 'Target hours';
 $string['task_cleanup_coverage'] = 'Open class coverage access on its day and revoke it after';
 $string['task_sync_leave'] = 'Set roster status from approved leave';
+$string['task_withdraw_ended'] = 'Withdraw class access held by schedule entries that have ended';
 $string['teacher'] = 'Teacher';
 $string['teacherlist'] = 'Teacher(s)';
 $string['teachinghourminutes'] = 'Minutes in a teaching hour';
@@ -881,7 +980,39 @@ $string['type'] = 'Type';
 $string['unassigned'] = 'Unassigned';
 $string['unavailable'] = 'Unavailable';
 $string['uploadcertificate'] = 'Upload certificate';
+$string['wb_badfrom'] = 'That date could not be read; the board shows today.';
+$string['wb_editonschedule'] = 'Edit on Manage schedule';
+$string['wb_err_late'] = 'The schedule changed while the board was being saved. Nothing was saved; load the board again.';
+$string['wb_from'] = 'Changes take effect from';
+$string['wb_heldfrom'] = 'from {$a}';
+$string['wb_heldstarted'] = 'started';
+$string['wb_intro'] = 'Each row is an active class and each column a teaching day; a cell names the teacher who has the class that day, as from {$a}. Choose new teachers and save once: a teacher taken off a day stops the day before that date, and the teacher chosen starts on it.';
+$string['wb_nochanges'] = 'No unsaved changes.';
+$string['wb_noclasses'] = 'No active classes.';
+$string['wb_notchoosableopt'] = '{$a} (cannot be chosen)';
+$string['wb_noteacher'] = 'No teacher';
+$string['wb_pastfrom'] = 'Changes cannot take effect before today; the board shows today.';
+$string['wb_readonlynote'] = 'A cell without a list is read only: more than one teacher holds it, or part of the shift, or a change is already planned. Change it on Manage schedule.';
+$string['wb_ro_ended'] = 'The class ends on {$a}, before this day.';
+$string['wb_ro_foreign'] = 'Held by a teacher outside your school; change it on Manage schedule.';
+$string['wb_saved'] = 'Week board saved, effective {$a->from}. Cells changed: {$a->cells}. Schedule entries added: {$a->added}; ended the day before: {$a->ended}; removed because they had not started: {$a->deleted}.';
+$string['wb_savednone'] = 'No cell was changed.';
+$string['wb_show'] = 'Show';
+$string['wb_unknownuser'] = 'User {$a}';
+$string['wb_unsaved'] = 'Unsaved changes: {$a}';
+$string['wb_until'] = 'until {$a}';
+$string['wb_warn_changed'] = '{$a}: the schedule changed after the board was loaded; left as it is.';
+$string['wb_warn_clash'] = '{$a->where}: {$a->name} not added ({$a->clash}); left as it is.';
+$string['wb_warn_classended'] = '{$a}: the class ends before that date; left as it is.';
+$string['wb_warn_double'] = '{$a->where}: {$a->name} is chosen for two classes at the same time; left as it is.';
+$string['wb_warn_foreignholder'] = '{$a}: held by a teacher outside your school; left as it is.';
+$string['wb_warn_noenrol'] = '{$a}: the course has no enabled manual enrolment method to enrol the teacher; left as it is.';
+$string['wb_warn_notchoosable'] = '{$a}: that teacher cannot be chosen here; left as it is.';
+$string['wb_warn_notonboard'] = 'A cell of class {$a} is not on this board; left as it is.';
+$string['wb_warnings'] = 'Not saved: {$a}';
+$string['wb_where'] = '{$a->class}, {$a->day}';
 $string['wednesday'] = 'Wednesday';
+$string['weekboard'] = 'Week board';
 $string['weekhours'] = 'Weekly hours';
 
 

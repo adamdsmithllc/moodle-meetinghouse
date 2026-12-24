@@ -116,3 +116,131 @@ body.dir-rtl .block_meetinghouse_admin .pm-link .icon {
     color: inherit !important;
     text-decoration: underline;
 }
+
+/* Cohort psychometrics: keeps the long note under a row heading from widening its column. */
+.block-meetinghouse-admin-psych-note {
+    max-width: 32rem;
+}
+
+/* Class progress report. */
+.mh-cp-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 1rem;
+}
+
+.mh-cp-filter {
+    max-width: 260px;
+}
+
+.mh-cp .mh-cp-num {
+    padding-right: 1rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.mh-cp-sub {
+    display: block;
+    font-size: 0.8em;
+    font-weight: 400;
+    color: #5c6770;
+}
+
+.mh-cp-fact + .mh-cp-fact::before {
+    content: "|";
+    margin-right: 0.5rem;
+    color: #adb5bd;
+}
+
+.mh-cp-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin: 0;
+}
+
+.mh-cp-tile {
+    padding: 10px 14px;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 6px;
+}
+
+.mh-cp-tile dt {
+    font-size: 0.85em;
+    font-weight: 400;
+    color: #5c6770;
+}
+
+.mh-cp-tile dd {
+    margin: 0;
+    font-size: 1.4em;
+    font-weight: 600;
+}
+
+.mh-cp-tile .mh-cp-sub {
+    font-size: 0.55em;
+}
+
+/* The first column stays in view while a wide exam table scrolls. */
+.mh-cp-grid tr > :first-child {
+    position: sticky;
+    left: 0;
+    background: var(--bs-body-bg, #fff);
+}
+
+.mh-cp-cohort > td {
+    font-weight: 600;
+    border-top-width: 2px;
+}
+
+.mh-cp-grid .mh-cp-focal > td {
+    background: #eef4fc;
+}
+
+.mh-cp-indent {
+    padding-left: 1rem;
+}
+
+.mh-cp-tag {
+    margin-left: 0.4rem;
+    padding: 1px 6px;
+    border: 1px solid rgba(0, 0, 0, 0.2);
+    border-radius: 4px;
+    font-size: 0.75em;
+    font-weight: 400;
+}
+
+.mh-cp-chart {
+    max-width: 900px;
+}
+
+.mh-cp-path {
+    padding-left: 1.2rem;
+}
+
+.mh-cp-path li {
+    margin-bottom: 0.4rem;
+}
+
+.mh-cp-narrow {
+    max-width: 640px;
+}
+
+/* Current courses */
+.block-meetinghouse-admin-currentcourses .mh-cc-search {
+    max-width: 24rem;
+}
+
+.block-meetinghouse-admin-currentcourses .mh-cc-form {
+    max-width: 44rem;
+}
+
+.block-meetinghouse-admin-currentcourses .mh-cc-students {
+    max-width: 60rem;
+}
+
+.block-meetinghouse-admin-currentcourses .mh-cc-panel {
+    border-left: 4px solid var(--bs-primary);
+}

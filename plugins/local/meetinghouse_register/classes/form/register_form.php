@@ -270,13 +270,30 @@ class register_form extends \moodleform {
         $email = trim($data['email']);
         if (!validate_email($email)) {
             $errors['email'] = $this->str('error_invalidemail');
-        } else if (
-            $DB->record_exists(
-                'user',
-                ['email' => $email, 'mnethostid' => $CFG->mnet_localhost_id, 'deleted' => 0]
-            )
-        ) {
-            $errors['email'] = $this->str('error_emailexists');
+        } else if (empty($CFG->allowaccountssameemail)) {
+            // The same test as core self-registration (signup_validate_data() in
+            // lib/authlib.php), so this form lets in no address that core would
+            // refuse. Addresses are case-insensitive and accent-sensitive; the
+            // accent-insensitive inner query can use the index on MySQL, which
+            // keeps the slower outer test to a few rows. There is no deleted = 0
+            // test, as in core: delete_user() replaces the address with a hash.
+            $sql = "SELECT 'x'
+                      FROM {user}
+                     WHERE " . $DB->sql_equal('email', ':email1', false, true) . "
+                       AND id IN (SELECT id
+                                    FROM {user}
+                                   WHERE " . $DB->sql_equal('email', ':email2', false, false) . "
+                                     AND mnethostid = :mnethostid)";
+            $params = ['email1' => $email, 'email2' => $email, 'mnethostid' => $CFG->mnet_localhost_id];
+            if ($DB->record_exists_sql($sql, $params)) {
+                $errors['email'] = $this->str('error_emailexists');
+            }
+        }
+        if (!isset($errors['email'])) {
+            $notallowed = email_is_not_allowed($email);
+            if ($notallowed) {
+                $errors['email'] = $notallowed;
+            }
         }
 
         // Minimum age check.

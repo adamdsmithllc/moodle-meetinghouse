@@ -128,7 +128,7 @@ if ($cohortid) {
               WHERE sc.classid = :classid
                 AND (sc.effectiveto IS NULL OR sc.effectiveto >= :now)
               ORDER BY u.firstname ASC, u.lastname ASC",
-            ['classid' => $cl->id, 'now' => time()]
+            ['classid' => $cl->id, 'now' => \local_meetinghouse_core\schedule_day::today()]
         );
         $cl->teachers = [];
         foreach ($teachers as $t) {
@@ -194,12 +194,12 @@ if ($download === 'pdf' && !empty($classes) && $cohortid) {
         $loc = array_filter([$cl->campusname ?? '', $cl->buildingname ?? '', $cl->roomname ?? '']);
         $room = !empty($loc) ? implode(', ', $loc) : '-';
         $teachers = !empty($cl->teachers) ? implode(', ', $cl->teachers) : get_string('unassigned', 'local_meetinghouse_hub');
-        $dates = userdate($cl->startdate, '%Y-%m-%d');
+        $dates = \local_meetinghouse_core\schedule_day::format($cl->startdate, '%Y-%m-%d');
         if ($cl->enddate) {
             $dates = get_string(
                 'daterange',
                 'local_meetinghouse_hub',
-                (object) ['from' => $dates, 'to' => userdate($cl->enddate, '%Y-%m-%d')]
+                (object) ['from' => $dates, 'to' => \local_meetinghouse_core\schedule_day::format($cl->enddate, '%Y-%m-%d')]
             );
         }
 
@@ -328,12 +328,12 @@ if ($cohortid && !empty($classes)) {
         }
         $loc = array_filter([$cl->campusname ?? '', $cl->buildingname ?? '', $cl->roomname ?? '']);
         $room = !empty($loc) ? s(implode(', ', $loc)) : '<span class="text-muted">-</span>';
-        $dates = userdate($cl->startdate, '%Y-%m-%d');
+        $dates = \local_meetinghouse_core\schedule_day::format($cl->startdate, '%Y-%m-%d');
         if ($cl->enddate) {
             $dates = get_string(
                 'daterange',
                 'local_meetinghouse_hub',
-                (object) ['from' => $dates, 'to' => userdate($cl->enddate, '%Y-%m-%d')]
+                (object) ['from' => $dates, 'to' => \local_meetinghouse_core\schedule_day::format($cl->enddate, '%Y-%m-%d')]
             );
         }
 

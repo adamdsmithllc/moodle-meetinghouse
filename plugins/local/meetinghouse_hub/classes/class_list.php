@@ -182,7 +182,7 @@ class class_list {
               WHERE sc.classid = :classid
                 AND (sc.effectiveto IS NULL OR sc.effectiveto >= :now)
               ORDER BY u.firstname ASC, u.lastname ASC",
-            ['classid' => $classid, 'now' => time()]
+            ['classid' => $classid, 'now' => \local_meetinghouse_core\schedule_day::today()]
         );
         $cl->teachers = [];
         foreach ($teachers as $t) {

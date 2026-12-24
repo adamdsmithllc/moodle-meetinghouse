@@ -334,6 +334,7 @@
         <FIELD NAME="coveredby" TYPE="int" LENGTH="10" NOTNULL="true" COMMENT="Teacher covering the classes"/>
         <FIELD NAME="coveragedate" TYPE="int" LENGTH="10" NOTNULL="true" COMMENT="Midnight timestamp of the covered date"/>
         <FIELD NAME="requestid" TYPE="int" LENGTH="10" NOTNULL="false" COMMENT="FK to local_meetinghouse_hub_requests row"/>
+        <FIELD NAME="leaveid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="The absence (local_meetinghouse_hub_leave) that made this row on Teacher absences; null for a row made elsewhere"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
       </FIELDS>
@@ -345,6 +346,7 @@
       <INDEXES>
         <INDEX NAME="coveredby_date_idx" UNIQUE="false" FIELDS="coveredby, coveragedate"/>
         <INDEX NAME="requester_date_idx" UNIQUE="false" FIELDS="requesterid, coveragedate"/>
+        <INDEX NAME="leaveid_idx" UNIQUE="false" FIELDS="leaveid"/>
       </INDEXES>
     </TABLE>
 

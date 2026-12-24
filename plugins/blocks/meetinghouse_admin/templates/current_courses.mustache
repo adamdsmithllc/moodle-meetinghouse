@@ -1,0 +1,278 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_meetinghouse_admin/current_courses
+
+    Current courses: filters, one row for each class with its teachers and
+    student count, and under the open class a panel with its students, their
+    email addresses, a message form, or the move or promote form. Every form
+    works without JavaScript; block_meetinghouse_admin/row_filter adds the
+    search box, local_meetinghouse_transcript/group_picker offers the groups
+    of the chosen course, and core/copy_to_clipboard copies the addresses.
+
+    Classes required for JS:
+    * mh-cc-class on each class row
+
+    Data attributes required for JS:
+    * data-groups on the destination group drop-down
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "actionurl": "https://example.com/blocks/meetinghouse_admin/current_courses.php",
+        "ended": false,
+        "filters": [{"name": "cohort", "label": "Cohort",
+                     "options": [{"value": 0, "label": "All cohorts", "selected": true}]}],
+        "hasclasses": true,
+        "classcount": 1,
+        "coursecount": 1,
+        "studentcount": 1,
+        "classes": [{
+            "cohort": "Fall 2026",
+            "programs": "Evening program",
+            "course": "L1",
+            "coursefullname": "Level 1",
+            "courseurl": "https://example.com/course/view.php?id=5",
+            "group": "L1 Morning",
+            "groupid": 1,
+            "where": "Morning, Room 4",
+            "dates": "24 September 2026 - 17 December 2026",
+            "ismock": false,
+            "isended": false,
+            "overdue": true,
+            "teachers": "Jordan Example",
+            "students": 1,
+            "url": "https://example.com/blocks/meetinghouse_admin/current_courses.php?group=1",
+            "links": [{"label": "Attendance", "url": "https://example.com/mod/mhattendance/view.php?id=3"}],
+            "open": {
+                "tabs": [{"label": "Students", "url": "https://example.com/", "active": true}],
+                "students": [{"id": 8, "name": "Sam Example", "idnumber": "S-8", "email": "sam@example.com",
+                              "profileurl": "https://example.com/user/view.php?id=8",
+                              "dismissurl": "https://example.com/local/meetinghouse_transcript/dismissals.php"}],
+                "hasstudents": true,
+                "studentcount": 1,
+                "canemail": true,
+                "candismiss": true,
+                "posturl": "https://example.com/blocks/meetinghouse_admin/current_courses.php",
+                "sesskey": "abc123",
+                "state": "da39a3ee",
+                "isstudents": true
+            }
+        }]
+    }
+}}
+<div class="block-meetinghouse-admin-currentcourses">
+    <p class="text-muted">{{#str}} cc_intro, block_meetinghouse_admin {{/str}}</p>
+
+    <div class="d-flex flex-wrap gap-4 mb-3">
+        <div><span class="h4">{{classcount}}</span> <span class="text-muted">{{#str}} cc_stat_classes, block_meetinghouse_admin {{/str}}</span></div>
+        <div><span class="h4">{{coursecount}}</span> <span class="text-muted">{{#str}} cc_stat_courses, block_meetinghouse_admin {{/str}}</span></div>
+        <div><span class="h4">{{studentcount}}</span> <span class="text-muted">{{#str}} cc_stat_students, block_meetinghouse_admin {{/str}}</span></div>
+    </div>
+
+    <form method="get" action="{{actionurl}}" class="row g-2 align-items-end mb-3">
+        {{#filters}}
+        <div class="col-md-3">
+            <label class="form-label small mb-1" for="mh-cc-filter-{{name}}">{{label}}</label>
+            <select name="{{name}}" id="mh-cc-filter-{{name}}" class="form-select form-select-sm">
+                {{#options}}
+                <option value="{{value}}"{{#selected}} selected{{/selected}}>{{{label}}}</option>
+                {{/options}}
+            </select>
+        </div>
+        {{/filters}}
+        <div class="col-md-3">
+            <button type="submit" class="btn btn-sm btn-primary">{{#str}} cc_apply, block_meetinghouse_admin {{/str}}</button>
+            <a href="{{actionurl}}" class="btn btn-sm btn-link">{{#str}} cc_reset, block_meetinghouse_admin {{/str}}</a>
+        </div>
+        <div class="col-12">
+            <div class="form-check">
+                <input type="checkbox" class="form-check-input" id="mh-cc-ended" name="ended" value="1"{{#ended}} checked{{/ended}}>
+                <label class="form-check-label" for="mh-cc-ended">{{#str}} cc_showended, block_meetinghouse_admin {{/str}}</label>
+            </div>
+        </div>
+    </form>
+
+    {{^hasclasses}}
+    <div class="alert alert-info">{{#str}} cc_none, block_meetinghouse_admin {{/str}}</div>
+    {{/hasclasses}}
+
+    {{#hasclasses}}
+    <div class="mb-2">
+        <label class="visually-hidden" for="mh-cc-search">{{#str}} cc_search, block_meetinghouse_admin {{/str}}</label>
+        <input type="search" id="mh-cc-search" class="form-control form-control-sm mh-cc-search"
+               placeholder="{{#str}} cc_search, block_meetinghouse_admin {{/str}}">
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm align-top" id="mh-cc-table">
+            <thead class="table-light">
+                <tr>
+                    <th scope="col">{{#str}} cc_cohort, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} cc_course, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} cc_class, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} cc_teachers, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col" class="text-end">{{#str}} students {{/str}}</th>
+                    <th scope="col">{{#str}} cc_pages, block_meetinghouse_admin {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#classes}}
+                <tr id="mh-cc-{{groupid}}" class="mh-cc-class{{#open}} table-active{{/open}}">
+                    <td>
+                        {{{cohort}}}{{^cohort}}-{{/cohort}}
+                        {{#programs}}<div class="small text-muted">{{{programs}}}</div>{{/programs}}
+                    </td>
+                    <td><a href="{{courseurl}}" title="{{{coursefullname}}}">{{{course}}}</a></td>
+                    <td>
+                        <a href="{{url}}" class="fw-bold">{{{group}}}</a>
+                        {{#ismock}}<span class="badge bg-dark">{{#str}} cc_mock, block_meetinghouse_admin {{/str}}</span>{{/ismock}}
+                        {{#isended}}<span class="badge bg-secondary">{{#str}} cc_ended, block_meetinghouse_admin {{/str}}</span>{{/isended}}
+                        {{#overdue}}<span class="badge bg-warning text-dark">{{#str}} cc_overdue, block_meetinghouse_admin {{/str}}</span>{{/overdue}}
+                        <div class="small text-muted">{{{where}}}</div>
+                        <div class="small text-muted">{{dates}}</div>
+                    </td>
+                    <td>{{teachers}}{{^teachers}}<span class="text-danger">{{#str}} cc_noteacher, block_meetinghouse_admin {{/str}}</span>{{/teachers}}</td>
+                    <td class="text-end">{{students}}</td>
+                    <td class="small">
+                        <div class="d-flex flex-wrap column-gap-3">
+                            {{#links}}<a href="{{url}}">{{label}}</a>{{/links}}
+                        </div>
+                    </td>
+                </tr>
+                {{#open}}
+                <tr>
+                    <td colspan="6" class="mh-cc-panel p-3">
+                        <ul class="nav nav-pills mb-3">
+                            {{#tabs}}
+                            <li class="nav-item">
+                                <a class="nav-link py-1{{#active}} active{{/active}}" href="{{url}}"{{#active}} aria-current="page"{{/active}}>{{label}}</a>
+                            </li>
+                            {{/tabs}}
+                        </ul>
+                        {{^hasstudents}}
+                        <p class="mb-0">{{#str}} cc_nostudents, block_meetinghouse_admin {{/str}}</p>
+                        {{/hasstudents}}
+                        {{#hasstudents}}
+                        {{#isstudents}}{{> block_meetinghouse_admin/current_courses_students }}{{/isstudents}}
+                        {{#isemail}}
+                        <label class="form-label" for="mh-cc-emails">{{#str}} cc_email_help, block_meetinghouse_admin {{/str}}</label>
+                        <textarea id="mh-cc-emails" class="form-control mb-2" rows="4" readonly>{{emails}}</textarea>
+                        <button type="button" class="btn btn-sm btn-primary" data-action="copytoclipboard" data-clipboard-target="#mh-cc-emails">
+                            {{#str}} cc_email_copy, block_meetinghouse_admin {{/str}}
+                        </button>
+                        <a href="{{mailto}}" class="btn btn-sm btn-outline-secondary">{{#str}} cc_email_open, block_meetinghouse_admin {{/str}}</a>
+                        {{/isemail}}
+                        {{#ismessage}}
+                        <form method="post" action="{{posturl}}" class="mh-cc-form">
+                            <input type="hidden" name="sesskey" value="{{sesskey}}">
+                            <input type="hidden" name="action" value="message">
+                            <input type="hidden" name="group" value="{{groupid}}">
+                            <input type="hidden" name="token" value="{{token}}">
+                            <p class="text-muted">{{#str}} cc_message_help, block_meetinghouse_admin, {{studentcount}} {{/str}}</p>
+                            <div class="mb-2">
+                                <label class="form-label" for="mh-cc-subject">{{#str}} cc_message_subject, block_meetinghouse_admin {{/str}}</label>
+                                <input type="text" name="subject" id="mh-cc-subject" class="form-control" maxlength="200">
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label" for="mh-cc-body">{{#str}} cc_message_body, block_meetinghouse_admin {{/str}}</label>
+                                <textarea name="body" id="mh-cc-body" rows="5" class="form-control" required></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary">{{#str}} cc_message_send, block_meetinghouse_admin {{/str}}</button>
+                        </form>
+                        {{/ismessage}}
+                        {{#ismove}}
+                        {{^hastogroups}}
+                        <p class="mb-0">{{#str}} no_other_groups, local_meetinghouse_transcript {{/str}}</p>
+                        {{/hastogroups}}
+                        {{#hastogroups}}
+                        <form method="post" action="{{posturl}}">
+                            <input type="hidden" name="sesskey" value="{{sesskey}}">
+                            <input type="hidden" name="action" value="move">
+                            <input type="hidden" name="group" value="{{groupid}}">
+                            <input type="hidden" name="state" value="{{state}}">
+                            <p class="text-muted">{{#str}} cc_move_help, block_meetinghouse_admin {{/str}}</p>
+                            <div class="mb-3 mh-cc-form">
+                                <label class="form-label" for="mh-cc-togroup">{{#str}} move_to, local_meetinghouse_transcript {{/str}}</label>
+                                <select name="togroup" id="mh-cc-togroup" class="form-select" required>
+                                    <option value="">{{#str}} choosedots {{/str}}</option>
+                                    {{#togroups}}<option value="{{value}}">{{{label}}}</option>{{/togroups}}
+                                </select>
+                            </div>
+                            {{> block_meetinghouse_admin/current_courses_students }}
+                            <button type="submit" class="btn btn-primary"{{{confirm}}}>{{#str}} move_selected, local_meetinghouse_transcript {{/str}}</button>
+                        </form>
+                        {{/hastogroups}}
+                        {{/ismove}}
+                        {{#ispromote}}
+                        <form method="post" action="{{posturl}}">
+                            <input type="hidden" name="sesskey" value="{{sesskey}}">
+                            <input type="hidden" name="action" value="promote">
+                            <input type="hidden" name="group" value="{{groupid}}">
+                            <input type="hidden" name="state" value="{{state}}">
+                            <p class="text-muted">{{#str}} cc_promote_help, block_meetinghouse_admin {{/str}}</p>
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-4">
+                                    <label class="form-label" for="mh-cc-destcourse">{{#str}} promote_dest_course, local_meetinghouse_transcript {{/str}}</label>
+                                    <select name="destcourse" id="mh-cc-destcourse" class="form-select" required>
+                                        <option value="">{{#str}} choosedots {{/str}}</option>
+                                        {{#destcourses}}<option value="{{value}}">{{{label}}}</option>{{/destcourses}}
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label" for="mh-cc-destgroup">{{#str}} promote_dest_group, local_meetinghouse_transcript {{/str}}</label>
+                                    <select name="destgroup" id="mh-cc-destgroup" class="form-select" data-groups="{{groupsjson}}">
+                                        <option value="0">{{#str}} choosedots {{/str}}</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label" for="mh-cc-newgroup">{{#str}} or_create_group, local_meetinghouse_transcript {{/str}}</label>
+                                    <input type="text" name="newgroupname" id="mh-cc-newgroup" class="form-control" maxlength="254">
+                                </div>
+                            </div>
+                            <fieldset class="mb-3">
+                                <legend class="h6">{{#str}} promote_source_action, local_meetinghouse_transcript {{/str}}</legend>
+                                {{^hasformerrole}}
+                                <div class="alert alert-warning">{{#str}} promote_no_former_role_warning, local_meetinghouse_transcript {{/str}}</div>
+                                {{/hasformerrole}}
+                                {{#hasformerrole}}
+                                <div class="form-check">
+                                    <input type="radio" class="form-check-input" name="sourceaction" id="mh-cc-sa-role" value="completedrole" checked>
+                                    <label class="form-check-label" for="mh-cc-sa-role">{{#str}} promote_action_completedrole, local_meetinghouse_transcript {{/str}}</label>
+                                </div>
+                                {{/hasformerrole}}
+                                <div class="form-check">
+                                    <input type="radio" class="form-check-input" name="sourceaction" id="mh-cc-sa-keep" value="keep"{{^hasformerrole}} checked{{/hasformerrole}}>
+                                    <label class="form-check-label" for="mh-cc-sa-keep">{{#str}} promote_action_keep, local_meetinghouse_transcript {{/str}}</label>
+                                </div>
+                                <a href="{{moreurl}}" class="small">{{#str}} cc_promote_more, block_meetinghouse_admin {{/str}}</a>
+                            </fieldset>
+                            {{> block_meetinghouse_admin/current_courses_students }}
+                            <button type="submit" class="btn btn-primary"{{{confirm}}}>{{#str}} cc_promote_submit, block_meetinghouse_admin {{/str}}</button>
+                        </form>
+                        {{/ispromote}}
+                        {{/hasstudents}}
+                    </td>
+                </tr>
+                {{/open}}
+                {{/classes}}
+            </tbody>
+        </table>
+    </div>
+    {{/hasclasses}}
+</div>

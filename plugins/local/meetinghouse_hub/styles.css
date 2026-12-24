@@ -1,0 +1,37 @@
+/**
+ * Styles for local_meetinghouse_hub.
+ *
+ * @package    local_meetinghouse_hub
+ * @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+ * @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+ */
+
+/* Week Board: cells sit at the top so a long read-only cell does not push its neighbors' lists down. */
+.local-meetinghouse-hub-weekboard .mh-wb-board td,
+.local-meetinghouse-hub-weekboard .mh-wb-board th {
+    vertical-align: top;
+}
+
+/* Wide enough to read a full name in each list. */
+.local-meetinghouse-hub-weekboard .mh-wb-cell {
+    min-width: 11rem;
+}
+
+.local-meetinghouse-hub-weekboard .mh-wb-class {
+    min-width: 12rem;
+}
+
+/* Read-only cells are changed on Manage schedule, so they look set apart. */
+.local-meetinghouse-hub-weekboard .mh-wb-readonly {
+    background-color: #f8f9fa;
+}
+
+/* A cell whose choice differs from what the board showed, until it is saved. */
+.local-meetinghouse-hub-weekboard .mh-wb-changed {
+    background-color: #fff3cd;
+}
+
+.local-meetinghouse-hub-weekboard .mh-wb-pending {
+    color: #664d03;
+    font-weight: 600;
+}

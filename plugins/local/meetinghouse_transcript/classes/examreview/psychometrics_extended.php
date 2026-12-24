@@ -1355,8 +1355,8 @@ class psychometrics_extended {
      *
      * Cohort: most recent cohort the user was added to.
      * Group: alphabetically first group the user is in within the
-     *        quiz's course (so a student in SMG-18-P and SMG-18-Q
-     *        shows up as SMG-18-P, which is what coordinators expect).
+     *        quiz's course (so a student in L1-P and L1-Q
+     *        shows up as L1-P, which is what coordinators expect).
      *
      * @param int $quizid
      * @param array $userids

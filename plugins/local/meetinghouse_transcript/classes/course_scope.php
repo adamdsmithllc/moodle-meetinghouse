@@ -155,6 +155,8 @@ class course_scope {
                 break;
             }
         }
+        // Someone brought back by a new placement test has to reach the test.
+        $closed = $closed && !return_engine::opens_course($userid, $courseid);
         return $cache[$key] = $closed;
     }
 

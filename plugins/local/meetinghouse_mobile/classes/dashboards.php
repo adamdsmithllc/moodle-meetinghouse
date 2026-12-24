@@ -241,6 +241,14 @@ class dashboards {
             ]);
         }
 
+        $items = [];
+        foreach (self::makeups_ready() ? \local_meetinghouse_transcript\exam_makeup_manager::upcoming_for($uid) : [] as $makeup) {
+            $items[] = self::item('row', $makeup->exam, '', $makeup->when, $makeup->url->out(false), 'exam');
+        }
+        if ($items) {
+            $sections[] = self::section(get_string('makeups', 'local_meetinghouse_transcript'), $items);
+        }
+
         if (
             $dbman->table_exists('local_meetinghouse_transcript_examrev_attempt')
                 && $DB->record_exists('local_meetinghouse_transcript_examrev_attempt', ['userid' => $uid])
@@ -493,7 +501,7 @@ class dashboards {
             return [];
         }
         [$insql, $params] = $DB->get_in_or_equal(array_keys($classes), SQL_PARAMS_NAMED, 'cl');
-        $params['now'] = time();
+        $params['now'] = \local_meetinghouse_core\schedule_day::today();
         $namefields = \core_user\fields::for_name()->get_sql('u', false, '', '', false)->selects;
         $rows = $DB->get_records_sql(
             "SELECT DISTINCT " . $DB->sql_concat('u.id', "'-'", 'sc.classid') . " AS pk, sc.classid, $namefields
@@ -581,14 +589,14 @@ class dashboards {
                    FROM {local_meetinghouse_hub_coverage} c
                    JOIN {user} u ON u.id = c.requesterid
                   WHERE c.coveredby = :uid AND c.coveragedate = :day",
-                ['uid' => $uid, 'day' => $today]
+                ['uid' => $uid, 'day' => \local_meetinghouse_core\schedule_day::today()]
             );
             $coveredby = $DB->get_record_sql(
                 "SELECT c.id, u.firstname, u.lastname
                    FROM {local_meetinghouse_hub_coverage} c
                    JOIN {user} u ON u.id = c.coveredby
                   WHERE c.requesterid = :uid AND c.coveragedate = :day",
-                ['uid' => $uid, 'day' => $today],
+                ['uid' => $uid, 'day' => \local_meetinghouse_core\schedule_day::today()],
                 IGNORE_MULTIPLE
             );
         }
@@ -773,7 +781,7 @@ class dashboards {
                     'link',
                     self::fmt($c->shortname),
                     '',
-                    get_string('starts_on', self::C, userdate($c->startson, '%Y-%m-%d')),
+                    get_string('starts_on', self::C, \local_meetinghouse_core\schedule_day::format((int) $c->startson, '%Y-%m-%d')),
                     self::url('/course/view.php', ['id' => $c->id]),
                     'calendar'
                 );
@@ -810,20 +818,31 @@ class dashboards {
 
         if ($dbman->table_exists('local_meetinghouse_hub_schedule')) {
             [$wkscope, $wkparams] = self::schedule_scope($hubscope, 'twk');
+            // The dates of this teaching week: a row shows on a day only while
+            // it is in force, as on My schedule.
+            $weekstart = \local_meetinghouse_hub\work_week::week_start(\local_meetinghouse_core\schedule_day::today());
+            $firstday = \local_meetinghouse_core\teaching_week::first_day();
             $entries = $DB->get_records_sql(
                 "SELECT sc.id, sc.courseid, sc.groupid, sc.dayofweek, sc.classroom, sc.building, sc.iscore,
+                        sc.effectivefrom, sc.effectiveto,
                         ts.starttime, ts.endtime, c.shortname AS courseshortname, g.name AS groupname
                    FROM {local_meetinghouse_hub_schedule} sc
               LEFT JOIN {local_meetinghouse_hub_timeslots} ts ON ts.id = sc.timeslotid
               LEFT JOIN {course} c ON c.id = sc.courseid
               LEFT JOIN {groups} g ON g.id = sc.groupid
                   WHERE sc.userid = :uid
-                    AND sc.effectivefrom <= :today
-                    AND (sc.effectiveto IS NULL OR sc.effectiveto >= :today2)
+                    AND sc.effectivefrom <= :weekend
+                    AND (sc.effectiveto IS NULL OR sc.effectiveto = 0 OR sc.effectiveto >= :weekstart)
                     AND $wkscope
                ORDER BY sc.dayofweek ASC, ts.starttime ASC",
-                ['uid' => $uid, 'today' => $today, 'today2' => $today] + $wkparams
+                ['uid' => $uid, 'weekend' => \local_meetinghouse_core\schedule_day::plus_days($weekstart, 7) - 1,
+                    'weekstart' => $weekstart] + $wkparams
             );
+            $entries = array_filter($entries, function ($e) use ($weekstart, $firstday) {
+                $day = \local_meetinghouse_core\schedule_day::plus_days($weekstart, ((int) $e->dayofweek - $firstday + 7) % 7);
+                return (int) $e->effectivefrom <= $day
+                    && \local_meetinghouse_core\schedule_day::in_force(empty($e->effectiveto) ? null : (int) $e->effectiveto, $day);
+            });
             if ($entries) {
                 $daykeys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
                 $hasmock = class_exists('\local_meetinghouse_hub\hours');
@@ -953,6 +972,17 @@ class dashboards {
             ]);
         }
 
+        if (self::makeups_ready() && \local_meetinghouse_transcript\exam_makeup_manager::can_open($uid)) {
+            $sections[] = self::section(get_string('makeups', 'local_meetinghouse_transcript'), [
+                self::link(
+                    get_string('makeups', 'local_meetinghouse_transcript'),
+                    '/local/meetinghouse_transcript/exam_makeups.php',
+                    [],
+                    'exam'
+                ),
+            ]);
+        }
+
         if ($dbman->table_exists('local_meetinghouse_transcript_examrev_attempt')) {
             $any = $DB->record_exists_sql(
                 "SELECT 1
@@ -995,7 +1025,8 @@ class dashboards {
         global $DB;
         [$insql, $params] = $DB->get_in_or_equal($coveredids, SQL_PARAMS_NAMED, 'cu');
         [$scopesql, $scopeparams] = self::schedule_scope($hubscope, 'tcv');
-        $params += ['now' => $today, 'now2' => $today, 'dow' => $dow] + $scopeparams;
+        $params += ['now' => $today, 'now2' => \local_meetinghouse_core\schedule_day::today(), 'dow' => $dow]
+            + $scopeparams;
         $rows = $DB->get_records_sql(
             "SELECT sc.id, sc.userid, sc.courseid, sc.groupid, ts.starttime, ts.endtime, ts.sortorder,
                     co.shortname AS coursename, g.name AS groupname, u.firstname, u.lastname
@@ -1205,6 +1236,14 @@ class dashboards {
                     'settings'
                 );
             }
+        }
+        if (self::makeups_ready() && \local_meetinghouse_transcript\exam_makeup_manager::can_open()) {
+            $items[] = self::link(
+                get_string('makeups', 'local_meetinghouse_transcript'),
+                '/local/meetinghouse_transcript/exam_makeups.php',
+                [],
+                'exam'
+            );
         }
         $sections[] = self::section(get_string('sec_grades', $b), $items);
 
@@ -1955,6 +1994,14 @@ class dashboards {
                 );
             }
         }
+        if (self::makeups_ready() && \local_meetinghouse_transcript\exam_makeup_manager::can_open()) {
+            $items[] = self::link(
+                get_string('makeups', 'local_meetinghouse_transcript'),
+                '/local/meetinghouse_transcript/exam_makeups.php',
+                [],
+                'exam'
+            );
+        }
         $items[] = self::link(get_string('link_generate', $b), '/local/meetinghouse_transcript/generate.php', [], 'transcript');
         $items[] = self::link(
             get_string('link_release_grades', $b),
@@ -2142,6 +2189,15 @@ class dashboards {
      */
     private static function section(string $heading, array $items): array {
         return ['heading' => self::text($heading), 'items' => array_values($items)];
+    }
+
+    /**
+     * Whether the installed Transcripts plugin has makeup exams.
+     *
+     * @return bool
+     */
+    private static function makeups_ready(): bool {
+        return class_exists('\\local_meetinghouse_transcript\\exam_makeup_manager');
     }
 
     /**

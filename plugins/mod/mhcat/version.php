@@ -30,8 +30,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'mod_mhcat';
-$plugin->version   = 2026111400;
-$plugin->release   = '1.0.0';
+$plugin->version   = 2026122500;
+$plugin->release   = '1.0.1';
 $plugin->requires  = 2026100500; // Moodle 5.3.
 $plugin->supported = [503, 503];
 $plugin->maturity  = MATURITY_STABLE;

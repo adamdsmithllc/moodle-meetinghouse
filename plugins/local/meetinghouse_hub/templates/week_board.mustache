@@ -1,0 +1,159 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_hub/week_board
+
+    The Week Board: every active class as a row and every teaching day as a
+    column, each cell naming the teacher who has the class that day. A cell
+    one teacher holds whole, or nobody does, is a select; any other cell is
+    read only and links to Manage schedule. The page works as a plain form;
+    the local_meetinghouse_hub/week_board module marks changed cells and
+    counts them.
+
+    Classes required for JS:
+    * mh-wb-cell
+
+    Data attributes required for JS:
+    * data-region="mh-wb-unsaved"
+    * data-was on each cell select
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "actionurl": "https://example.com/local/meetinghouse_hub/weekboard.php",
+        "sesskey": "abc123",
+        "fromvalue": "2026-12-13",
+        "minvalue": "2026-12-09",
+        "fromlabel": "Sunday, 13 December 2026",
+        "days": [{"name": "Sunday"}, {"name": "Monday"}],
+        "hasclasses": true,
+        "scheduleurl": "https://example.com/local/meetinghouse_hub/schedule.php",
+        "absencesurl": "https://example.com/local/meetinghouse_hub/absences.php",
+        "canabsences": true,
+        "groups": [{
+            "cohortname": "Fall 2026",
+            "colspan": 3,
+            "classes": [{
+                "label": "L1 - L1 Morning",
+                "shift": "Morning",
+                "ismock": false,
+                "schedurl": "https://example.com/local/meetinghouse_hub/schedule.php?classid=1",
+                "cells": [
+                    {"key": "1_0", "editable": true, "reason": "", "was": 6, "aria": "L1 - L1 Morning, Sunday", "until": "",
+                     "schedurl": "#", "hasrows": true, "held": [],
+                     "options": [{"value": 0, "label": "No teacher", "selected": false},
+                                 {"value": 6, "label": "Jordan Example", "selected": true}]},
+                    {"key": "1_1", "editable": false, "reason": "", "was": 0, "aria": "L1 - L1 Morning, Monday", "until": "",
+                     "schedurl": "#", "hasrows": true, "options": [],
+                     "held": [{"name": "Jordan Example", "slots": "Period 1", "when": "started", "until": ""}]}
+                ]
+            }]
+        }]
+    }
+}}
+<div class="local-meetinghouse-hub-weekboard">
+    <div class="mb-3 d-flex flex-wrap gap-2">
+        <a href="{{scheduleurl}}" class="btn btn-outline-primary">{{#str}} manageschedule, local_meetinghouse_hub {{/str}}</a>
+        {{#canabsences}}
+        <a href="{{absencesurl}}" class="btn btn-outline-primary">{{#str}} absences, local_meetinghouse_hub {{/str}}</a>
+        {{/canabsences}}
+    </div>
+
+    <form method="get" action="{{actionurl}}" class="row g-2 align-items-end mb-3">
+        <div class="col-auto">
+            <label class="form-label" for="mh-wb-from">{{#str}} wb_from, local_meetinghouse_hub {{/str}}</label>
+            <input type="date" id="mh-wb-from" name="from" class="form-control" value="{{fromvalue}}" min="{{minvalue}}">
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-secondary">{{#str}} wb_show, local_meetinghouse_hub {{/str}}</button>
+        </div>
+    </form>
+
+    <p>{{#str}} wb_intro, local_meetinghouse_hub, {{fromlabel}} {{/str}}</p>
+
+    {{^hasclasses}}
+    <div class="alert alert-info">{{#str}} wb_noclasses, local_meetinghouse_hub {{/str}}</div>
+    {{/hasclasses}}
+
+    {{#hasclasses}}
+    <form method="post" action="{{actionurl}}">
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <input type="hidden" name="action" value="save">
+        <input type="hidden" name="from" value="{{fromvalue}}">
+        <div class="table-responsive">
+            <table class="table table-bordered table-sm mh-wb-board">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">{{#str}} class, local_meetinghouse_hub {{/str}}</th>
+                        {{#days}}
+                        <th scope="col" class="text-center">{{name}}</th>
+                        {{/days}}
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#groups}}
+                    <tr class="table-secondary">
+                        <th scope="rowgroup" colspan="{{colspan}}">{{{cohortname}}}</th>
+                    </tr>
+                    {{#classes}}
+                    <tr>
+                        <th scope="row" class="mh-wb-class">
+                            {{#ismock}}<span class="badge bg-dark me-1">{{#str}} mock, local_meetinghouse_hub {{/str}}</span>{{/ismock}}
+                            <strong>{{{label}}}</strong>
+                            <span class="text-muted">({{{shift}}})</span>
+                        </th>
+                        {{#cells}}
+                        {{#editable}}
+                        <td class="mh-wb-td">
+                            <input type="hidden" name="was[{{key}}]" value="{{was}}">
+                            <select name="t[{{key}}]" class="form-select form-select-sm mh-wb-cell" data-was="{{was}}" aria-label="{{aria}}">
+                                {{#options}}
+                                <option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>
+                                {{/options}}
+                            </select>
+                            {{#until}}<small class="text-muted d-block">{{#str}} wb_until, local_meetinghouse_hub, {{until}} {{/str}}</small>{{/until}}
+                        </td>
+                        {{/editable}}
+                        {{^editable}}
+                        <td class="small mh-wb-readonly">
+                            {{#reason}}<div class="text-muted fst-italic">{{reason}}</div>{{/reason}}
+                            {{#held}}
+                            <div>
+                                <strong>{{name}}</strong>: {{{slots}}}
+                                <span class="text-muted d-block">{{when}}{{#until}}, {{#str}} wb_until, local_meetinghouse_hub, {{until}} {{/str}}{{/until}}</span>
+                            </div>
+                            {{/held}}
+                            {{#hasrows}}<a href="{{schedurl}}">{{#str}} wb_editonschedule, local_meetinghouse_hub {{/str}}</a>{{/hasrows}}
+                        </td>
+                        {{/editable}}
+                        {{/cells}}
+                    </tr>
+                    {{/classes}}
+                    {{/groups}}
+                </tbody>
+            </table>
+        </div>
+        <p class="small text-muted">{{#str}} wb_readonlynote, local_meetinghouse_hub {{/str}}</p>
+        <div class="d-flex align-items-center gap-3 mb-4">
+            <button type="submit" class="btn btn-primary">{{#str}} savechanges, core {{/str}}</button>
+            <span class="text-muted" data-region="mh-wb-unsaved" aria-live="polite"></span>
+        </div>
+    </form>
+    {{/hasclasses}}
+</div>

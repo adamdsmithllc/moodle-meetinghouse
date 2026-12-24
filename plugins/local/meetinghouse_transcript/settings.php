@@ -183,6 +183,16 @@ if ($hassiteconfig) {
         PARAM_INT
     ));
 
+    // Student feedback. A smaller number is refused, not lowered: fewer than
+    // three answers would let a teacher tell who said what.
+    $settings->add(new admin_setting_configtext(
+        'local_meetinghouse_transcript/feedback_minimum',
+        get_string('feedback_minimum', 'local_meetinghouse_transcript'),
+        get_string('feedback_minimum_desc', 'local_meetinghouse_transcript'),
+        \local_meetinghouse_transcript\student_feedback::MIN_RESPONSES,
+        '/^([3-9]|[1-9][0-9]+)$/'
+    ));
+
     // English exams register.
     $settings->add(new admin_setting_heading(
         'local_meetinghouse_transcript/extexam_heading',
@@ -336,6 +346,14 @@ if ($hassiteconfig) {
         'local_meetinghouse_transcript_dismissals',
         get_string('dismiss_pagetitle', 'local_meetinghouse_transcript'),
         new moodle_url('/local/meetinghouse_transcript/dismissals.php'),
+        'local/meetinghouse_transcript:dismissstudent'
+    ));
+
+    // Bringing a student back, by the same people who record dismissals.
+    $ADMIN->add('reports', new admin_externalpage(
+        'local_meetinghouse_transcript_returns',
+        get_string('return_pagetitle', 'local_meetinghouse_transcript'),
+        new moodle_url('/local/meetinghouse_transcript/returns.php'),
         'local/meetinghouse_transcript:dismissstudent'
     ));
 

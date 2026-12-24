@@ -46,16 +46,16 @@ class observer {
             $class->groupid = 0;
             if ($class->status !== 'ended') {
                 $class->status = 'ended';
-                $class->enddate = $class->enddate ?: $now;
+                $class->enddate = $class->enddate ?: \local_meetinghouse_core\schedule_day::today();
             }
             $class->timemodified = $now;
             $DB->update_record('local_meetinghouse_hub_classes', $class);
-            $DB->execute(
-                "UPDATE {local_meetinghouse_hub_schedule}
-                    SET effectiveto = :now, timemodified = :now2
-                  WHERE classid = :classid AND (effectiveto IS NULL OR effectiveto > :now3)",
-                ['now' => $now, 'now2' => $now, 'classid' => (int) $class->id, 'now3' => $now]
-            );
+            // Ended as of today, by the rule every page ends rows by; only the
+            // rows themselves are written, as this method says above.
+            $ids = $DB->get_fieldset_select('local_meetinghouse_hub_schedule', 'id', 'classid = :classid', [
+                'classid' => (int) $class->id,
+            ]);
+            schedule_writer::end_rows($ids, null, false);
         }
     }
 

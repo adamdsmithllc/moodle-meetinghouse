@@ -53,9 +53,12 @@ if ($action === 'revoke' && $deleteid && confirm_sesskey()) {
         throw new dml_missing_record_exception('local_meetinghouse_hub_coverage', '', ['id' => $deleteid]);
     }
     if ($cov) {
-        \local_meetinghouse_hub\coverage::revoke((int) $cov->id);
-        $DB->delete_records('local_meetinghouse_hub_coverage', ['id' => $cov->id]);
-        \core\notification::success(get_string('coverage_revoked', 'local_meetinghouse_hub'));
+        // Refused for a day the teacher also teaches another school's classes.
+        if (\local_meetinghouse_hub\coverage::remove($scope, (int) $cov->id)) {
+            \core\notification::success(get_string('coverage_revoked', 'local_meetinghouse_hub'));
+        } else {
+            \core\notification::error(get_string('coverage_elsewhere', 'local_meetinghouse_hub'));
+        }
     }
     redirect(new moodle_url('/local/meetinghouse_hub/assign_coverage.php'));
 }
@@ -93,46 +96,31 @@ if ($action === 'create' && confirm_sesskey()) {
     if (!$ts) {
         $errors[] = get_string('coverage_baddate', 'local_meetinghouse_hub');
     }
-    $date = $ts ? usergetmidnight($ts) : 0;
-    $today = usergetmidnight(time());
-    $backdatedays = 14;
+    // The server's midnight, the day the schedule is read on (coverage::put()).
+    $date = $ts ? \local_meetinghouse_core\schedule_day::midnight($ts) : 0;
+    $today = \local_meetinghouse_core\schedule_day::today();
+    $backdatedays = \local_meetinghouse_hub\coverage::BACKDATE_DAYS;
     if ($date && $date < $today - DAYSECS * $backdatedays) {
         $errors[] = get_string('coverage_toofarback', 'local_meetinghouse_hub', $backdatedays);
     }
+    // One cover row opens every class the teacher has that day; when some of
+    // them belong to another school, the cover is a site administrator's to set.
+    if ($date && empty($errors) && \local_meetinghouse_hub\coverage::classes_elsewhere($requesterid, $date, $scope) > 0) {
+        $errors[] = get_string('coverage_elsewhere', 'local_meetinghouse_hub');
+    }
 
     if (empty($errors)) {
-        // Idempotent: if a coverage row already exists for this
-        // requester + date, update coveredby rather than inserting a
-        // duplicate. Revoke the old role assignments first.
-        $existing = $DB->get_record('local_meetinghouse_hub_coverage', [
-            'requesterid' => $requesterid,
-            'coveragedate' => $date,
-        ]);
-
-        if ($existing) {
-            if ((int) $existing->coveredby !== $coveredby) {
-                \local_meetinghouse_hub\coverage::revoke((int) $existing->id);
-                $existing->coveredby = $coveredby;
-                $existing->timemodified = time();
-                $DB->update_record('local_meetinghouse_hub_coverage', $existing);
-                \local_meetinghouse_hub\coverage::grant((int) $existing->id);
-                \core\notification::success(get_string('coverage_reassigned', 'local_meetinghouse_hub'));
-            } else {
-                // Same teacher, same date - just re-grant in case
-                // role assignments were previously cleaned up.
-                \local_meetinghouse_hub\coverage::grant((int) $existing->id);
-                \core\notification::info(get_string('coverage_refreshed', 'local_meetinghouse_hub'));
-            }
+        // One row per teacher and date: a second assignment for the date
+        // changes who covers, or refreshes the same teacher's access.
+        $put = \local_meetinghouse_hub\coverage::put($scope, $requesterid, $coveredby, $date);
+        if ($put['result'] === 'refused') {
+            \core\notification::error(get_string('coverage_elsewhere', 'local_meetinghouse_hub'));
+            redirect(new moodle_url('/local/meetinghouse_hub/assign_coverage.php'));
+        } else if ($put['result'] === 'changed') {
+            \core\notification::success(get_string('coverage_reassigned', 'local_meetinghouse_hub'));
+        } else if ($put['result'] === 'same') {
+            \core\notification::info(get_string('coverage_refreshed', 'local_meetinghouse_hub'));
         } else {
-            $cov = new \stdClass();
-            $cov->requesterid = $requesterid;
-            $cov->coveredby = $coveredby;
-            $cov->coveragedate = $date;
-            $cov->requestid = null;
-            $cov->timecreated = time();
-            $cov->timemodified = time();
-            $newid = $DB->insert_record('local_meetinghouse_hub_coverage', $cov);
-            \local_meetinghouse_hub\coverage::grant((int) $newid);
             \core\notification::success(get_string('coverage_assigned', 'local_meetinghouse_hub'));
         }
         \local_meetinghouse_hub\notify::coverage($requesterid, $coveredby, $date);
@@ -146,6 +134,15 @@ if ($action === 'create' && confirm_sesskey()) {
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('assigncoverage', 'local_meetinghouse_hub'));
+
+echo html_writer::div(
+    html_writer::link(
+        new moodle_url('/local/meetinghouse_hub/absences.php'),
+        get_string('absences', 'local_meetinghouse_hub'),
+        ['class' => 'btn btn-outline-primary']
+    ),
+    'mb-3'
+);
 
 echo html_writer::tag('p', get_string('coverage_intro', 'local_meetinghouse_hub'), ['class' => 'text-muted']);
 
@@ -236,7 +233,7 @@ echo html_writer::empty_tag('input', [
     'id' => 'coveragedate',
     'class' => 'form-control form-control-sm',
     'required' => 'required',
-    'value' => userdate(time(), '%Y-%m-%d'),
+    'value' => \local_meetinghouse_core\schedule_day::format(time(), '%Y-%m-%d', false),
 ]);
 echo html_writer::end_div();
 
@@ -256,7 +253,7 @@ echo html_writer::tag(
     ['class' => 'mt-4 mb-2']
 );
 
-$today = usergetmidnight(time());
+$today = \local_meetinghouse_core\schedule_day::today();
 [$covsql, $covparams] = $scope->staff_sql('c.requesterid', 'scov');
 $coverages = $DB->get_records_sql(
     "SELECT c.id, c.requesterid, c.coveredby, c.coveragedate, c.requestid,
@@ -283,7 +280,7 @@ if (empty($coverages)) {
         '',
     ];
     foreach ($coverages as $c) {
-        $datecell = userdate(
+        $datecell = \local_meetinghouse_core\schedule_day::format(
             (int) $c->coveragedate,
             get_string('strftimedatefullshort', 'langconfig')
         );

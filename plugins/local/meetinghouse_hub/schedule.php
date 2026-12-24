@@ -362,43 +362,22 @@ if ($filterclassid) {
 }
 $redirecturl = !empty($preserve) ? new moodle_url($PAGE->url, $preserve) : $PAGE->url;
 
-// Deleting rows takes a teacher off a class, so the course role and the class
-// group the rows were holding open must go with them, as when a class ends.
-$deleterows = function (array $ids) use ($DB): string {
-    [$insql, $inparams] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED, 'd');
-    $rows = $DB->get_records_select(
-        'local_meetinghouse_hub_schedule',
-        "id $insql AND classid IS NOT NULL",
-        $inparams,
-        '',
-        'id, userid, classid'
-    );
-    $DB->delete_records_select('local_meetinghouse_hub_schedule', "id $insql", $inparams);
-    $pairs = [];
-    foreach ($rows as $row) {
-        $pairs[$row->userid . ':' . $row->classid] = $row;
-    }
-    $withdrawn = [];
-    foreach ($pairs as $row) {
-        $withdrawn = array_merge(
-            $withdrawn,
-            \local_meetinghouse_hub\closeout::release((int) $row->userid, (int) $row->classid)
-        );
-    }
-    return \local_meetinghouse_hub\closeout::notice($withdrawn);
+// Taking rows off ends them through the one function every page uses: a row
+// that has started ends yesterday, so the days taught stay on record, and one
+// that has not started is removed. The course role and class group place the
+// rows held open go with them unless another row still needs them.
+$deleterows = function (array $ids): string {
+    $done = \local_meetinghouse_hub\schedule_writer::end_rows($ids);
+    return get_string('sched_endresult', 'local_meetinghouse_hub', (object) [
+        'ended' => $done['ended'], 'deleted' => $done['deleted'], 'past' => $done['past'],
+    ]) . \local_meetinghouse_hub\closeout::notice($done['withdrawn']);
 };
 
 if ($action === 'delete' && confirm_sesskey() && $id) {
     if (!$entriesinscope([$id])) {
         redirect($redirecturl, $scope->foreign_message(), null, \core\output\notification::NOTIFY_ERROR);
     }
-    $notice = $deleterows([$id]);
-    redirect(
-        $redirecturl,
-        get_string('sched_deleted', 'local_meetinghouse_hub') . $notice,
-        null,
-        \core\output\notification::NOTIFY_SUCCESS
-    );
+    redirect($redirecturl, $deleterows([$id]), null, \core\output\notification::NOTIFY_SUCCESS);
 }
 
 // Bulk delete: checkbox-driven removal of multiple schedule entries at once.
@@ -419,15 +398,7 @@ if ($action === 'bulkdelete' && confirm_sesskey()) {
             \core\output\notification::NOTIFY_WARNING
         );
     }
-    $notice = $deleterows($delids);
-    $count = count($delids);
-    redirect(
-        $redirecturl,
-        ($count === 1 ? get_string('sched_deleted', 'local_meetinghouse_hub')
-            : get_string('sched_deletedcount', 'local_meetinghouse_hub', $count)) . $notice,
-        null,
-        \core\output\notification::NOTIFY_SUCCESS
-    );
+    redirect($redirecturl, $deleterows($delids), null, \core\output\notification::NOTIFY_SUCCESS);
 }
 
 // Load data.
@@ -652,6 +623,11 @@ echo ' ' . html_writer::link(
     get_string('sched_manageclasses', 'local_meetinghouse_hub'),
     ['class' => 'btn btn-outline-secondary']
 );
+echo ' ' . html_writer::link(
+    new moodle_url('/local/meetinghouse_hub/weekboard.php'),
+    get_string('weekboard', 'local_meetinghouse_hub'),
+    ['class' => 'btn btn-outline-secondary']
+);
 echo '</div>';
 
 echo '</div></form>';
@@ -709,8 +685,7 @@ echo '</div></form>';
 // only genuinely expired rows (effectiveto already past) are hidden. Previously
 // this clause also required effectivefrom <= now, which meant a freshly created
 // future-dated assignment vanished from the list the moment it was saved.
-$where = "(sc.effectiveto IS NULL OR sc.effectiveto >= :now)";
-$params = ['now' => $now];
+[$where, $params] = \local_meetinghouse_core\schedule_day::live_sql('sc.effectiveto');
 if (!$scope->sees_all()) {
     [$entryscopesql, $entryscopeparams] = $scope->class_sql('scl.groupid', 'escope');
     $where .= " AND EXISTS (SELECT 1 FROM {local_meetinghouse_hub_classes} scl WHERE scl.id = sc.classid AND $entryscopesql)";
@@ -853,7 +828,10 @@ if (empty($allschedules)) {
                     echo '<br><small class="text-info-emphasis">' . get_string(
                         'sched_starts',
                         'local_meetinghouse_hub',
-                        userdate((int) $sc->effectivefrom, get_string('strftimedate', 'langconfig'))
+                        \local_meetinghouse_core\schedule_day::format(
+                            (int) $sc->effectivefrom,
+                            get_string('strftimedate', 'langconfig')
+                        )
                     ) . '</small>';
                 }
                 echo '</div>';
@@ -876,7 +854,7 @@ if (empty($allschedules)) {
 $dbman = $DB->get_manager();
 if ($dbman->table_exists('local_meetinghouse_hub_coverage')) {
     echo '<hr>' . html_writer::tag('h3', get_string('sched_coverage', 'local_meetinghouse_hub'));
-    $todaymid = usergetmidnight(time());
+    $todaymid = \local_meetinghouse_core\schedule_day::today();
     $covwhere = "c.coveragedate >= :today";
     $covparams = ['today' => $todaymid];
     // Coverage belongs to a school through its teachers: either side being
@@ -914,7 +892,7 @@ if ($dbman->table_exists('local_meetinghouse_hub_coverage')) {
             . '<th>' . get_string('sched_coveringteacher', 'local_meetinghouse_hub') . '</th>'
             . '<th>' . get_string('sched_origin', 'local_meetinghouse_hub') . '</th></tr></thead><tbody>';
         foreach ($covrows as $cv) {
-            $datestr = userdate(
+            $datestr = \local_meetinghouse_core\schedule_day::format(
                 (int) $cv->coveragedate,
                 get_string('strftimedateshort', 'core_langconfig')
             );

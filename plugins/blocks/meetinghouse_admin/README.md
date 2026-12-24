@@ -7,8 +7,12 @@ Program Manager is the dashboard block office staff work from. Its content follo
 ## Sections
 - **Program Management**: Wizards, group management, analytics (admins)
 - **Cohort Dashboards**: Per-cohort dashboard links (admins/managers)
+- **Cohort psychometrics**: whether the placement test predicted exam results in a cohort, students out of line with their placement, and each student's direction over the exams; figures on fewer than 20 students are withheld (admins)
+- **Class progress**: Each class's students from placement to exam results, against earlier cohorts and students who started at the same level (managers)
 - **Transcripts & Certificates**: Generate, view recent, verify (teachers/admins)
 - **Attendance & Behavior**: Direct links to attendance activities and heatmaps (teachers)
+- **Integrity & Security**: Login forensics, exam session and exam preview reports, incidents, login audit (admins, and holders of the right for their own school)
+- **Current courses**: Every class being taught now with its teachers and students, and moving, promoting or messaging students from one page (staff)
 - **My Progress**: Personal attendance and grades (students)
 - **Moodle Admin**: Quick links to user management, cohorts, courses (super admin)
 

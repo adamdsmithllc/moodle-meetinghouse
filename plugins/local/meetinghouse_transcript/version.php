@@ -29,14 +29,14 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_meetinghouse_transcript';
-$plugin->version   = 2026111400;
-$plugin->release   = '1.0.0';
+$plugin->version   = 2026122501;
+$plugin->release   = '1.2.1';
 $plugin->requires  = 2026100500; // Moodle 5.3.
 $plugin->supported = [503, 503];
 $plugin->maturity  = MATURITY_STABLE;
 
 $plugin->dependencies = [
-    'local_meetinghouse_core' => 2026111302,
+    'local_meetinghouse_core' => 2026120900,
     'mod_mhattendance'        => 2026111300,
-    'mod_mhcat'               => 2026111300,
+    'mod_mhcat'               => 2026122500,
 ];

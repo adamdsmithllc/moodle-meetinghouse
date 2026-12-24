@@ -111,7 +111,8 @@ class notify {
         if (!$requester || !$cover) {
             return;
         }
-        $day = userdate($date, get_string('strftimedaydate', 'langconfig'));
+        // Cover dates are server midnights: shown in the server's zone, they name the same day to everyone.
+        $day = \local_meetinghouse_core\schedule_day::format($date, get_string('strftimedaydate', 'langconfig'));
         $url = (new \moodle_url('/local/meetinghouse_hub/dashboard.php'))->out(false);
         self::send(
             $coveredby,
@@ -125,6 +126,94 @@ class notify {
             'notify_covered_body',
             (object) ['teacher' => fullname($cover), 'date' => $day, 'url' => $url]
         );
+    }
+
+    /**
+     * What one save on Teacher absences changed in cover, told once per
+     * person: each cover teacher hears in one notice the days they now cover
+     * (with the classes) and the days they no longer cover; the absent
+     * teacher hears the cover as it now stands from today on. A save that
+     * changed no cover sends nothing. Assign class coverage and an approved
+     * request keep their per-day coverage() notice.
+     *
+     * @param int $absentid The absent teacher.
+     * @param int[] $gained Day midnight => cover teacher given the day.
+     * @param int[] $lost Day midnight => cover teacher who no longer has it.
+     * @param \stdClass[] $days absence::teaching_days() entries keyed by day: the class names, and the
+     *     days the absent teacher's summary lists.
+     * @param bool $tellabsent Whether the absent teacher hears the cover as it stands (not on a cancel).
+     */
+    public static function absence_cover(int $absentid, array $gained, array $lost, array $days, bool $tellabsent = true): void {
+        global $DB;
+        // A change to a day already past corrects the record and tells nobody:
+        // no register opens or closes for it.
+        $today = \local_meetinghouse_core\schedule_day::today();
+        $gained = array_filter($gained, fn($day): bool => (int) $day >= $today, ARRAY_FILTER_USE_KEY);
+        $lost = array_filter($lost, fn($day): bool => (int) $day >= $today, ARRAY_FILTER_USE_KEY);
+        if (!$gained && !$lost) {
+            return;
+        }
+        $absent = $DB->get_record('user', ['id' => $absentid]);
+        if (!$absent) {
+            return;
+        }
+        ksort($gained);
+        ksort($lost);
+        $url = (new \moodle_url('/local/meetinghouse_hub/dashboard.php'))->out(false);
+        $fmt = get_string('strftimedaydate', 'langconfig');
+        $date = fn(int $day): string => \local_meetinghouse_core\schedule_day::format($day, $fmt);
+        $classes = function (int $day) use ($days): string {
+            $out = [];
+            foreach ($days[$day]->classes ?? [] as $cl) {
+                $out[] = html_entity_decode($cl->label, ENT_QUOTES) . ' (' . implode(', ', $cl->times) . ')';
+            }
+            return implode('; ', $out);
+        };
+        $line = fn(int $day, string $what): string => get_string(
+            'notify_abs_line',
+            'local_meetinghouse_hub',
+            (object) ['date' => $date($day), 'what' => $what]
+        );
+        $people = [];
+        foreach ($gained as $day => $coverid) {
+            $people[(int) $coverid]['gained'][] = $line((int) $day, $classes((int) $day));
+        }
+        foreach ($lost as $day => $coverid) {
+            $people[(int) $coverid]['lost'][] = $date((int) $day);
+        }
+        foreach ($people as $coverid => $what) {
+            $a = (object) ['teacher' => fullname($absent), 'url' => $url,
+                'lines' => implode("\n", $what['gained'] ?? []), 'lostlines' => implode("\n", $what['lost'] ?? [])];
+            if (!empty($what['gained']) && !empty($what['lost'])) {
+                self::send($coverid, 'notify_abschanged_subject', 'notify_abschanged_body', $a);
+            } else if (!empty($what['gained'])) {
+                self::send($coverid, 'notify_abscover_subject', 'notify_abscover_body', $a);
+            } else {
+                self::send($coverid, 'notify_abslost_subject', 'notify_abslost_body', $a);
+            }
+        }
+        if (!$tellabsent) {
+            return;
+        }
+        $standing = [];
+        foreach ($days as $day => $td) {
+            if ((int) $day < $today) {
+                continue;
+            }
+            $cover = $DB->get_field_sql(
+                "SELECT u.id FROM {local_meetinghouse_hub_coverage} c JOIN {user} u ON u.id = c.coveredby
+                  WHERE c.requesterid = :uid AND c.coveragedate = :day",
+                ['uid' => $absentid, 'day' => (int) $day],
+                IGNORE_MULTIPLE
+            );
+            $name = $cover ? fullname(\core_user::get_user((int) $cover)) : get_string('abs_nocover', 'local_meetinghouse_hub');
+            $standing[] = $line((int) $day, $name);
+        }
+        if ($standing) {
+            self::send($absentid, 'notify_abscovered_subject', 'notify_abscovered_body', (object) [
+                'lines' => implode("\n", $standing), 'url' => $url,
+            ]);
+        }
     }
 
     /**
@@ -143,7 +232,7 @@ class notify {
         self::send($userid, 'notify_assigned_subject', 'notify_assigned_body', (object) [
             'class' => format_string($label !== '' ? $label : ($course->shortname ?? ''), true, $options),
             'course' => format_string($course->fullname ?? '', true, $options),
-            'from' => userdate($from, get_string('strftimedaydate', 'langconfig')),
+            'from' => \local_meetinghouse_core\schedule_day::format($from, get_string('strftimedaydate', 'langconfig')),
             'url' => (new \moodle_url('/local/meetinghouse_hub/dashboard.php'))->out(false),
         ]);
     }

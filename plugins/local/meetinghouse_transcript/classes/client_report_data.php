@@ -206,7 +206,7 @@ class client_report_data {
             return !empty($c->students);
         });
 
-        // Sort classes alphabetically by group name (e.g. SMG-18-O, P, Q).
+        // Sort classes alphabetically by group name (e.g. L1-Evening, L1-Morning).
         uasort($classes, function ($a, $b) {
             return strcasecmp($a->name, $b->name);
         });
@@ -374,7 +374,7 @@ class client_report_data {
      * to an exam scheme whose cohort the report is for. Returns a map
      * keyed by groupid; each object carries:
      *   id          groupid (used as the primary key)
-     *   name        group name (e.g. "SMG-18-O")
+     *   name        group name (e.g. "L1-O")
      *   courseid    host course id (for attendance / teacher lookup)
      *   shortname   host course shortname (for sorting / debugging)
      *   fullname    host course fullname

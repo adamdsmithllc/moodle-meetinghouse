@@ -1,0 +1,28 @@
+/**
+ * Styles for block_meetinghouse_leadteacher.
+ *
+ * @package    block_meetinghouse_leadteacher
+ * @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+ * @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+ */
+
+/* Sections sit side by side as cards and fall back to one column where the
+   block is narrow. Notices take a full row, as does a section with a table,
+   which is unreadable at card width. */
+.block_meetinghouse_leadteacher .ltp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+    align-items: start;
+}
+.block_meetinghouse_leadteacher .ltp-grid > * {
+    grid-column: 1 / -1;
+}
+.block_meetinghouse_leadteacher .ltp-grid > .ltp-section {
+    grid-column: auto;
+    margin-bottom: 0;
+    border-bottom: none;
+    padding: 10px 12px;
+    background: rgba(0, 0, 0, 0.015);
+    border-radius: 6px;
+}

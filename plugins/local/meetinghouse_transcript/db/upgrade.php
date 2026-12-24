@@ -1074,5 +1074,78 @@ function xmldb_local_meetinghouse_transcript_upgrade($oldversion): bool {
         upgrade_plugin_savepoint(true, 2026111400, 'local', 'meetinghouse_transcript');
     }
 
+    if ($oldversion < 2026122400) {
+        // Makeup exams: one student's own sitting of one paper.
+        $table = new xmldb_table('local_meetinghouse_transcript_exam_makeups');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('examid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('groupid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('part', XMLDB_TYPE_CHAR, '2', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('component', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('mode', XMLDB_TYPE_CHAR, '10', null, XMLDB_NOTNULL, null, 'paper');
+        $table->add_field('cmid', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+        $table->add_field('sittingdate', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('starttime', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('duration', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('roomid', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+        $table->add_field('roomname', XMLDB_TYPE_CHAR, '100', null, null, null, null);
+        $table->add_field('invigilatorid', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+        $table->add_field('notes', XMLDB_TYPE_TEXT, null, null, null, null, null);
+        $table->add_field('status', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, 'scheduled');
+        $table->add_field('overrideid', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+        $table->add_field('overrideprior', XMLDB_TYPE_TEXT, null, null, null, null, null);
+        $table->add_field('overridewritten', XMLDB_TYPE_TEXT, null, null, null, null, null);
+        $table->add_field('usermodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('fk_exam', XMLDB_KEY_FOREIGN, ['examid'], 'local_meetinghouse_transcript_exams', ['id']);
+        $table->add_key('fk_group', XMLDB_KEY_FOREIGN, ['groupid'], 'groups', ['id']);
+        $table->add_key('fk_user', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+        $table->add_index('ix_status_date', XMLDB_INDEX_NOTUNIQUE, ['status', 'sittingdate']);
+        $table->add_index('ix_invigilator', XMLDB_INDEX_NOTUNIQUE, ['invigilatorid']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+        upgrade_plugin_savepoint(true, 2026122400, 'local', 'meetinghouse_transcript');
+    }
+
+    if ($oldversion < 2026122500) {
+        // Students brought back, one row per return.
+        $table = new xmldb_table('local_meetinghouse_transcript_returns');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('route', XMLDB_TYPE_CHAR, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('fromcohortid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('tocohortid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('dismissalid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('leftgroupid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('leftclass', XMLDB_TYPE_CHAR, '255', null, null, null, null);
+        $table->add_field('groupid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('classname', XMLDB_TYPE_CHAR, '255', null, null, null, null);
+        $table->add_field('catquizid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('grantid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('extexamid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('result', XMLDB_TYPE_CHAR, '255', null, null, null, null);
+        $table->add_field('changes', XMLDB_TYPE_TEXT, null, null, null, null, null);
+        $table->add_field('reactivated', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('note', XMLDB_TYPE_TEXT, null, null, null, null, null);
+        $table->add_field('createdby', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('placedby', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timeplaced', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('placenote', XMLDB_TYPE_TEXT, null, null, null, null, null);
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('fk_user', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+        $table->add_index('ix_tocohort', XMLDB_INDEX_NOTUNIQUE, ['tocohortid', 'timeplaced']);
+        $table->add_index('ix_createdby', XMLDB_INDEX_NOTUNIQUE, ['createdby']);
+        $table->add_index('ix_placedby', XMLDB_INDEX_NOTUNIQUE, ['placedby']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+        upgrade_plugin_savepoint(true, 2026122500, 'local', 'meetinghouse_transcript');
+    }
+
     return true;
 }

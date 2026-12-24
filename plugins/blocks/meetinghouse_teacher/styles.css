@@ -13,6 +13,45 @@
 .block_meetinghouse_teacher .tp-section:last-child {
     border-bottom: none;
 }
+
+/* Sections sit side by side as cards and fall back to one column where the
+   block is narrow. Notices take a full row, as does a section with a table,
+   which is unreadable at card width. */
+.block_meetinghouse_teacher .tp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+    align-items: start;
+}
+.block_meetinghouse_teacher .tp-grid > * {
+    grid-column: 1 / -1;
+}
+.block_meetinghouse_teacher .tp-grid > .tp-section {
+    grid-column: auto;
+    margin-bottom: 0;
+    border-bottom: none;
+    padding: 10px 12px;
+    background: rgba(0, 0, 0, 0.015);
+    border-radius: 6px;
+}
+.block_meetinghouse_teacher .tp-grid > .tp-section:has(table),
+.block_meetinghouse_teacher .tp-grid > .tp-wide {
+    grid-column: 1 / -1;
+}
+/* The cards come first, so none is left alone below a full row. */
+.block_meetinghouse_teacher .tp-grid > .tp-wide {
+    order: 1;
+}
+.block_meetinghouse_teacher .tp-cats {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 4px 16px;
+}
+.block_meetinghouse_teacher .tp-days {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 4px 16px;
+}
 body.dir-rtl .block_meetinghouse_teacher {
     direction: rtl;
     text-align: right;

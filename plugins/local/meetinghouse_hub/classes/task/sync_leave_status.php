@@ -53,7 +53,8 @@ class sync_leave_status extends \core\task\scheduled_task {
     public function execute(): void {
         global $DB;
 
-        $today = usergetmidnight(time());
+        // Leave dates are the server's midnights, as the leave pages read them.
+        $today = \local_meetinghouse_core\schedule_day::today();
 
         $started = 0;
         $starting = $DB->get_records_sql(

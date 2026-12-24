@@ -334,6 +334,46 @@ function block_meetinghouse_admin_intake_cohort_owner(string $name): ?object {
 }
 
 /**
+ * The account a sheet row stands for, found by its address or, failing
+ * that, by the username a new account would take.
+ *
+ * @param string $email Address from the sheet, in lower case
+ * @param string $username Username a new account would be given
+ * @return stdClass|null The user record, or null when the row is a new person
+ */
+function block_meetinghouse_admin_intake_find_account(string $email, string $username): ?stdClass {
+    global $DB, $CFG;
+    // The address is compared as core sign-up compares it (signup_validate_data()
+    // in lib/authlib.php): case-insensitive and accent-sensitive among local
+    // accounts, so a row in other capitals finds its person on every database.
+    // Unlike core, the test ignores allowaccountssameemail: that setting lets
+    // people share an address, but a sheet that skipped this test would make a
+    // second account for everyone already on the site. Where accounts do share
+    // the address, the oldest is taken so a re-upload always lands on the same one.
+    $sql = "SELECT *
+              FROM {user}
+             WHERE " . $DB->sql_equal('email', ':email1', false, true) . "
+               AND deleted = 0
+               AND id IN (SELECT id
+                            FROM {user}
+                           WHERE " . $DB->sql_equal('email', ':email2', false, false) . "
+                             AND mnethostid = :mnethostid)
+          ORDER BY id";
+    $params = ['email1' => $email, 'email2' => $email, 'mnethostid' => $CFG->mnet_localhost_id];
+    $existing = $DB->get_record_sql($sql, $params, IGNORE_MULTIPLE);
+    if (!$existing) {
+        // A new account takes the address as its username, so an account
+        // already holding that username is this row's person; making another
+        // would stop the sheet halfway.
+        $existing = $DB->get_record(
+            'user',
+            ['username' => $username, 'mnethostid' => $CFG->mnet_localhost_id, 'deleted' => 0]
+        );
+    }
+    return $existing ?: null;
+}
+
+/**
  * Whether an existing account is one a school member must not touch: anyone
  * not already a student or staff member of the uploader's school (an account
  * in no school is not adopted by a sheet), a site admin, or anyone also in a
@@ -877,17 +917,7 @@ if ($formdata = $form->get_data()) {
                 $username = $email;
                 $password = '';
 
-                // Check if user exists.
-                $existing = $DB->get_record('user', ['email' => $email, 'deleted' => 0], '*', IGNORE_MULTIPLE);
-                if (!$existing) {
-                    // A new account takes the address as its username, so an
-                    // account already holding that username is this row's
-                    // person; making another would stop the sheet halfway.
-                    $existing = $DB->get_record(
-                        'user',
-                        ['username' => $username, 'mnethostid' => $CFG->mnet_localhost_id, 'deleted' => 0]
-                    );
-                }
+                $existing = block_meetinghouse_admin_intake_find_account($email, $username);
 
                 // An account outside the school is neither changed nor named:
                 // the row is skipped with its number only.

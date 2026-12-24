@@ -73,7 +73,7 @@ class roster {
                            OR sc.effectiveto >= :n2)
                       AND cl.status = 'active'";
             $params['n1'] = $now;
-            $params['n2'] = $now;
+            $params['n2'] = \local_meetinghouse_core\schedule_day::today();
         }
 
         $rows = $DB->get_records_sql(

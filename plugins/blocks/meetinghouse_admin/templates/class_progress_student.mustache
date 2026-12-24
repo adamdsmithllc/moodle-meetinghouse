@@ -1,0 +1,114 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_meetinghouse_admin/class_progress_student
+
+    One student of a class: where they started, the classes since, and each
+    exam against the class and the students who started where they did.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "classurl": "#", "classname": "L1 Morning", "name": "Ana Example", "facts": ["L1 Morning", "Fall 2026", "Active"],
+        "tiles": [{"label": "Recommended", "value": "A2", "sub": ""}],
+        "path": [{"course": "L1", "name": "L1 Morning", "date": "3 September 2026"}],
+        "hasplacement": true,
+        "placement": [{"label": "Placement test", "result": "GSE 38", "level": "A2+"}],
+        "placementurl": "#",
+        "hasexams": true, "chart": "",
+        "exams": [{
+            "name": "Midterm", "sub": "A2, weight 40", "result": {"value": "72", "low": false},
+            "class": {"none": false, "few": false, "value": "71.4", "range": "", "n": 12},
+            "samestart": {"none": false, "few": true, "value": "", "range": "", "n": 3},
+            "diff": "-", "percentile": "-"
+        }],
+        "minimum": 5
+    }
+}}
+<div class="mh-cp">
+    <p><a href="{{classurl}}">{{#str}}cprog_backtoclass, block_meetinghouse_admin{{/str}}</a></p>
+    <h3 class="mb-1">{{name}}</h3>
+    <ul class="list-inline text-muted mb-3">
+        {{#facts}}<li class="list-inline-item mh-cp-fact">{{{.}}}</li>{{/facts}}
+    </ul>
+    {{> block_meetinghouse_admin/class_progress_tiles }}
+
+    <h4 class="mt-4">{{#str}}cprog_path, block_meetinghouse_admin{{/str}}</h4>
+    <ol class="mh-cp-path">
+        {{#path}}<li><strong>{{{course}}}</strong> {{{name}}}<span class="mh-cp-sub">{{date}}</span></li>{{/path}}
+    </ol>
+    {{^path}}<p class="text-muted">{{#str}}cprog_nopath, block_meetinghouse_admin{{/str}}</p>{{/path}}
+
+    <h4 class="mt-4">{{#str}}cprog_placementresults, block_meetinghouse_admin{{/str}}</h4>
+    {{#hasplacement}}
+        <table class="table table-sm mh-cp-narrow">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}}cprog_test, block_meetinghouse_admin{{/str}}</th>
+                    <th scope="col">{{#str}}cprog_result, block_meetinghouse_admin{{/str}}</th>
+                    <th scope="col">{{#str}}cprog_level, block_meetinghouse_admin{{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#placement}}<tr><td>{{label}}</td><td>{{result}}</td><td>{{level}}</td></tr>{{/placement}}
+            </tbody>
+        </table>
+    {{/hasplacement}}
+    {{^hasplacement}}<p class="text-muted">{{#str}}cprog_noplacement, block_meetinghouse_admin{{/str}}</p>{{/hasplacement}}
+    {{#placementurl}}
+        <p><a href="{{placementurl}}">{{#str}}link_placement_review, block_meetinghouse_admin{{/str}}</a></p>
+    {{/placementurl}}
+
+    <h4 class="mt-4">{{#str}}cprog_examresults, block_meetinghouse_admin{{/str}}</h4>
+    {{^hasexams}}<p class="text-muted">{{#str}}cprog_noresults, block_meetinghouse_admin{{/str}}</p>{{/hasexams}}
+    {{#hasexams}}
+        {{#chart}}<div class="mh-cp-chart">{{{chart}}}</div>{{/chart}}
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th scope="col">{{#str}}cprog_exam, block_meetinghouse_admin{{/str}}</th>
+                        <th scope="col" class="mh-cp-num">{{#str}}cprog_result, block_meetinghouse_admin{{/str}}</th>
+                        <th scope="col" class="mh-cp-num">{{#str}}cprog_classmean, block_meetinghouse_admin{{/str}}</th>
+                        <th scope="col" class="mh-cp-num">{{#str}}cprog_samestart, block_meetinghouse_admin{{/str}}</th>
+                        <th scope="col" class="mh-cp-num">{{#str}}cprog_vsstart, block_meetinghouse_admin{{/str}}</th>
+                        <th scope="col" class="mh-cp-num">{{#str}}cprog_percentile, block_meetinghouse_admin{{/str}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#exams}}
+                        <tr>
+                            <td>{{{name}}}<span class="mh-cp-sub">{{sub}}</span></td>
+                            <td class="mh-cp-num">
+                                {{#result}}<span {{#low}}class="text-danger fw-bold"{{/low}}>{{value}}</span>{{/result}}
+                            </td>
+                            <td class="mh-cp-num">{{#class}}{{> block_meetinghouse_admin/class_progress_figure }}{{/class}}</td>
+                            <td class="mh-cp-num">
+                                {{#samestart}}{{> block_meetinghouse_admin/class_progress_figure }}{{/samestart}}
+                            </td>
+                            <td class="mh-cp-num">{{diff}}</td>
+                            <td class="mh-cp-num">{{percentile}}</td>
+                        </tr>
+                    {{/exams}}
+                </tbody>
+            </table>
+        </div>
+        {{> block_meetinghouse_admin/class_progress_notes }}
+    {{/hasexams}}
+</div>

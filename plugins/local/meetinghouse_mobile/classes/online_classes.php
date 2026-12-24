@@ -270,7 +270,9 @@ class online_classes {
         if (!$class) {
             return null;
         }
-        $midnight = usergetmidnight($now);
+        // The schedule's days are the site's: read today as the server has it, so a
+        // teacher whose own timezone is behind keeps the class through its last day.
+        $midnight = \local_meetinghouse_core\schedule_day::midnight($now);
         if (self::teacher_slots($userid, $userid, $midnight, $now, $classid)) {
             return 'teacher';
         }
@@ -282,7 +284,7 @@ class online_classes {
                 ['u' => $userid, 's' => $midnight - 12 * HOURSECS, 'e' => $midnight + DAYSECS]
             );
             // Coverage hands over only the slots the requester has on this weekday.
-            $dow = (int) userdate($now, '%w', 99, false);
+            $dow = (int) \local_meetinghouse_core\schedule_day::format($now, '%w', false);
             foreach (array_unique($requesters) as $rid) {
                 if ((int) $rid === $userid) {
                     continue;

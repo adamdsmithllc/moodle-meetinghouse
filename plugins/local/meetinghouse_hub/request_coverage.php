@@ -77,8 +77,9 @@ if ($action === 'submit' && confirm_sesskey()) {
             \core\output\notification::NOTIFY_ERROR
         );
     }
-    $day = usergetmidnight($ts);
-    if ($day < usergetmidnight($now)) {
+    // The server's midnight, the day the schedule is read on and the cover row keeps.
+    $day = \local_meetinghouse_core\schedule_day::midnight($ts);
+    if ($day < \local_meetinghouse_core\schedule_day::today()) {
         redirect(
             $PAGE->url,
             get_string('reqcov_pastdate', 'local_meetinghouse_hub'),
@@ -136,7 +137,7 @@ if ($action === 'submit' && confirm_sesskey()) {
     }
 
     $context = (object) [
-        'date' => userdate($day, '%Y-%m-%d'),
+        'date' => \local_meetinghouse_core\schedule_day::format($day, '%Y-%m-%d', false),
         'datets' => $day,
         'classes' => $classlist,
         'suggested' => $suggestedname,
@@ -211,7 +212,7 @@ echo '<div class="row g-3">';
 echo '<div class="col-md-4"><label class="form-label" for="reqcov-date">'
     . get_string('reqcov_date', 'local_meetinghouse_hub') . '</label>';
 echo '<input type="date" name="coveragedate" id="reqcov-date" class="form-control" required '
-    . 'min="' . userdate($now, '%Y-%m-%d') . '"></div>';
+    . 'min="' . \local_meetinghouse_core\schedule_day::format($now, '%Y-%m-%d', false) . '"></div>';
 
 echo '<div class="col-md-4"><label class="form-label" for="reqcov-suggested">'
     . get_string('reqcov_suggested', 'local_meetinghouse_hub') . '</label>';

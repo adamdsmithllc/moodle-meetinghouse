@@ -1,0 +1,93 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_meetinghouse_admin/class_progress_list
+
+    Every class the viewer may see, with its headline exam figures.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "scopes": [
+            {"url": "#", "label": "Current classes", "selected": true},
+            {"url": "#", "label": "All classes", "selected": false}
+        ],
+        "hasclasses": true,
+        "classes": [{
+            "cohort": "Fall 2026", "name": "L1 Morning", "url": "#", "mock": false, "course": "L1", "students": 12,
+            "graded": "1 of 2", "average": "74.25", "status": "Active"
+        }]
+    }
+}}
+<div class="mh-cp">
+    <p class="text-muted">{{#str}}cprog_intro, block_meetinghouse_admin{{/str}}</p>
+    <div class="mh-cp-bar">
+        <div class="btn-group">
+            {{#scopes}}
+                <a href="{{url}}"
+                    class="btn btn-sm {{#selected}}btn-primary{{/selected}}{{^selected}}btn-outline-primary{{/selected}}"
+                    {{#selected}}aria-current="true"{{/selected}}>{{label}}</a>
+            {{/scopes}}
+        </div>
+        {{#hasclasses}}
+            <input type="search" id="mh-cp-filter" class="form-control form-control-sm mh-cp-filter"
+                placeholder="{{#str}}cprog_filterclasses, block_meetinghouse_admin{{/str}}"
+                aria-label="{{#str}}cprog_filterclasses, block_meetinghouse_admin{{/str}}">
+        {{/hasclasses}}
+    </div>
+    {{^hasclasses}}
+        <div class="alert alert-info">{{#str}}cprog_noclasses, block_meetinghouse_admin{{/str}}</div>
+    {{/hasclasses}}
+    {{#hasclasses}}
+        <div class="table-responsive">
+            <table class="table table-sm table-hover">
+                <thead>
+                    <tr>
+                        <th scope="col">{{#str}}cprog_cohort, block_meetinghouse_admin{{/str}}</th>
+                        <th scope="col">{{#str}}cprog_class, block_meetinghouse_admin{{/str}}</th>
+                        <th scope="col">{{#str}}cprog_course, block_meetinghouse_admin{{/str}}</th>
+                        <th scope="col" class="mh-cp-num">{{#str}}cprog_students, block_meetinghouse_admin{{/str}}</th>
+                        <th scope="col" class="mh-cp-num">{{#str}}cprog_examsgraded, block_meetinghouse_admin{{/str}}</th>
+                        <th scope="col" class="mh-cp-num">{{#str}}cprog_classaverage, block_meetinghouse_admin{{/str}}</th>
+                        <th scope="col">{{#str}}cprog_status, block_meetinghouse_admin{{/str}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#classes}}
+                        <tr class="mh-cp-row">
+                            <td>{{{cohort}}}</td>
+                            <td>
+                                <a href="{{url}}">{{{name}}}</a>
+                                {{#mock}}
+                                    <span class="badge text-bg-secondary">{{!
+                                    }}{{#str}}cprog_mock, block_meetinghouse_admin{{/str}}</span>
+                                {{/mock}}
+                            </td>
+                            <td>{{{course}}}</td>
+                            <td class="mh-cp-num">{{students}}</td>
+                            <td class="mh-cp-num">{{graded}}</td>
+                            <td class="mh-cp-num">{{average}}</td>
+                            <td>{{status}}</td>
+                        </tr>
+                    {{/classes}}
+                </tbody>
+            </table>
+        </div>
+    {{/hasclasses}}
+</div>

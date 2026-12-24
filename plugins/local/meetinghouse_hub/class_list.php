@@ -180,12 +180,12 @@ if ($download === 'pdf' && !empty($rosters)) {
         $info2[] = get_string('cl_pdfteachers', 'local_meetinghouse_hub', $teachers);
         $pdf->Cell(0, 5, implode('  |  ', $info2), 0, 1, 'C');
 
-        $dates = userdate($cl->startdate, '%Y-%m-%d');
+        $dates = \local_meetinghouse_core\schedule_day::format($cl->startdate, '%Y-%m-%d');
         if ($cl->enddate) {
             $dates = get_string(
                 'daterange',
                 'local_meetinghouse_hub',
-                (object) ['from' => $dates, 'to' => userdate($cl->enddate, '%Y-%m-%d')]
+                (object) ['from' => $dates, 'to' => \local_meetinghouse_core\schedule_day::format($cl->enddate, '%Y-%m-%d')]
             );
         }
         $pdf->Cell(0, 5, get_string(
@@ -334,12 +334,12 @@ foreach ($rosters as $cl) {
     }
     $loc = array_filter([$cl->campusname ?? '', $cl->buildingname ?? '', $cl->roomname ?? '']);
     $room = !empty($loc) ? implode(', ', $loc) : '-';
-    $dates = userdate($cl->startdate, '%Y-%m-%d');
+    $dates = \local_meetinghouse_core\schedule_day::format($cl->startdate, '%Y-%m-%d');
     if ($cl->enddate) {
         $dates = get_string(
             'daterange',
             'local_meetinghouse_hub',
-            (object) ['from' => $dates, 'to' => userdate($cl->enddate, '%Y-%m-%d')]
+            (object) ['from' => $dates, 'to' => \local_meetinghouse_core\schedule_day::format($cl->enddate, '%Y-%m-%d')]
         );
     }
 

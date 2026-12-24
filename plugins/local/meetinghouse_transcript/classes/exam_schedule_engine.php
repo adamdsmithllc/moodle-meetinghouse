@@ -933,7 +933,7 @@ class exam_schedule_engine {
                  WHERE s.dayofweek = :dow AND " . self::group_rows_sql() . "
               ORDER BY s.userid";
         $records = $DB->get_records_sql($sql, ['dow' => self::weekday($date), 'g1' => $groupid,
-            'g2' => $groupid, 'd1' => $date, 'd2' => $date]);
+            'g2' => $groupid, 'd1' => $date, 'd2' => \local_meetinghouse_core\schedule_day::midnight($date)]);
         return array_map('intval', array_keys($records));
     }
 
@@ -958,7 +958,7 @@ class exam_schedule_engine {
                  WHERE " . self::group_rows_sql() . "
               ORDER BY s.userid";
         $records = $DB->get_records_sql($sql, ['g1' => $groupid, 'g2' => $groupid,
-            'd1' => $date, 'd2' => $date]);
+            'd1' => $date, 'd2' => \local_meetinghouse_core\schedule_day::midnight($date)]);
         return array_map('intval', array_keys($records));
     }
 
@@ -1012,6 +1012,59 @@ class exam_schedule_engine {
     }
 
     /**
+     * Who the staff pickers offer: the whole active roster for a site admin;
+     * for a school's lead, the school's own people (members through the tenant
+     * list) who hold a teaching or staff role anywhere, or sit on the roster.
+     *
+     * The save path checks a post against the same list, so the school rule
+     * does not live in the select markup alone.
+     *
+     * @param bool $scoped Limit to the editor's schools
+     * @return array id => user record with name fields
+     */
+    public static function pickable_staff(bool $scoped): array {
+        global $DB;
+        static $cache = [];
+
+        if (isset($cache[(int)$scoped])) {
+            return $cache[(int)$scoped];
+        }
+        $namefields = \core_user\fields::for_name()->get_sql('u', false, '', '', false)->selects;
+        $rostertable = $DB->get_manager()->table_exists('local_meetinghouse_hub_roster');
+        $faculty = [];
+        if ($scoped) {
+            $schoolids = tenant_context::current()->get_tenant_ids();
+            if ($schoolids) {
+                [$insql, $params] = $DB->get_in_or_equal($schoolids, SQL_PARAMS_NAMED, 'sch');
+                $staffroles = ['editingteacher', 'teacher', 'manager', 'coursecreator'];
+                [$rolesql, $roleparams] = $DB->get_in_or_equal($staffroles, SQL_PARAMS_NAMED, 'arch');
+                $onroster = $rostertable
+                    ? "OR EXISTS (SELECT 1 FROM {local_meetinghouse_hub_roster} r
+                                          WHERE r.userid = u.id AND r.status = 'active')" : '';
+                $sql = "SELECT u.id, $namefields
+                          FROM {user} u
+                         WHERE u.deleted = 0
+                           AND EXISTS (SELECT 1 FROM {local_meetinghouse_transcript_tenant_users} tu
+                                        WHERE tu.userid = u.id AND tu.tenantid $insql)
+                           AND (EXISTS (SELECT 1 FROM {role_assignments} ra
+                                          JOIN {role} ro ON ro.id = ra.roleid
+                                         WHERE ra.userid = u.id AND ro.archetype $rolesql) $onroster)
+                      ORDER BY u.firstname, u.lastname";
+                $faculty = $DB->get_records_sql($sql, $params + $roleparams);
+            }
+        } else if ($rostertable) {
+            $sql = "SELECT u.id, $namefields
+                      FROM {local_meetinghouse_hub_roster} r
+                      JOIN {user} u ON u.id = r.userid
+                     WHERE r.status = :status AND u.deleted = 0
+                  ORDER BY u.firstname, u.lastname";
+            $faculty = $DB->get_records_sql($sql, ['status' => 'active']);
+        }
+        $cache[(int)$scoped] = $faculty;
+        return $faculty;
+    }
+
+    /**
      * Is this user teaching anything today, by the hub roster?
      *
      * @param int $userid
@@ -1027,7 +1080,7 @@ class exam_schedule_engine {
         return $DB->record_exists_select(
             'local_meetinghouse_hub_schedule',
             'userid = :uid AND effectivefrom <= :n1 AND (effectiveto IS NULL OR effectiveto = 0 OR effectiveto >= :n2)',
-            ['uid' => $userid, 'n1' => $now, 'n2' => $now]
+            ['uid' => $userid, 'n1' => $now, 'n2' => \local_meetinghouse_core\schedule_day::today()]
         );
     }
 

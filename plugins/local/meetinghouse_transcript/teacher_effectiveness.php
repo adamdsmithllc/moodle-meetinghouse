@@ -175,16 +175,23 @@ foreach ($teachers as $t) {
     $studentids = [];
 
     foreach ($t->courseids as $cid) {
-        $teachergroups = groups_get_user_groups($cid, $t->userid);
-        // The groups_get_user_groups() result is keyed by grouping id; the 0 key
-        // holds the groups outside any grouping, that is all groups.
-        $mygroups = $teachergroups[0] ?? [];
+        // Both lists come from the membership table. Moodle's own lookups answer by
+        // what the viewer may see, and the first also from a cache that can hold a
+        // short list: a class group whose members show only to themselves then
+        // counts as no class and no students for its teacher.
+        $mygroups = $DB->get_fieldset_sql(
+            "SELECT g.id
+               FROM {groups} g
+               JOIN {groups_members} gm ON gm.groupid = g.id
+              WHERE g.courseid = :c AND gm.userid = :u",
+            ['c' => $cid, 'u' => $t->userid]
+        );
         foreach ($mygroups as $gid) {
             $groupids[$gid] = true;
             // Collect student members.
-            $members = groups_get_members($gid, 'u.id');
-            foreach ($members as $m) {
-                $studentids[$m->id] = true;
+            $members = $DB->get_fieldset_select('groups_members', 'userid', 'groupid = :gid', ['gid' => $gid]);
+            foreach ($members as $memberid) {
+                $studentids[$memberid] = true;
             }
         }
     }

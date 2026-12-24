@@ -199,6 +199,7 @@ class exam_scheme_engine {
                 "examid $ein AND groupid $din",
                 $eparams + $dparams
             );
+            exam_makeup_manager::drop("examid $ein AND groupid $din", $eparams + $dparams);
             if ($sittingids) {
                 [$sin, $sparams] = $DB->get_in_or_equal($sittingids);
                 $DB->delete_records_select('local_meetinghouse_transcript_exam_invigilators', "sittingid $sin", $sparams);
@@ -258,7 +259,8 @@ class exam_scheme_engine {
     }
 
     /**
-     * Remove the sittings of a set of exams with their invigilators.
+     * Remove the sittings of a set of exams with their invigilators, and
+     * their makeups.
      *
      * @param int[] $examids
      */
@@ -284,6 +286,7 @@ class exam_scheme_engine {
             );
         }
         $DB->delete_records_select('local_meetinghouse_transcript_exam_sittings', "examid $insql", $inparams);
+        exam_makeup_manager::drop("examid $insql", $inparams);
     }
 
     /**

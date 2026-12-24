@@ -40,6 +40,7 @@ class observer {
         global $DB;
         $groupid = (int) $event->objectid;
         $DB->delete_records('local_meetinghouse_transcript_exam_scheme_groups', ['groupid' => $groupid]);
+        exam_makeup_manager::drop('groupid = ?', [$groupid]);
         $sittings = $DB->get_fieldset_select('local_meetinghouse_transcript_exam_sittings', 'id', 'groupid = ?', [$groupid]);
         if ($sittings) {
             $DB->delete_records_list('local_meetinghouse_transcript_exam_invigilators', 'sittingid', $sittings);

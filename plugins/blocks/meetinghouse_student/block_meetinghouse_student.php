@@ -176,7 +176,7 @@ class block_meetinghouse_student extends block_base {
         $behavior = $this->get_user_behavior($targetuserid);
         if ($behavior !== null) {
             $bcolor = $behavior >= 90 ? '#28a745' : ($behavior >= 75 ? '#ffc107' : '#dc3545');
-            $html .= '<div class="sp-section mb-3">';
+            $html .= '<div class="sp-section">';
             $html .= '<div class="sp-header small text-uppercase text-muted fw-bold mb-1">'
                 . get_string('behavior_score', 'block_meetinghouse_student') . '</div>';
             $html .= '<div class="d-flex align-items-center gap-2">';
@@ -187,7 +187,7 @@ class block_meetinghouse_student extends block_base {
         // Attendance summary section.
         $attendances = $this->get_user_attendance($targetuserid);
         if (!empty($attendances)) {
-            $html .= '<div class="sp-section mb-3">';
+            $html .= '<div class="sp-section">';
             $html .= '<div class="sp-header small text-uppercase text-muted fw-bold mb-1">'
                 . get_string('my_attendance', 'block_meetinghouse_student') . '</div>';
 
@@ -217,7 +217,7 @@ class block_meetinghouse_student extends block_base {
         // My Classes section.
         $myclasses = $this->get_user_classes($targetuserid);
         if (!empty($myclasses)) {
-            $html .= '<div class="sp-section mb-3">';
+            $html .= '<div class="sp-section">';
             $html .= '<div class="sp-header small text-uppercase text-muted fw-bold mb-1">'
                 . get_string('my_classes', 'block_meetinghouse_student') . '</div>';
 
@@ -280,7 +280,7 @@ class block_meetinghouse_student extends block_base {
                 ['uid1' => $targetuserid, 'uid2' => $targetuserid]
             );
             if (!empty($examschemes)) {
-                $html .= '<div class="sp-section mb-3">';
+                $html .= '<div class="sp-section">';
                 $html .= '<div class="sp-header small text-uppercase text-muted fw-bold mb-1">'
                     . get_string('my_exam_grades', 'block_meetinghouse_student') . '</div>';
                 foreach ($examschemes as $s) {
@@ -324,7 +324,8 @@ class block_meetinghouse_student extends block_base {
             }
         }
 
-        // Exam schedule: its own link rather than inside My exam grades,
+        $showexamschedule = false;
+        // Exam schedule: with the quick links rather than My exam grades,
         // because sittings are confirmed long before any grade is released.
         // Shown once published and only when one of the student's classes
         // has a confirmed sitting, which is all the page would show them.
@@ -343,10 +344,21 @@ class block_meetinghouse_student extends block_base {
                     ['uid' => $targetuserid]
                 )
         ) {
-            $html .= '<div class="sp-section mb-3">';
-            $html .= '<a href="' . (new moodle_url('/local/meetinghouse_transcript/exam_schedule.php'))->out(false)
-                . '" class="small text-decoration-none">'
-                . get_string('exam_schedule', 'block_meetinghouse_student') . ' &rarr;</a>';
+            $showexamschedule = true;
+        }
+
+        // Makeup exams still to come, shown whether or not the exam schedule
+        // is published: a makeup is arranged with the student.
+        $makeups = class_exists('\\local_meetinghouse_transcript\\exam_makeup_manager')
+            ? \local_meetinghouse_transcript\exam_makeup_manager::upcoming_for((int) $targetuserid) : [];
+        if ($makeups) {
+            $html .= '<div class="sp-section">';
+            $html .= '<div class="sp-header small text-uppercase text-muted fw-bold mb-1">'
+                . get_string('makeups', 'local_meetinghouse_transcript') . '</div>';
+            foreach ($makeups as $makeup) {
+                $html .= '<div class="small mb-1"><a href="' . $makeup->url->out() . '" class="text-decoration-none">'
+                    . $makeup->exam . '</a><div class="text-muted">' . s($makeup->when) . '</div></div>';
+            }
             $html .= '</div>';
         }
 
@@ -360,7 +372,7 @@ class block_meetinghouse_student extends block_base {
                 ['userid' => $targetuserid]
             );
             if ($hasanyreview) {
-                $html .= '<div class="sp-section mb-3">';
+                $html .= '<div class="sp-section">';
                 $html .= '<div class="sp-header small text-uppercase text-muted fw-bold mb-1">'
                     . get_string('exam_reviews', 'block_meetinghouse_student') . '</div>';
                 $html .= '<a href="' . (new moodle_url(
@@ -376,7 +388,7 @@ class block_meetinghouse_student extends block_base {
         // Grades section.
         $grades = $this->get_user_grades($targetuserid);
         if (!empty($grades)) {
-            $html .= '<div class="sp-section mb-3">';
+            $html .= '<div class="sp-section">';
             $html .= '<div class="sp-header small text-uppercase text-muted fw-bold mb-1">'
                 . get_string('my_grades', 'block_meetinghouse_student') . '</div>';
 
@@ -397,7 +409,7 @@ class block_meetinghouse_student extends block_base {
         // Placement and CEFR section.
         $placement = $this->get_user_placement($targetuserid);
         if ($placement) {
-            $html .= '<div class="sp-section mb-3">';
+            $html .= '<div class="sp-section">';
             $html .= '<div class="sp-header small text-uppercase text-muted fw-bold mb-2">'
                 . get_string('placement_level', 'block_meetinghouse_student') . '</div>';
 
@@ -439,7 +451,14 @@ class block_meetinghouse_student extends block_base {
         }
 
         // Quick links section.
-        $html .= '<div class="sp-section">';
+        $html .= '<div class="sp-section sp-wide"><div class="sp-links">';
+
+        if ($showexamschedule) {
+            $html .= '<a href="' . (new moodle_url('/local/meetinghouse_transcript/exam_schedule.php'))->out(false)
+                . '" class="small d-block py-1">'
+                . $OUTPUT->pix_icon('i/calendar', '', 'moodle', ['class' => 'icon', 'style' => 'width:14px'])
+                . ' ' . get_string('exam_schedule', 'block_meetinghouse_student') . '</a>';
+        }
 
         $html .= '<a href="' . (new moodle_url('/grade/report/overview/index.php'))->out(false)
             . '" class="small d-block py-1">'
@@ -522,13 +541,13 @@ class block_meetinghouse_student extends block_base {
                 . ' ' . get_string('my_documents', 'block_meetinghouse_student') . '</a>';
         }
 
-        $html .= '</div>';
+        $html .= '</div></div>';
 
         if (empty($html)) {
             $html = '<p class="small text-muted">' . get_string('no_data_yet', 'block_meetinghouse_student') . '</p>';
         }
 
-        return $html;
+        return '<div class="sp-grid">' . $html . '</div>';
     }
 
     /**
@@ -916,7 +935,7 @@ class block_meetinghouse_student extends block_base {
                 SQL_PARAMS_NAMED,
                 'cl'
             );
-            $inparams['now'] = time();
+            $inparams['now'] = \local_meetinghouse_core\schedule_day::today();
 
             // SELECT all name fields fullname() needs - bare firstname /
             // lastname triggered a debug warning about missing

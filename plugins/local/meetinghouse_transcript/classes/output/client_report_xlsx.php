@@ -1129,7 +1129,7 @@ class client_report_xlsx {
     protected function build_class_sheet(\stdClass $course): void {
         $ws = $this->book->createSheet();
         // Sheet title and class label come from the group name
-        // (e.g. "SMG-18-O"), NOT the host course shortname.
+        // (e.g. "L1-O"), NOT the host course shortname.
         $title = $this->sanitize_sheet_title($course->name ?? $course->shortname);
         $ws->setTitle($title);
 
@@ -1684,7 +1684,7 @@ class client_report_xlsx {
     protected function short_class_label(\stdClass $course): string {
         // The "course" object here is actually a scheme-bound group;
         // its name field already holds the desired class label
-        // (e.g. "SMG-18-O"). Fall back to host course shortname.
+        // (e.g. "L1-O"). Fall back to host course shortname.
         return $course->name ?? ($course->shortname ?? self::str('crx_col_class'));
     }
 

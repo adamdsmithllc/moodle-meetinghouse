@@ -77,7 +77,8 @@ $faculty = $DB->get_records_sql($sql, ['cohortid' => $facultycohort->id] + $staf
 // per-day breakdowns are available).
 
 // Current week's bounds for coverage lookup.
-$today = usergetmidnight($now);
+// The server's day, as the schedule and the cover dates are kept.
+$today = \local_meetinghouse_core\schedule_day::today();
 $weekstart = \local_meetinghouse_hub\work_week::week_start($today);
 $weekend = $weekstart + (7 * DAYSECS) - 1;
 
@@ -102,7 +103,7 @@ foreach ($faculty as $f) {
                AND (sc.effectiveto IS NULL OR sc.effectiveto >= :now2)";
     $slots = $DB->get_records_sql(
         $sql,
-        ['userid' => $f->id, 'now' => $now, 'now2' => $now]
+        ['userid' => $f->id, 'now' => $now, 'now2' => \local_meetinghouse_core\schedule_day::today()]
     );
 
     $breakdowns[$f->id] = \local_meetinghouse_hub\hours::breakdown($slots);

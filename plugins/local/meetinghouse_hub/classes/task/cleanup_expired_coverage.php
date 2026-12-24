@@ -49,13 +49,14 @@ class cleanup_expired_coverage extends \core\task\scheduled_task {
     public function execute(): void {
         global $DB;
 
-        $today = usergetmidnight(time());
+        // Cover dates are the server's midnights, as coverage::put() writes them.
+        $today = \local_meetinghouse_core\schedule_day::today();
 
         $opened = 0;
         $todays = $DB->get_records_select(
             'local_meetinghouse_hub_coverage',
             'coveragedate >= :from AND coveragedate < :to',
-            ['from' => $today, 'to' => $today + DAYSECS]
+            ['from' => $today, 'to' => \local_meetinghouse_core\schedule_day::plus_days($today, 1)]
         );
         foreach ($todays as $cov) {
             $opened += \local_meetinghouse_hub\coverage::grant((int) $cov->id);

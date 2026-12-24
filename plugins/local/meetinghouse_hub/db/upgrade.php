@@ -97,5 +97,21 @@ function xmldb_local_meetinghouse_hub_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026111301, 'local', 'meetinghouse_hub');
     }
 
+    if ($oldversion < 2026120900) {
+        // Teacher absences marks the cover rows an absence makes, so that
+        // shortening or cancelling the absence takes back those and no others.
+        $table = new xmldb_table('local_meetinghouse_hub_coverage');
+        $field = new xmldb_field('leaveid', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'requestid');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $index = new xmldb_index('leaveid_idx', XMLDB_INDEX_NOTUNIQUE, ['leaveid']);
+        if (!$dbman->index_exists($table, $index)) {
+            $dbman->add_index($table, $index);
+        }
+
+        upgrade_plugin_savepoint(true, 2026120900, 'local', 'meetinghouse_hub');
+    }
+
     return true;
 }

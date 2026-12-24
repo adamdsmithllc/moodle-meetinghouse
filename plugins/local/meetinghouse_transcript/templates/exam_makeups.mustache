@@ -1,0 +1,97 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/exam_makeups
+
+    Makeup exams, each with Change and Cancel where the viewer may.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "canschedule": true,
+        "newurl": "https://example.com/local/meetinghouse_transcript/exam_makeup_edit.php",
+        "actionurl": "https://example.com/local/meetinghouse_transcript/exam_makeups.php",
+        "sesskey": "abc123",
+        "tabs": [{"label": "Upcoming", "active": true, "url": "#"}, {"label": "Past", "active": false, "url": "#"}],
+        "hasrows": true,
+        "rows": [{"id": 4, "date": "Thursday, 14 January 2027", "time": "10:00", "length": "60 min",
+                  "student": "Jordan Example", "class": "Level 1 Morning", "exam": "Midterm, A READ", "mode": "Computer",
+                  "quiz": "Midterm reading", "quizurl": "#", "place": "Room 12", "invigilator": "Casey Sample",
+                  "notes": "Bring your ID card.", "state": "Scheduled", "statetone": "primary", "editurl": "#",
+                  "cancelconfirm": "Cancel this makeup?"}]
+    }
+}}
+<div class="local-meetinghouse-transcript-makeups">
+    {{#canschedule}}
+    <p><a href="{{newurl}}" class="btn btn-primary">{{#str}} makeup_new, local_meetinghouse_transcript {{/str}}</a></p>
+    {{/canschedule}}
+    <ul class="nav nav-tabs mb-3">
+        {{#tabs}}
+        <li class="nav-item"><a class="nav-link{{#active}} active{{/active}}" href="{{url}}">{{label}}</a></li>
+        {{/tabs}}
+    </ul>
+    {{^hasrows}}
+    <div class="alert alert-info">{{#str}} makeup_none, local_meetinghouse_transcript {{/str}}</div>
+    {{/hasrows}}
+    {{#hasrows}}
+    <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} sched_col_date, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} makeup_student, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} sched_col_exam, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} sched_col_mode, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} sched_col_location, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} makeup_invigilator, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} sched_col_state, local_meetinghouse_transcript {{/str}}</th>
+                    {{#canschedule}}<th scope="col">{{#str}} actions, core {{/str}}</th>{{/canschedule}}
+                </tr>
+            </thead>
+            <tbody>
+                {{#rows}}
+                <tr>
+                    <td><span class="text-nowrap">{{date}}</span><div>{{time}}, {{length}}</div></td>
+                    <td>{{student}}<div class="small text-muted">{{{class}}}</div></td>
+                    <td>{{{exam}}}{{#notes}}<div class="small text-muted">{{notes}}</div>{{/notes}}</td>
+                    <td>{{mode}}{{#quiz}}<div class="small">{{#quizurl}}<a href="{{quizurl}}">{{{quiz}}}</a>{{/quizurl}}{{^quizurl}}{{{quiz}}}{{/quizurl}}</div>{{/quiz}}</td>
+                    <td>{{place}}</td>
+                    <td>{{invigilator}}</td>
+                    <td><span class="badge text-bg-{{statetone}}">{{state}}</span></td>
+                    {{#canschedule}}
+                    <td>
+                        {{#editurl}}
+                        <div class="d-flex flex-wrap gap-1">
+                            <a href="{{editurl}}" class="btn btn-sm btn-outline-primary">{{#str}} makeup_change, local_meetinghouse_transcript {{/str}}</a>
+                            <form method="post" action="{{actionurl}}">
+                                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                                <input type="hidden" name="cancel" value="{{id}}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" data-modal="confirmation" data-modal-title-str='["confirm", "core"]' data-modal-content="{{cancelconfirm}}" data-modal-yes-button-str='["yes", "core"]'>{{#str}} makeup_cancel, local_meetinghouse_transcript {{/str}}</button>
+                            </form>
+                        </div>
+                        {{/editurl}}
+                    </td>
+                    {{/canschedule}}
+                </tr>
+                {{/rows}}
+            </tbody>
+        </table>
+    </div>
+    {{/hasrows}}
+</div>

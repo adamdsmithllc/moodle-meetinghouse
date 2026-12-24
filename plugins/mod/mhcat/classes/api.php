@@ -557,15 +557,17 @@ class api {
      *
      * @param int $userid
      * @param int $since
+     * @param int[] $except attempts that do not count, such as a sitting that opened a later program
      * @return bool
      */
-    public static function results_changed_since(int $userid, int $since): bool {
+    public static function results_changed_since(int $userid, int $since, array $except = []): bool {
         global $DB;
+        [$notin, $params] = $DB->get_in_or_equal($except ?: [0], SQL_PARAMS_NAMED, 'exc', false);
         if (
             $DB->record_exists_select(
                 'mhcat_attempts',
-                "userid = :uid AND status IN ('completed', 'superseded') AND timemodified >= :since",
-                ['uid' => $userid, 'since' => $since]
+                "userid = :uid AND status IN ('completed', 'superseded') AND timemodified >= :since AND id $notin",
+                ['uid' => $userid, 'since' => $since] + $params
             )
         ) {
             return true;

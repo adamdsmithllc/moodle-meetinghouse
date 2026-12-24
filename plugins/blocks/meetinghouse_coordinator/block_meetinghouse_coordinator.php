@@ -145,7 +145,7 @@ class block_meetinghouse_coordinator extends block_base {
         // Sections ordered alphabetically by heading.
 
         // Cohort dashboards section (Quick Dashboards).
-        $html .= '<div class="cp-section mb-3">';
+        $html .= '<div class="cp-section">';
         $html .= '<div class="cp-header small text-uppercase text-muted fw-bold mb-1">'
             . get_string('quick_dashboards', 'block_meetinghouse_coordinator') . '</div>';
 
@@ -165,7 +165,7 @@ class block_meetinghouse_coordinator extends block_base {
         $syscontext = context_system::instance();
         $cangenerate = has_capability('local/meetinghouse_transcript:generate', $syscontext, null, false);
 
-        $html .= '<div class="cp-section mb-3">';
+        $html .= '<div class="cp-section">';
         $html .= '<div class="cp-header small text-uppercase text-muted fw-bold mb-2">'
             . get_string('reports', 'block_meetinghouse_coordinator') . '</div>';
 
@@ -396,7 +396,7 @@ class block_meetinghouse_coordinator extends block_base {
         $html .= '</div>';
 
         // Your Cohorts section.
-        $html .= '<div class="cp-section mb-3">';
+        $html .= '<div class="cp-section cp-wide">';
         $html .= '<div class="cp-header small text-uppercase text-muted fw-bold mb-2">'
             . get_string('your_cohorts', 'block_meetinghouse_coordinator') . '</div>';
 
@@ -404,11 +404,12 @@ class block_meetinghouse_coordinator extends block_base {
         // those the hub lets in.
         $canopenclasses = has_capability('local/meetinghouse_hub:viewclasses', $syscontext)
             || has_capability('local/meetinghouse_hub:manageschedule', $syscontext);
+        $html .= '<div class="cp-cohort-grid">';
         foreach ($cohorts as $c) {
             $membercount = $DB->count_records('cohort_members', ['cohortid' => $c->id]);
             $warnings = $this->get_warning_count($c->id);
 
-            $html .= '<div class="cp-cohort-card p-2 mb-2" style="background:rgba(0,0,0,0.02);border-radius:6px">';
+            $html .= '<div class="cp-cohort-card p-2" style="background:rgba(0,0,0,0.02);border-radius:6px">';
             $html .= '<div class="d-flex justify-content-between align-items-center">';
             $html .= '<strong class="small">' . format_string($c->name) . '</strong>';
             $html .= '<span class="badge text-bg-secondary">' . $membercount . '</span>';
@@ -435,7 +436,7 @@ class block_meetinghouse_coordinator extends block_base {
                 $html .= '</div>';
             }
 
-            $html .= '<div class="d-flex gap-2 mt-2" style="font-size:0.75rem">';
+            $html .= '<div class="d-flex flex-wrap gap-2 mt-2" style="font-size:0.75rem">';
             if ($canopenclasses) {
                 $html .= '<a href="' . (new moodle_url(
                     '/local/meetinghouse_hub/class_assignments.php',
@@ -467,9 +468,9 @@ class block_meetinghouse_coordinator extends block_base {
             $html .= '</div>';
             $html .= '</div>';
         }
-        $html .= '</div>';
+        $html .= '</div></div>';
 
-        return $html;
+        return '<div class="cp-grid">' . $html . '</div>';
     }
 
     /**
@@ -625,8 +626,9 @@ class block_meetinghouse_coordinator extends block_base {
         $html .= '<label class="small fw-semibold d-block mb-1" for="' . $selectid . '">';
         $html .= get_string('adminpreview_label_coord', 'block_meetinghouse_coordinator');
         $html .= '</label>';
+        $html .= '<div class="d-flex flex-wrap gap-2">';
         $html .= '<select name="set_admin_coord" id="' . $selectid . '"'
-            . ' class="form-select form-select-sm">';
+            . ' class="form-select form-select-sm w-auto">';
         foreach ($coords as $c) {
             $sel = ($c->id == $previewid) ? ' selected' : '';
             $label = trim($c->firstname . ' ' . $c->lastname);
@@ -634,8 +636,8 @@ class block_meetinghouse_coordinator extends block_base {
                 . s($label) . '</option>';
         }
         $html .= '</select>';
-        $html .= '<button type="submit" class="btn btn-secondary btn-sm mt-1">'
-            . get_string('adminpreview_submit', 'block_meetinghouse_coordinator') . '</button>';
+        $html .= '<button type="submit" class="btn btn-secondary btn-sm">'
+            . get_string('adminpreview_submit', 'block_meetinghouse_coordinator') . '</button></div>';
         $html .= '</form>';
 
         try {

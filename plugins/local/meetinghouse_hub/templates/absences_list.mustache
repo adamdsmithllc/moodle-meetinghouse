@@ -1,0 +1,201 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_hub/absences_list
+
+    Teacher absences: the new absence form, in two steps (the teacher, then
+    the dates and cover), and the absences recorded, each with Edit, Extend
+    and Cancel. Works as plain forms; the local_meetinghouse_hub/absences
+    module sends the first step as soon as a teacher is chosen.
+
+    Data attributes required for JS:
+    * data-region="mh-abs-pickteacher" on the first step's form
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "actionurl": "https://example.com/local/meetinghouse_hub/absences.php",
+        "sesskey": "abc123",
+        "cancelconfirm": "Cancel this absence and the cover it made?",
+        "pending": 1,
+        "leavereviewurl": "https://example.com/local/meetinghouse_hub/leave_review.php",
+        "assigncoverageurl": "https://example.com/local/meetinghouse_hub/assign_coverage.php",
+        "weekboardurl": "https://example.com/local/meetinghouse_hub/weekboard.php",
+        "canweekboard": true,
+        "teacheroptions": [{"value": 6, "label": "Jordan Example", "selected": true}],
+        "step2": true,
+        "newuserid": 6,
+        "newname": "Jordan Example",
+        "restarturl": "https://example.com/local/meetinghouse_hub/absences.php",
+        "types": [{"value": "sick", "label": "Sick", "selected": true}],
+        "today": "2026-12-09",
+        "coveroptions": [{"value": 7, "label": "Casey Sample"}],
+        "tabs": [{"label": "Current and recent", "active": true, "url": "#"}, {"label": "All", "active": false, "url": "#"}],
+        "rows": [{"id": 3, "name": "Jordan Example", "type": "Sick", "cancelled": false, "approved": true,
+                  "from": "2026-12-09", "to": "2026-12-10", "extendmin": "2026-12-11", "days": 2, "hasdays": true,
+                  "cover": "Casey Sample; covered 2 of 2", "without": 0, "editurl": "#"}],
+        "hasrows": true,
+        "emptymessage": "No absences recorded."
+    }
+}}
+<div class="local-meetinghouse-hub-absences">
+    <div class="mb-3 d-flex flex-wrap gap-2">
+        <a href="{{leavereviewurl}}" class="btn btn-outline-primary">{{#str}} leavereview, local_meetinghouse_hub {{/str}}</a>
+        <a href="{{assigncoverageurl}}" class="btn btn-outline-primary">{{#str}} assigncoverage, local_meetinghouse_hub {{/str}}</a>
+        {{#canweekboard}}
+        <a href="{{weekboardurl}}" class="btn btn-outline-primary">{{#str}} weekboard, local_meetinghouse_hub {{/str}}</a>
+        {{/canweekboard}}
+    </div>
+
+    <p>{{#str}} abs_intro, local_meetinghouse_hub {{/str}}</p>
+    {{#pending}}
+    <p><a href="{{leavereviewurl}}">{{#str}} abs_pending, local_meetinghouse_hub, {{pending}} {{/str}}</a></p>
+    {{/pending}}
+
+    <h3>{{#str}} abs_new, local_meetinghouse_hub {{/str}}</h3>
+    {{^step2}}
+    <form method="get" action="{{actionurl}}" class="row g-2 align-items-end mb-4" data-region="mh-abs-pickteacher">
+        <div class="col-md-4">
+            <label class="form-label" for="mh-abs-user">{{#str}} teacher, local_meetinghouse_hub {{/str}}</label>
+            <select id="mh-abs-user" name="userid" class="form-select" required>
+                <option value="">{{#str}} selectprompt, local_meetinghouse_hub {{/str}}</option>
+                {{#teacheroptions}}
+                <option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>
+                {{/teacheroptions}}
+            </select>
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-secondary">{{#str}} abs_continue, local_meetinghouse_hub {{/str}}</button>
+        </div>
+    </form>
+    {{/step2}}
+    {{#step2}}
+    <form method="post" action="{{actionurl}}" class="mb-4">
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <input type="hidden" name="action" value="create">
+        <input type="hidden" name="userid" value="{{newuserid}}">
+        <p><strong>{{newname}}</strong> <a href="{{restarturl}}" class="ms-2">{{#str}} abs_otherteacher, local_meetinghouse_hub {{/str}}</a></p>
+        <div class="row g-3">
+            <div class="col-md-2">
+                <label class="form-label" for="mh-abs-type">{{#str}} type, local_meetinghouse_hub {{/str}}</label>
+                <select id="mh-abs-type" name="leavetype" class="form-select">
+                    {{#types}}
+                    <option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>
+                    {{/types}}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" for="mh-abs-start">{{#str}} abs_firstday, local_meetinghouse_hub {{/str}}</label>
+                <input type="date" id="mh-abs-start" name="startdate" class="form-control" value="{{today}}" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" for="mh-abs-end">{{#str}} abs_lastday, local_meetinghouse_hub {{/str}}</label>
+                <input type="date" id="mh-abs-end" name="enddate" class="form-control" value="{{today}}" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="mh-abs-cover">{{#str}} abs_cover, local_meetinghouse_hub {{/str}}</label>
+                <select id="mh-abs-cover" name="coverid" class="form-select" aria-describedby="mh-abs-coverhelp">
+                    <option value="0">{{#str}} abs_nocover, local_meetinghouse_hub {{/str}}</option>
+                    {{#coveroptions}}
+                    <option value="{{value}}">{{label}}</option>
+                    {{/coveroptions}}
+                </select>
+                <div class="form-text" id="mh-abs-coverhelp">{{#str}} abs_coverhelp, local_meetinghouse_hub {{/str}}</div>
+            </div>
+            <div class="col-md-9">
+                <label class="form-label" for="mh-abs-note">{{#str}} abs_note, local_meetinghouse_hub {{/str}}</label>
+                <input type="text" id="mh-abs-note" name="note" class="form-control">
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary">{{#str}} abs_record, local_meetinghouse_hub {{/str}}</button>
+            </div>
+        </div>
+    </form>
+    {{/step2}}
+
+    <ul class="nav nav-tabs mb-3">
+        {{#tabs}}
+        <li class="nav-item"><a class="nav-link{{#active}} active{{/active}}" href="{{url}}">{{label}}</a></li>
+        {{/tabs}}
+    </ul>
+
+    {{^hasrows}}
+    <div class="alert alert-info">{{emptymessage}}</div>
+    {{/hasrows}}
+    {{#hasrows}}
+    <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} teacher, local_meetinghouse_hub {{/str}}</th>
+                    <th scope="col">{{#str}} type, local_meetinghouse_hub {{/str}}</th>
+                    <th scope="col">{{#str}} from, local_meetinghouse_hub {{/str}}</th>
+                    <th scope="col">{{#str}} to, local_meetinghouse_hub {{/str}}</th>
+                    <th scope="col">{{#str}} abs_teachingdays, local_meetinghouse_hub {{/str}}</th>
+                    <th scope="col">{{#str}} abs_covercol, local_meetinghouse_hub {{/str}}</th>
+                    <th scope="col">{{#str}} actions, local_meetinghouse_hub {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#rows}}
+                <tr>
+                    <td>{{name}}</td>
+                    <td>{{type}}{{#cancelled}} <span class="badge bg-secondary">{{#str}} cancelled, local_meetinghouse_hub {{/str}}</span>{{/cancelled}}</td>
+                    <td class="text-nowrap">{{from}}</td>
+                    <td class="text-nowrap">{{to}}</td>
+                    <td>{{days}}</td>
+                    <td>
+                        {{#approved}}
+                        {{cover}}
+                        {{#without}} <span class="badge bg-warning text-dark">{{#str}} abs_withoutcover, local_meetinghouse_hub, {{without}} {{/str}}</span>{{/without}}
+                        {{^hasdays}}<span class="text-muted">{{#str}} abs_noteachingdays, local_meetinghouse_hub {{/str}}</span>{{/hasdays}}
+                        {{/approved}}
+                    </td>
+                    <td>
+                        {{#approved}}
+                        <div class="d-flex flex-wrap gap-1 align-items-center">
+                            <a href="{{editurl}}" class="btn btn-sm btn-outline-primary">{{#str}} edit, core {{/str}}</a>
+                            <form method="post" action="{{actionurl}}" class="d-inline-flex align-items-center gap-1">
+                                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                                <input type="hidden" name="action" value="extend">
+                                <input type="hidden" name="id" value="{{id}}">
+                                <input type="hidden" name="shownstart" value="{{from}}">
+                                <input type="hidden" name="shownend" value="{{to}}">
+                                <label class="small text-nowrap" for="mh-abs-ext{{id}}">{{#str}} abs_extendto, local_meetinghouse_hub {{/str}}</label>
+                                <input type="date" id="mh-abs-ext{{id}}" name="to" class="form-control form-control-sm" min="{{extendmin}}" required>
+                                <button type="submit" class="btn btn-sm btn-outline-secondary">{{#str}} abs_extend, local_meetinghouse_hub {{/str}}</button>
+                            </form>
+                            <form method="post" action="{{actionurl}}" class="d-inline">
+                                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                                <input type="hidden" name="action" value="cancel">
+                                <input type="hidden" name="id" value="{{id}}">
+                                <input type="hidden" name="shownstart" value="{{from}}">
+                                <input type="hidden" name="shownend" value="{{to}}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" data-modal="confirmation" data-modal-title-str='["confirm", "core"]' data-modal-content="{{cancelconfirm}}" data-modal-yes-button-str='["yes", "core"]'>{{#str}} abs_cancel, local_meetinghouse_hub {{/str}}</button>
+                            </form>
+                        </div>
+                        {{/approved}}
+                    </td>
+                </tr>
+                {{/rows}}
+            </tbody>
+        </table>
+    </div>
+    {{/hasrows}}
+</div>

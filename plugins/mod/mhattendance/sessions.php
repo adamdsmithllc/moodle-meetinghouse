@@ -104,7 +104,9 @@ if ($userid != $USER->id) {
             $visible = true;
         } else if ($canteach) {
             foreach (array_keys(\mod_mhattendance\api::get_available_groups($instance->id, $USER->id)) as $gid) {
-                if (groups_is_member((int) $gid, $userid)) {
+                // Read from the table: groups_is_member() answers by what the viewer may see, and says no
+                // for a class group whose members show only to themselves.
+                if ($DB->record_exists('groups_members', ['groupid' => (int) $gid, 'userid' => $userid])) {
                     $visible = true;
                     $groupid = (int) $gid;
                     break;

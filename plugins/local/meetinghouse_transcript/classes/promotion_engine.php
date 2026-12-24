@@ -131,6 +131,48 @@ class promotion_engine {
     }
 
     /**
+     * Make someone a student of a course again who left it by an earlier
+     * promotion: the former-student role goes, and the student role comes
+     * back. Without it no roster lists them.
+     *
+     * @param int $userid
+     * @param \context_course $context
+     * @param bool $ensure Give the student role also to someone who holds neither
+     * @return bool Whether they held a former-student role
+     */
+    public static function restore_student_role(int $userid, \context_course $context, bool $ensure = false): bool {
+        global $DB;
+
+        // The setting may have named another role when they left.
+        $former = array_map('intval', $DB->get_fieldset_select(
+            'local_meetinghouse_transcript_promotions',
+            'completedroleid',
+            'userid = ? AND sourcecourseid = ? AND completedroleid IS NOT NULL',
+            [$userid, $context->instanceid]
+        ));
+        $former = array_unique(array_filter(array_merge($former, [self::get_completed_roleid()])));
+        $restored = false;
+        foreach ($former as $roleid) {
+            if (user_has_role_assignment($userid, $roleid, $context->id)) {
+                role_unassign($roleid, $userid, $context->id);
+                $restored = true;
+            }
+        }
+        if ($restored || $ensure) {
+            $held = $DB->get_fieldset_select(
+                'role_assignments',
+                'roleid',
+                'userid = ? AND contextid = ?',
+                [$userid, $context->id]
+            );
+            if (!array_intersect($held, array_diff(self::get_student_roleids(), $former))) {
+                role_assign((int) $DB->get_field('role', 'id', ['shortname' => 'student']), $userid, $context->id);
+            }
+        }
+        return $restored;
+    }
+
+    /**
      * Swap a user's student roles in one course for the former-student role.
      *
      * @param int             $userid

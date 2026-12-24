@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'block_meetinghouse_leadteacher';
-$plugin->version   = 2026111300;
-$plugin->release   = '1.0.0';
+$plugin->version   = 2026122401;
+$plugin->release   = '1.1.0';
 $plugin->requires  = 2026100500; // Moodle 5.3.
 $plugin->supported = [503, 503];
 $plugin->maturity  = MATURITY_STABLE;

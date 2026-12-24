@@ -33,7 +33,7 @@ class access {
     /** Intake upload, its template and placement. */
     const INTAKE = 'intake';
 
-    /** Exam forensics, incidents, login audit, integrity report and the lab diagnostic. */
+    /** Exam forensics, sessions and previews, incidents, login audit, integrity report and the lab diagnostic. */
     const VIEWFORENSICS = 'viewforensics';
 
     /**

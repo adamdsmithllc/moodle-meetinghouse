@@ -29,11 +29,11 @@
 
 require_once(__DIR__ . '/../../config.php');
 
+use local_meetinghouse_transcript\exam_makeup_manager;
 use local_meetinghouse_transcript\exam_quiz_manager;
 use local_meetinghouse_transcript\exam_schedule_engine;
 use local_meetinghouse_transcript\exam_scheme_engine;
 use local_meetinghouse_transcript\notify;
-use local_meetinghouse_transcript\tenant_context;
 
 require_login();
 $syscontext = context_system::instance();
@@ -258,58 +258,6 @@ function local_meetinghouse_transcript_exam_schedule_valid_user(int $userid): bo
 }
 
 /**
- * Who the staff pickers offer: the whole active roster for a site admin;
- * for a school's lead, the school's own people (members through the tenant
- * list) who hold a teaching or staff role anywhere, or sit on the roster.
- *
- * The save path checks a post against the same list, so the school rule
- * does not live in the select markup alone.
- *
- * @param bool $scoped Limit to the editor's schools
- * @return array id => user record with name fields
- */
-function local_meetinghouse_transcript_exam_schedule_faculty(bool $scoped): array {
-    global $DB;
-    static $cache = [];
-
-    if (isset($cache[(int)$scoped])) {
-        return $cache[(int)$scoped];
-    }
-    $namefields = \core_user\fields::for_name()->get_sql('u', false, '', '', false)->selects;
-    $rostertable = $DB->get_manager()->table_exists('local_meetinghouse_hub_roster');
-    $faculty = [];
-    if ($scoped) {
-        $schoolids = tenant_context::current()->get_tenant_ids();
-        if ($schoolids) {
-            [$insql, $params] = $DB->get_in_or_equal($schoolids, SQL_PARAMS_NAMED, 'sch');
-            $staffroles = ['editingteacher', 'teacher', 'manager', 'coursecreator'];
-            [$rolesql, $roleparams] = $DB->get_in_or_equal($staffroles, SQL_PARAMS_NAMED, 'arch');
-            $onroster = $rostertable
-                ? "OR EXISTS (SELECT 1 FROM {local_meetinghouse_hub_roster} r WHERE r.userid = u.id AND r.status = 'active')" : '';
-            $sql = "SELECT u.id, $namefields
-                      FROM {user} u
-                     WHERE u.deleted = 0
-                       AND EXISTS (SELECT 1 FROM {local_meetinghouse_transcript_tenant_users} tu
-                                    WHERE tu.userid = u.id AND tu.tenantid $insql)
-                       AND (EXISTS (SELECT 1 FROM {role_assignments} ra
-                                      JOIN {role} ro ON ro.id = ra.roleid
-                                     WHERE ra.userid = u.id AND ro.archetype $rolesql) $onroster)
-                  ORDER BY u.firstname, u.lastname";
-            $faculty = $DB->get_records_sql($sql, $params + $roleparams);
-        }
-    } else if ($rostertable) {
-        $sql = "SELECT u.id, $namefields
-                  FROM {local_meetinghouse_hub_roster} r
-                  JOIN {user} u ON u.id = r.userid
-                 WHERE r.status = :status AND u.deleted = 0
-              ORDER BY u.firstname, u.lastname";
-        $faculty = $DB->get_records_sql($sql, ['status' => 'active']);
-    }
-    $cache[(int)$scoped] = $faculty;
-    return $faculty;
-}
-
-/**
  * Whether the editor may put this person on a row they do not already sit
  * on. A site admin may name anyone; a school's lead only who the picker
  * offers, whatever the browser posts.
@@ -321,7 +269,7 @@ function local_meetinghouse_transcript_exam_schedule_pickable(int $userid): bool
     if (is_siteadmin()) {
         return true;
     }
-    return isset(local_meetinghouse_transcript_exam_schedule_faculty(true)[$userid]);
+    return isset(exam_schedule_engine::pickable_staff(true)[$userid]);
 }
 
 /**
@@ -928,6 +876,10 @@ if ($hasmanage) {
     echo '<a href="' . $toggle . '" class="btn btn-outline-secondary btn-sm me-3">'
         . get_string($preview ? 'sched_preview_exit' : 'sched_preview_enter', $component) . '</a>';
 }
+if (exam_makeup_manager::can_open()) {
+    echo '<a href="' . new moodle_url('/local/meetinghouse_transcript/exam_makeups.php')
+        . '" class="btn btn-outline-secondary btn-sm me-3">' . get_string('makeups', $component) . '</a>';
+}
 echo '<label class="me-2" for="mh-sched-window">' . get_string('sched_show', $component) . '</label>';
 echo '<select id="mh-sched-window" name="window" class="form-select w-auto">';
 foreach (['upcoming', 'past', 'all'] as $option) {
@@ -1186,7 +1138,7 @@ $rooms = exam_schedule_engine::rooms();
 // full list because a sitting's room is printed whoever looks at it.
 $pickrooms = $canedit ? exam_schedule_engine::pickable_rooms() : [];
 $scopedpicker = $canedit && !is_siteadmin();
-$faculty = $canedit ? local_meetinghouse_transcript_exam_schedule_faculty($scopedpicker) : [];
+$faculty = $canedit ? exam_schedule_engine::pickable_staff($scopedpicker) : [];
 $userids = [];
 foreach ($rows as $row) {
     foreach (['gradeentryid', 'gradecheckid'] as $field) {

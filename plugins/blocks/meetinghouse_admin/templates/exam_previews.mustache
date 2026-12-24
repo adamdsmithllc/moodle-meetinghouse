@@ -1,0 +1,157 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_meetinghouse_admin/exam_previews
+
+    Exam preview report: the range form, one line a person, and one row a preview.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "intro": "Every preview staff opened on an exam quiz.", "logoff": false,
+        "actionurl": "https://example.com/blocks/meetinghouse_admin/exam_previews.php",
+        "from": "2026-07-01", "to": "2027-01-14",
+        "shows": [{"value": "exam", "label": "Exams only", "selected": true}],
+        "courses": [{"value": 0, "label": "All courses", "selected": true}],
+        "people": [{"value": 0, "label": "Everyone", "selected": true}],
+        "totals": "Previews: 1. People: 1.", "since": "The log goes back to 2026-01-05 08:00.", "left": "", "classifyurl": "",
+        "hasrows": true, "filter": true, "csvurl": "#", "note": "Pages counts the pages the log saw.", "scoped": true,
+        "summary": [{"name": "Casey Sample", "previews": 1, "quizzes": 1, "first": "2027-01-13 15:02",
+                     "last": "2027-01-13 15:02", "before": 1, "during": 0, "after": 0}],
+        "rows": [{"name": "Casey Sample", "roles": "Teacher", "quiz": "Midterm reading", "course": "Level 1",
+                  "start": "2027-01-13 15:02", "open": "12 min", "pages": "4 of 4 (page loads: 5)",
+                  "finished": "Finished and reviewed", "fate": "Still on the site: Finished", "during": false, "many": "",
+                  "sittings": [{"text": "Level 1 Morning, Midterm, Thu 2027-01-14 10:00", "own": true}],
+                  "when": "The day before the sitting of Level 1 Morning"}]
+    }
+}}
+<div class="block-meetinghouse-admin-exampreviews">
+    <p class="text-muted">{{intro}}</p>
+    {{#logoff}}<div class="alert alert-danger">{{#str}} exampreviews_logoff, block_meetinghouse_admin {{/str}}</div>{{/logoff}}
+    <form method="get" action="{{actionurl}}" class="card p-3 mb-4">
+        <div class="row g-3">
+            <div class="col-md-2">
+                <label class="form-label small" for="exampreviews-from">{{#str}} exampreviews_from, block_meetinghouse_admin {{/str}}</label>
+                <input type="date" name="from" id="exampreviews-from" value="{{from}}" class="form-control">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small" for="exampreviews-to">{{#str}} exampreviews_to, block_meetinghouse_admin {{/str}}</label>
+                <input type="date" name="to" id="exampreviews-to" value="{{to}}" class="form-control">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small" for="exampreviews-show">{{#str}} examsessions_show, block_meetinghouse_admin {{/str}}</label>
+                <select name="show" id="exampreviews-show" class="form-select">
+                    {{#shows}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/shows}}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small" for="exampreviews-courseid">{{#str}} course, core {{/str}}</label>
+                <select name="courseid" id="exampreviews-courseid" class="form-select">
+                    {{#courses}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/courses}}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small" for="exampreviews-userid">{{#str}} exampreviews_col_person, block_meetinghouse_admin {{/str}}</label>
+                <select name="userid" id="exampreviews-userid" class="form-select">
+                    {{#people}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/people}}
+                </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary">{{#str}} loginaudit_apply, block_meetinghouse_admin {{/str}}</button>
+            </div>
+        </div>
+    </form>
+    <p><strong>{{totals}}</strong> {{since}}</p>
+    {{#left}}<p class="text-muted">{{left}}{{#classifyurl}} <a href="{{classifyurl}}">{{#str}} examsessions_classify, block_meetinghouse_admin {{/str}}</a>{{/classifyurl}}</p>{{/left}}
+    {{^hasrows}}<div class="alert alert-info">{{#str}} exampreviews_none, block_meetinghouse_admin {{/str}}</div>{{/hasrows}}
+    {{#hasrows}}
+    <h4 class="mt-4">{{#str}} exampreviews_byperson, block_meetinghouse_admin {{/str}}</h4>
+    <div class="table-responsive">
+        <table class="table table-sm table-striped" id="exampreviews-people">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} exampreviews_col_person, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} exampreviews_col_previews, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} exampreviews_col_quizzes, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} exampreviews_col_first, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} exampreviews_col_last, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} exampreviews_col_before, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} exampreviews_col_during, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} exampreviews_col_after, block_meetinghouse_admin {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#summary}}
+                <tr>
+                    <td>{{name}}</td>
+                    <td>{{previews}}</td>
+                    <td>{{quizzes}}</td>
+                    <td>{{first}}</td>
+                    <td>{{last}}</td>
+                    <td>{{before}}</td>
+                    <td>{{during}}</td>
+                    <td>{{after}}</td>
+                </tr>
+                {{/summary}}
+            </tbody>
+        </table>
+    </div>
+    <h4 class="mt-4">{{#str}} exampreviews_col_previews, block_meetinghouse_admin {{/str}}</h4>
+    <div class="d-flex gap-2 mb-3 align-items-center flex-wrap">
+        <a href="{{csvurl}}" class="btn btn-sm btn-secondary">{{#str}} loginaudit_exportcsv, block_meetinghouse_admin {{/str}}</a>
+        {{#filter}}
+        <input type="text" id="exampreviews-filter" class="form-control form-control-sm w-auto" placeholder="{{#str}} exampreviews_filter, block_meetinghouse_admin {{/str}}" aria-label="{{#str}} exampreviews_filter, block_meetinghouse_admin {{/str}}">
+        <span id="exampreviews-count" class="small text-muted"></span>
+        {{/filter}}
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-striped" id="exampreviews-table">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} exampreviews_col_person, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} modulename, mod_quiz {{/str}}</th>
+                    <th scope="col">{{#str}} exampreviews_col_previewed, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} exampreviews_col_open, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} exampreviews_col_pages, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} exampreviews_col_finished, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} exampreviews_col_attempt, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} exampreviews_col_sittings, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} exampreviews_col_when, block_meetinghouse_admin {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#rows}}
+                <tr>
+                    <td>{{name}}<div class="small text-muted">{{roles}}</div></td>
+                    <td>{{quiz}}<div class="small text-muted">{{course}}</div></td>
+                    <td class="text-nowrap">{{start}}</td>
+                    <td>{{open}}</td>
+                    <td>{{pages}}</td>
+                    <td>{{finished}}</td>
+                    <td>{{fate}}</td>
+                    <td>{{#many}}<details><summary>{{many}}</summary>{{/many}}{{#sittings}}<div>{{text}}{{#own}} <strong>({{#str}} exampreviews_own, block_meetinghouse_admin {{/str}})</strong>{{/own}}</div>{{/sittings}}{{^sittings}}<span class="text-muted">-</span>{{/sittings}}{{#many}}</details>{{/many}}</td>
+                    <td>{{#during}}<strong>{{when}}</strong>{{/during}}{{^during}}{{when}}{{/during}}</td>
+                </tr>
+                {{/rows}}
+            </tbody>
+        </table>
+    </div>
+    <p class="small text-muted">{{note}}{{#scoped}} {{#str}} exampreviews_note_school, block_meetinghouse_admin {{/str}}{{/scoped}}</p>
+    {{/hasrows}}
+</div>

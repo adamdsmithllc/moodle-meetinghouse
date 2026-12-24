@@ -59,8 +59,10 @@ if ($action === 'submit' && confirm_sesskey()) {
     $record->leavetype = required_param('leavetype', PARAM_ALPHA);
     $startdate = required_param('startdate', PARAM_TEXT);
     $enddate = required_param('enddate', PARAM_TEXT);
-    $record->startdate = strtotime($startdate);
-    $record->enddate = strtotime($enddate);
+    // A date field read with strtotime() is already the server timezone's midnight; said
+    // outright, as every reader compares with it (\local_meetinghouse_core\schedule_day).
+    $record->startdate = \local_meetinghouse_core\schedule_day::midnight((int) strtotime($startdate));
+    $record->enddate = \local_meetinghouse_core\schedule_day::midnight((int) strtotime($enddate));
     $record->reason = optional_param('reason', '', PARAM_TEXT);
     $record->status = 'pending';
     $record->timecreated = $now;
@@ -109,13 +111,15 @@ if ($action === 'cancel' && confirm_sesskey() && $id) {
 // Load requests.
 $requests = $DB->get_records('local_meetinghouse_hub_leave', ['userid' => $userid], 'startdate DESC');
 
-// Check if currently on approved leave.
+// Check if currently on approved leave: leave dates are server midnights, and a
+// leave covers its last day whole.
+$today = \local_meetinghouse_core\schedule_day::today();
 $currentleaves = $DB->get_records_sql(
     "SELECT * FROM {local_meetinghouse_hub_leave}
       WHERE userid = :userid AND status = 'approved'
         AND startdate <= :now AND enddate >= :now2
    ORDER BY startdate DESC",
-    ['userid' => $userid, 'now' => $now, 'now2' => $now],
+    ['userid' => $userid, 'now' => $today, 'now2' => $today],
     0,
     1
 );
@@ -128,8 +132,8 @@ if ($currentleave) {
     echo '<div class="alert alert-warning">';
     echo get_string('leave_current', 'local_meetinghouse_hub', (object) [
         'type' => s($leavetypes[$currentleave->leavetype] ?? $currentleave->leavetype),
-        'from' => userdate($currentleave->startdate, '%Y-%m-%d'),
-        'to' => userdate($currentleave->enddate, '%Y-%m-%d'),
+        'from' => \local_meetinghouse_core\schedule_day::format($currentleave->startdate, '%Y-%m-%d'),
+        'to' => \local_meetinghouse_core\schedule_day::format($currentleave->enddate, '%Y-%m-%d'),
     ]);
     echo '</div>';
 }
@@ -200,8 +204,8 @@ if (empty($requests)) {
         $days = max(1, round(($req->enddate - $req->startdate) / DAYSECS) + 1);
         echo '<tr>';
         echo '<td>' . s($leavetypes[$req->leavetype] ?? $req->leavetype) . '</td>';
-        echo '<td>' . userdate($req->startdate, '%Y-%m-%d') . '</td>';
-        echo '<td>' . userdate($req->enddate, '%Y-%m-%d') . '</td>';
+        echo '<td>' . \local_meetinghouse_core\schedule_day::format($req->startdate, '%Y-%m-%d') . '</td>';
+        echo '<td>' . \local_meetinghouse_core\schedule_day::format($req->enddate, '%Y-%m-%d') . '</td>';
         echo '<td>' . $days . '</td>';
         echo '<td class="small">' . s($req->reason ?? '') . '</td>';
         echo '<td><span class="badge ' . ($statusbadges[$req->status] ?? 'bg-secondary') . '">'

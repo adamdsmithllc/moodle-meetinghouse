@@ -33,6 +33,8 @@ require_once($CFG->dirroot . '/group/lib.php');
 require_once($CFG->dirroot . '/lib/enrollib.php');
 require_once($CFG->dirroot . '/cohort/lib.php');
 
+use local_meetinghouse_transcript\class_move_engine;
+
 require_login();
 $context = context_system::instance();
 require_capability('local/meetinghouse_transcript:manage', $context);
@@ -47,60 +49,6 @@ $PAGE->set_heading(get_string('group_management', 'local_meetinghouse_transcript
 $PAGE->set_pagelayout('admin');
 
 /**
- * Course ids a school member may pick: courses where one of the school's
- * students is enrolled, plus courses that sync one of the school's cohorts
- * (a level the school is moving into may hold no student yet). Null for a
- * site admin, who may pick any course; empty for a member of no school.
- *
- * @return int[]|null
- */
-function local_meetinghouse_transcript_groups_courseids(): ?array {
-    global $DB;
-    static $ids = false;
-    if ($ids !== false) {
-        return $ids;
-    }
-    if (!\local_meetinghouse_transcript\school_scope::is_scoped()) {
-        $ids = null;
-        return $ids;
-    }
-    $cohortids = \local_meetinghouse_transcript\school_scope::cohort_ids();
-    if (!$cohortids) {
-        $ids = [];
-        return $ids;
-    }
-    [$insql1, $params1] = $DB->get_in_or_equal($cohortids, SQL_PARAMS_NAMED, 'gca');
-    [$insql2, $params2] = $DB->get_in_or_equal($cohortids, SQL_PARAMS_NAMED, 'gcb');
-    $ids = array_map('intval', $DB->get_fieldset_sql(
-        "SELECT DISTINCT e.courseid
-           FROM {enrol} e
-           JOIN {user_enrolments} ue ON ue.enrolid = e.id
-           JOIN {cohort_members} cm ON cm.userid = ue.userid
-          WHERE cm.cohortid $insql1
-          UNION
-         SELECT DISTINCT e.courseid
-           FROM {enrol} e
-          WHERE e.enrol = 'cohort' AND e.customint1 $insql2",
-        $params1 + $params2
-    ));
-    return $ids;
-}
-
-/**
- * May the viewer act on this course?
- *
- * @param int $courseid Course id
- * @return bool
- */
-function local_meetinghouse_transcript_groups_course_allowed(int $courseid): bool {
-    if ($courseid <= 0 || $courseid == SITEID) {
-        return false;
-    }
-    $ids = local_meetinghouse_transcript_groups_courseids();
-    return $ids === null || in_array($courseid, $ids, true);
-}
-
-/**
  * A posted course id outside the viewer's school behaves like a course
  * that does not exist: it can only arrive by crafting the request.
  *
@@ -108,21 +56,25 @@ function local_meetinghouse_transcript_groups_course_allowed(int $courseid): boo
  * @return void
  */
 function local_meetinghouse_transcript_groups_require_course(int $courseid): void {
-    if (!local_meetinghouse_transcript_groups_course_allowed($courseid)) {
+    if (!class_move_engine::course_allowed($courseid)) {
         throw new moodle_exception('nopermissions', 'error', '', get_string('noperm_course', 'local_meetinghouse_transcript'));
     }
 }
 
 /**
  * The group for a posted id, when its course is within the viewer's
- * school; otherwise the same refusal as for a course.
+ * school and the group is not another school's; otherwise the same
+ * refusal as for a course.
  *
  * @param int $groupid Group id
  * @return stdClass
  */
 function local_meetinghouse_transcript_groups_require_group(int $groupid): stdClass {
     $group = $groupid > 0 ? groups_get_group($groupid) : false;
-    if (!$group || !local_meetinghouse_transcript_groups_course_allowed((int)$group->courseid)) {
+    if (
+        !$group || !class_move_engine::course_allowed((int)$group->courseid)
+            || !isset(class_move_engine::course_groups((int)$group->courseid)[$groupid])
+    ) {
         throw new moodle_exception('nopermissions', 'error', '', get_string('noperm_group', 'local_meetinghouse_transcript'));
     }
     return $group;
@@ -169,59 +121,6 @@ function local_meetinghouse_transcript_groups_members(int $groupid): array {
        ORDER BY u.lastname ASC, u.firstname ASC",
         $params
     );
-}
-
-/**
- * The cohort a promoted student must join for the new class to see them.
- *
- * Exam rosters require membership of the scheme's own cohort. The student keeps
- * their old cohort too, since the finished level's scheme still reads it.
- *
- * @param int $groupid Destination class group
- * @param int $userid
- * @return int Cohort id; 0 when they already belong, or the class serves several and nothing says which
- */
-function local_meetinghouse_transcript_groups_cohort_to_join(int $groupid, int $userid): int {
-    global $DB;
-    $cohortids = array_map('intval', $DB->get_fieldset_sql(
-        "SELECT DISTINCT s.cohortid
-           FROM {local_meetinghouse_transcript_exam_schemes} s
-           JOIN {local_meetinghouse_transcript_exam_scheme_groups} sg ON sg.schemeid = s.id
-          WHERE sg.groupid = :groupid",
-        ['groupid' => $groupid]
-    ));
-    if (!$cohortids) {
-        $cohortids = array_filter(array_map('intval', $DB->get_fieldset_select(
-            'mhattendance',
-            'cohortid',
-            'groupid = ?',
-            [$groupid]
-        )));
-    }
-    foreach ($cohortids as $cohortid) {
-        if ($DB->record_exists('cohort_members', ['cohortid' => $cohortid, 'userid' => $userid])) {
-            return 0;
-        }
-    }
-    if (count($cohortids) !== 1) {
-        return 0;
-    }
-    $cohortid = (int) reset($cohortids);
-    return \local_meetinghouse_transcript\school_scope::can_see_cohort($cohortid) ? $cohortid : 0;
-}
-
-/**
- * Tell the coordinator what a group still lacks to run as a class.
- *
- * @param int $groupid
- */
-function local_meetinghouse_transcript_groups_warn_not_class(int $groupid): void {
-    if ($groupid > 0 && class_exists('\\local_meetinghouse_hub\\class_register')) {
-        $missing = \local_meetinghouse_hub\class_register::missing_notice($groupid);
-        if ($missing !== '') {
-            \core\notification::warning($missing);
-        }
-    }
 }
 
 /**
@@ -329,6 +228,8 @@ if (data_submitted() && confirm_sesskey()) {
             if (!is_enrolled($coursecontext, $user->id)) {
                 $enrol->enrol_user($manualinstance, $user->id, $studentroleid);
                 $enrolled++;
+            } else {
+                \local_meetinghouse_transcript\promotion_engine::restore_student_role((int) $user->id, $coursecontext);
             }
 
             // Add to target group if specified.
@@ -339,7 +240,7 @@ if (data_submitted() && confirm_sesskey()) {
                 }
                 // Moving a class up a level comes through here as well as Promote,
                 // and the grade sheet lists only members of the scheme's cohort.
-                $jointo = local_meetinghouse_transcript_groups_cohort_to_join((int) $targetgroupid, (int) $user->id);
+                $jointo = class_move_engine::cohort_to_join((int) $targetgroupid, (int) $user->id);
                 if ($jointo) {
                     cohort_add_member($jointo, $user->id);
                 }
@@ -389,7 +290,7 @@ if (data_submitted() && confirm_sesskey()) {
                 $completedcount++;
             }
         }
-        local_meetinghouse_transcript_groups_warn_not_class((int) $targetgroupid);
+        class_move_engine::warn_not_class((int) $targetgroupid);
 
         $targetcourse = $DB->get_record('course', ['id' => $targetcourseid]);
 
@@ -437,88 +338,8 @@ if (data_submitted() && confirm_sesskey()) {
             );
         }
 
-        $moved = 0;
-        $marksmoved = 0;
-        $gradesmoved = 0;
-        $leftbehind = [];
-        $batch = \local_meetinghouse_transcript\grade_transfer_engine::new_batch();
-        foreach ($userids as $uid) {
-            // Remove from old group.
-            if (groups_is_member($fromgroupid, $uid)) {
-                groups_remove_member($fromgroupid, $uid);
-            }
-            // Add to new group.
-            if (!groups_is_member($togroupid, $uid)) {
-                groups_add_member($togroupid, $uid);
-                $moved++;
-            }
-            // Carry over scheme-displaced grades. No-op when the new
-            // group is attached to the same scheme(s) as the old one
-            // (typical within-course move) since nothing is displaced.
-            $tx = \local_meetinghouse_transcript\grade_transfer_engine::carry_over_for_dest_group(
-                (int)$uid,
-                (int)$togroupid,
-                (int)$USER->id,
-                true
-            );
-            $gradesmoved += $tx->inserted;
-            \local_meetinghouse_transcript\grade_transfer_engine::record(
-                $tx,
-                (int)$uid,
-                'move',
-                (int)$fromgroupid,
-                (int)$togroupid,
-                $batch,
-                (int)$USER->id
-            );
-            $leftbehind[(int)$uid] = $tx->unmatched;
-            // The attendance marks and any external exam record follow the
-            // student. Sittings need nothing: each is per group and read
-            // through the student's current group.
-            $marksmoved += \mod_mhattendance\api::move_marks_with_student((int)$uid, (int)$fromgroupid, (int)$togroupid);
-            $DB->set_field(
-                'local_meetinghouse_transcript_extexam',
-                'groupid',
-                $togroupid,
-                ['userid' => $uid, 'groupid' => $fromgroupid]
-            );
-            // The History tab and the client report's moves list read this table.
-            $DB->insert_record('local_meetinghouse_transcript_promotions', (object) [
-                'userid' => $uid,
-                'sourcecourseid' => (int)$fromgroup->courseid,
-                'sourcegroupid' => (int)$fromgroupid,
-                'destcourseid' => (int)$togroup->courseid,
-                'destgroupid' => (int)$togroupid,
-                'sourceaction' => 'move',
-                'completedroleid' => null,
-                'promotedby' => $USER->id,
-                'timepromoted' => time(),
-            ]);
-        }
-
-        $msg = get_string('move_success', 'local_meetinghouse_transcript', [
-            'count' => $moved,
-            'from' => format_string($fromgroup->name),
-            'to' => format_string($togroup->name),
-        ]);
-        if ($marksmoved > 0) {
-            $msg .= ' ' . get_string('move_marks_moved', 'local_meetinghouse_transcript', $marksmoved);
-        }
-        if ($gradesmoved > 0) {
-            $msg .= ' ' . get_string(
-                'promote_grades_carried',
-                'local_meetinghouse_transcript',
-                $gradesmoved
-            );
-        }
-        $left = \local_meetinghouse_transcript\grade_transfer_engine::left_behind_notice($leftbehind, $batch);
-        redirect(
-            new moodle_url($PAGE->url, ['tab' => 'move']),
-            $msg . $left,
-            null,
-            $left === '' ? \core\output\notification::NOTIFY_SUCCESS
-            : \core\output\notification::NOTIFY_WARNING
-        );
+        $result = class_move_engine::move($userids, $fromgroup, $togroup, (int) $USER->id);
+        redirect(new moodle_url($PAGE->url, ['tab' => 'move']), $result->message, null, $result->type);
     }
 
     if ($action === 'promotestudents') {
@@ -530,7 +351,7 @@ if (data_submitted() && confirm_sesskey()) {
         $destgroupid = optional_param('destgroup', 0, PARAM_INT);
         $newgroupname = trim(optional_param('newgroupname', '', PARAM_TEXT));
         $sourceaction = optional_param('sourceaction', 'keep', PARAM_ALPHA);
-        if (!in_array($sourceaction, ['keep', 'completedrole', 'completed', 'unenrol'], true)) {
+        if (!in_array($sourceaction, class_move_engine::SOURCE_ACTIONS, true)) {
             $sourceaction = 'keep';
         }
 
@@ -552,324 +373,16 @@ if (data_submitted() && confirm_sesskey()) {
             );
         }
 
-        $sourcegroup = groups_get_group($sourcegroupid);
-        if (!$sourcegroup) {
-            redirect(
-                new moodle_url($PAGE->url, ['tab' => 'promote']),
-                get_string('promote_source_missing', 'local_meetinghouse_transcript'),
-                null,
-                \core\output\notification::NOTIFY_ERROR
-            );
-        }
-        $sourcecourseid = (int) $sourcegroup->courseid;
-
-        if ($destcourseid === $sourcecourseid) {
-            redirect(
-                new moodle_url($PAGE->url, ['tab' => 'promote']),
-                get_string('promote_same_course', 'local_meetinghouse_transcript'),
-                null,
-                \core\output\notification::NOTIFY_ERROR
-            );
-        }
-
-        $destcourse = $DB->get_record('course', ['id' => $destcourseid]);
-        if (!$destcourse) {
-            redirect(
-                new moodle_url($PAGE->url, ['tab' => 'promote']),
-                get_string('promote_dest_missing', 'local_meetinghouse_transcript'),
-                null,
-                \core\output\notification::NOTIFY_ERROR
-            );
-        }
-
-        // Resolve destination group: existing pick wins; otherwise create from name.
-        if ($destgroupid <= 0 && $newgroupname !== '') {
-            $existing = $DB->get_record(
-                'groups',
-                ['courseid' => $destcourseid, 'name' => $newgroupname]
-            );
-            if ($existing) {
-                $destgroupid = (int) $existing->id;
-            } else {
-                $gdata = new stdClass();
-                $gdata->courseid = $destcourseid;
-                $gdata->name = $newgroupname;
-                $gdata->description = '';
-                $gdata->descriptionformat = FORMAT_PLAIN;
-                $gdata->timecreated = time();
-                $gdata->timemodified = time();
-                $destgroupid = (int) groups_create_group($gdata);
-            }
-        }
-
-        if ($destgroupid <= 0) {
-            redirect(
-                new moodle_url($PAGE->url, ['tab' => 'promote']),
-                get_string('promote_destgroup_missing', 'local_meetinghouse_transcript'),
-                null,
-                \core\output\notification::NOTIFY_ERROR
-            );
-        }
-
-        // Verify the destination group really lives in the destination course.
-        $destgroup = groups_get_group($destgroupid);
-        if (!$destgroup || (int) $destgroup->courseid !== $destcourseid) {
-            redirect(
-                new moodle_url($PAGE->url, ['tab' => 'promote']),
-                get_string('promote_destgroup_mismatch', 'local_meetinghouse_transcript'),
-                null,
-                \core\output\notification::NOTIFY_ERROR
-            );
-        }
-
-        // Resolve manual enrol instance on the destination course (create if needed).
-        $enrolplugin = enrol_get_plugin('manual');
-        $manualinstance = null;
-        foreach (enrol_get_instances($destcourseid, true) as $inst) {
-            if ($inst->enrol === 'manual') {
-                $manualinstance = $inst;
-                break;
-            }
-        }
-        if (!$manualinstance && $enrolplugin) {
-            $enrolplugin->add_default_instance($destcourse);
-            foreach (enrol_get_instances($destcourseid, true) as $inst) {
-                if ($inst->enrol === 'manual') {
-                    $manualinstance = $inst;
-                    break;
-                }
-            }
-        }
-        if (!$manualinstance) {
-            redirect(
-                new moodle_url($PAGE->url, ['tab' => 'promote']),
-                get_string('promote_no_manual_enrol', 'local_meetinghouse_transcript'),
-                null,
-                \core\output\notification::NOTIFY_ERROR
-            );
-        }
-
-        $studentroleid = (int) $DB->get_field('role', 'id', ['shortname' => 'student']);
-
-        // For "completed" handling, prepare the Completed group in the source course.
-        $completedgroupid = 0;
-        if ($sourceaction === 'completed') {
-            // The group is found again by its name, so the name is read in the
-            // site language, not in the language of whoever runs the promotion.
-            $completedname = get_string_manager()->get_string(
-                'completed_group_name',
-                'local_meetinghouse_transcript',
-                null,
-                $CFG->lang
-            );
-            $existingcompleted = $DB->get_record(
-                'groups',
-                ['courseid' => $sourcecourseid, 'name' => $completedname],
-                '*',
-                IGNORE_MULTIPLE
-            );
-            if ($existingcompleted) {
-                $completedgroupid = (int) $existingcompleted->id;
-            } else {
-                $cgdata = new stdClass();
-                $cgdata->courseid = $sourcecourseid;
-                $cgdata->name = $completedname;
-                $cgdata->description = get_string('completed_group_desc', 'local_meetinghouse_transcript');
-                $cgdata->descriptionformat = FORMAT_HTML;
-                $cgdata->timecreated = time();
-                $cgdata->timemodified = time();
-                $completedgroupid = (int) groups_create_group($cgdata);
-            }
-        }
-
-        // For "completedrole" handling, resolve the former-student role. This
-        // is the only option that leaves group membership intact, which is
-        // what keeps the finished level resolving on the transcript.
-        $completedroleid = 0;
-        $studentroleids = [];
-        if ($sourceaction === 'completedrole') {
-            $completedroleid = \local_meetinghouse_transcript\promotion_engine::get_completed_roleid();
-            if ($completedroleid <= 0) {
-                redirect(
-                    new moodle_url($PAGE->url, ['tab' => 'promote']),
-                    get_string('promote_no_completed_role', 'local_meetinghouse_transcript'),
-                    null,
-                    \core\output\notification::NOTIFY_ERROR
-                );
-            }
-            $studentroleids =
-                \local_meetinghouse_transcript\promotion_engine::get_student_roleids();
-        }
-
-        // For "unenrol" handling, find the manual enrol instance on the source course.
-        $sourcemanual = null;
-        if ($sourceaction === 'unenrol') {
-            $sourcemanual = $DB->get_record(
-                'enrol',
-                ['courseid' => $sourcecourseid, 'enrol' => 'manual', 'status' => 0]
-            );
-        }
-
-        // Restrict to userids that are actually in the source group; ignore stragglers.
-        $validusers = [];
-        foreach ($userids as $uid) {
-            if (groups_is_member($sourcegroupid, $uid)) {
-                $validusers[] = (int) $uid;
-            }
-        }
-
-        $promoted = 0;
-        $gradesmoved = 0;
-        $leftbehind = [];
-        $cohortsynced = [];
-        $batch = \local_meetinghouse_transcript\grade_transfer_engine::new_batch();
-        $now = time();
-        $destctx = context_course::instance($destcourseid);
-
-        foreach ($validusers as $uid) {
-            $user = $DB->get_record('user', ['id' => $uid, 'deleted' => 0], 'id');
-            if (!$user) {
-                continue;
-            }
-
-            // 1. Enrol in destination course (idempotent).
-            if (!is_enrolled($destctx, $user)) {
-                $enrolplugin->enrol_user($manualinstance, $user->id, $studentroleid);
-            }
-
-            // 2. Add to destination group, and to the cohort that class reads.
-            if (!groups_is_member($destgroupid, $user->id)) {
-                groups_add_member($destgroupid, $user->id);
-            }
-            $jointo = local_meetinghouse_transcript_groups_cohort_to_join((int) $destgroupid, (int) $user->id);
-            if ($jointo) {
-                cohort_add_member($jointo, $user->id);
-            }
-
-            // 3. Remove from source group, unless the role is what retires
-            // them. Dropping the group would detach the finished level's
-            // scheme and take those grades off the transcript.
-            if ($sourceaction !== 'completedrole' && groups_is_member($sourcegroupid, $user->id)) {
-                groups_remove_member($sourcegroupid, $user->id);
-            }
-
-            // 4. Apply source-handling option.
-            if ($sourceaction === 'completedrole') {
-                \local_meetinghouse_transcript\promotion_engine::apply_completed_role(
-                    (int) $user->id,
-                    context_course::instance($sourcecourseid),
-                    $studentroleids,
-                    $completedroleid
-                );
-            } else if ($sourceaction === 'completed' && $completedgroupid > 0) {
-                if (!groups_is_member($completedgroupid, $user->id)) {
-                    groups_add_member($completedgroupid, $user->id);
-                }
-            } else if ($sourceaction === 'unenrol' && $sourcemanual && $enrolplugin) {
-                $sue = $DB->get_record(
-                    'user_enrolments',
-                    ['enrolid' => $sourcemanual->id, 'userid' => $user->id]
-                );
-                if ($sue) {
-                    $enrolplugin->unenrol_user($sourcemanual, $user->id);
-                }
-            }
-
-            // Cohort sync outlasts both: it re-enrols and re-assigns its
-            // role on every run, so only ending the sync or the cohort
-            // membership closes the course. The operator is told who stays.
-            if (
-                ($sourceaction === 'unenrol' || $sourceaction === 'completedrole')
-                    && $DB->record_exists_sql(
-                        "SELECT 1
-                                                 FROM {user_enrolments} ue
-                                                 JOIN {enrol} e ON e.id = ue.enrolid
-                                                WHERE ue.userid = :uid AND e.courseid = :cid
-                                                  AND e.enrol = 'cohort' AND e.status = :active",
-                        ['uid' => $user->id, 'cid' => $sourcecourseid, 'active' => ENROL_INSTANCE_ENABLED]
-                    )
-            ) {
-                $cohortsynced[] = (int) $user->id;
-            }
-
-            // 5. Carry over any scheme-displaced exam grades into the
-            // destination scheme(s). Source-group removal in step 3
-            // is what makes the previous scheme "displaced"; this
-            // runs after that so the displacement check fires
-            // correctly.
-            $tx = \local_meetinghouse_transcript\grade_transfer_engine::carry_over_for_dest_group(
-                (int)$user->id,
-                (int)$destgroupid,
-                (int)$USER->id,
-                true
-            );
-            $gradesmoved += $tx->inserted;
-            \local_meetinghouse_transcript\grade_transfer_engine::record(
-                $tx,
-                (int)$user->id,
-                'promote',
-                (int)$sourcegroupid,
-                (int)$destgroupid,
-                $batch,
-                (int)$USER->id
-            );
-            $leftbehind[(int)$user->id] = $tx->unmatched;
-
-            // 6. Audit log.
-            $rec = new stdClass();
-            $rec->userid = $user->id;
-            $rec->sourcecourseid = $sourcecourseid;
-            $rec->sourcegroupid = $sourcegroupid;
-            $rec->destcourseid = $destcourseid;
-            $rec->destgroupid = $destgroupid;
-            $rec->sourceaction = $sourceaction;
-            // Rosters exclude the retired student by this role, so the row
-            // has to remember it after the setting moves on.
-            $rec->completedroleid = ($sourceaction === 'completedrole') ? $completedroleid : null;
-            $rec->promotedby = $USER->id;
-            $rec->timepromoted = $now;
-            $DB->insert_record('local_meetinghouse_transcript_promotions', $rec);
-
-            $promoted++;
-        }
-
-        $msg = get_string('promote_success', 'local_meetinghouse_transcript', [
-            'count' => $promoted,
-            'fromgroup' => format_string($sourcegroup->name),
-            'tocourse' => format_string($destcourse->shortname ?: $destcourse->fullname),
-            'togroup' => format_string($destgroup->name),
-        ]);
-        if ($gradesmoved > 0) {
-            $msg .= ' ' . get_string(
-                'promote_grades_carried',
-                'local_meetinghouse_transcript',
-                $gradesmoved
-            );
-        }
-        $left = \local_meetinghouse_transcript\grade_transfer_engine::left_behind_notice($leftbehind, $batch);
-        if ($cohortsynced) {
-            $named = $DB->get_records_list(
-                'user',
-                'id',
-                $cohortsynced,
-                'lastname, firstname',
-                'id,' . implode(',', \core_user\fields::get_name_fields())
-            );
-            $sourcecourse = $DB->get_record('course', ['id' => $sourcecourseid], 'id, shortname, fullname');
-            $left .= ' ' . get_string('promote_cohortsynced', 'local_meetinghouse_transcript', [
-                'names' => implode(', ', array_map('fullname', $named)),
-                'course' => format_string($sourcecourse->shortname ?: $sourcecourse->fullname),
-            ]);
-        }
-        local_meetinghouse_transcript_groups_warn_not_class((int) $destgroupid);
-
-        redirect(
-            new moodle_url($PAGE->url, ['tab' => 'promote']),
-            $msg . $left,
-            null,
-            $left === '' ? \core\output\notification::NOTIFY_SUCCESS
-            : \core\output\notification::NOTIFY_WARNING
+        $result = class_move_engine::promote(
+            $userids,
+            $sourcegroupid,
+            $destcourseid,
+            $destgroupid,
+            $newgroupname,
+            $sourceaction,
+            (int) $USER->id
         );
+        redirect(new moodle_url($PAGE->url, ['tab' => 'promote']), $result->message, null, $result->type);
     }
 }
 
@@ -1026,10 +539,10 @@ echo $OUTPUT->tabtree($tabs, $tab);
 // Build course/group data for both tabs.
 $courses = $DB->get_records_select('course', 'id != ?', [SITEID], 'fullname ASC');
 // A school member picks only among the school's courses.
-$courses = array_filter($courses, fn($c) => local_meetinghouse_transcript_groups_course_allowed((int)$c->id));
+$courses = array_filter($courses, fn($c) => class_move_engine::course_allowed((int)$c->id));
 $allgroups = [];
 foreach ($courses as $c) {
-    $cgroups = groups_get_all_groups($c->id);
+    $cgroups = class_move_engine::course_groups((int) $c->id);
     foreach ($cgroups as $g) {
         $g->coursename = format_string($c->shortname ?: $c->fullname);
         $g->membercount = $DB->count_records('groups_members', ['groupid' => $g->id]);
@@ -1185,7 +698,7 @@ if ($tab === 'enroll') {
 
     $selectedfrom = optional_param('fromgroup', 0, PARAM_INT);
     $selectedcourse = optional_param('courseid', 0, PARAM_INT);
-    if ($selectedcourse && !local_meetinghouse_transcript_groups_course_allowed($selectedcourse)) {
+    if ($selectedcourse && !class_move_engine::course_allowed($selectedcourse)) {
         throw new moodle_exception('nopermissions', 'error', '', get_string('noperm_course', 'local_meetinghouse_transcript'));
     }
 
@@ -1204,7 +717,7 @@ if ($tab === 'enroll') {
     );
     $courseopts = ['' => '...'];
     foreach ($courses as $c) {
-        $cgroups = groups_get_all_groups($c->id);
+        $cgroups = class_move_engine::course_groups((int) $c->id);
         if (!empty($cgroups)) {
             $courseopts[$c->id] = format_string($c->shortname ?: $c->fullname);
         }
@@ -1219,7 +732,7 @@ if ($tab === 'enroll') {
     echo html_writer::end_div();
 
     if ($selectedcourse) {
-        $coursegroups = groups_get_all_groups($selectedcourse);
+        $coursegroups = class_move_engine::course_groups((int) $selectedcourse);
         echo html_writer::start_div('');
         echo html_writer::tag(
             'label',
@@ -1252,7 +765,7 @@ if ($tab === 'enroll') {
     if ($selectedfrom && $selectedcourse) {
         $fromgroup = local_meetinghouse_transcript_groups_require_group($selectedfrom);
         $members = local_meetinghouse_transcript_groups_members($selectedfrom);
-        $coursegroups = groups_get_all_groups($selectedcourse);
+        $coursegroups = class_move_engine::course_groups((int) $selectedcourse);
 
         if (empty($members)) {
             echo $OUTPUT->notification(get_string('group_empty', 'local_meetinghouse_transcript'), 'info');
@@ -1351,7 +864,7 @@ if ($tab === 'enroll') {
 
     $selectedsourcecourse = optional_param('sourcecourse', 0, PARAM_INT);
     $selectedsourcegroup = optional_param('sourcegroup', 0, PARAM_INT);
-    if ($selectedsourcecourse && !local_meetinghouse_transcript_groups_course_allowed($selectedsourcecourse)) {
+    if ($selectedsourcecourse && !class_move_engine::course_allowed($selectedsourcecourse)) {
         throw new moodle_exception('nopermissions', 'error', '', get_string('noperm_course', 'local_meetinghouse_transcript'));
     }
 
@@ -1370,7 +883,7 @@ if ($tab === 'enroll') {
     );
     $sourcecourseopts = ['' => '...'];
     foreach ($courses as $c) {
-        $cgroups = groups_get_all_groups($c->id);
+        $cgroups = class_move_engine::course_groups((int) $c->id);
         if (!empty($cgroups)) {
             $sourcecourseopts[$c->id] = format_string($c->shortname ?: $c->fullname);
         }
@@ -1385,7 +898,7 @@ if ($tab === 'enroll') {
     echo html_writer::end_div();
 
     if ($selectedsourcecourse) {
-        $sourcecoursegroups = groups_get_all_groups($selectedsourcecourse);
+        $sourcecoursegroups = class_move_engine::course_groups((int) $selectedsourcecourse);
         echo html_writer::start_div('');
         echo html_writer::tag(
             'label',

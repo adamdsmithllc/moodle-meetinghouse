@@ -197,13 +197,27 @@ class api {
         // Get enrolled users with student role. DB ORDER BY on utf8 columns
         // with Arabic / mixed-script names is unreliable across collations,
         // so we do a final deterministic PHP sort below.
+        //
+        // The class is cut from the membership table, not by get_enrolled_users():
+        // Moodle filters a group's members by what the viewer may see, so a class
+        // group whose members show only to themselves reads as empty to anyone
+        // without moodle/course:viewhiddengroups, the class's own teacher included.
         $users = get_enrolled_users(
             $context,
             'mod/mhattendance:view',
-            $effectivegroupid,
+            0,
             'u.*',
             'u.firstname, u.lastname'
         );
+        if ($effectivegroupid) {
+            $inclass = array_flip($DB->get_fieldset_select(
+                'groups_members',
+                'userid',
+                'groupid = :gid',
+                ['gid' => $effectivegroupid]
+            ));
+            $users = array_intersect_key($users, $inclass);
+        }
 
         // A register locked to a class group lists that class, whichever cohort
         // each student came from. The cohort only narrows a register that spans
@@ -242,6 +256,10 @@ class api {
                 ? \local_meetinghouse_transcript\student_status::dismissed($ids)
                     + \local_meetinghouse_transcript\student_status::suspended($ids)
                 : \local_meetinghouse_transcript\student_status::inactive_in_course((int) $instance->course, $ids);
+            // A student brought back into another program stays off the register of the one they were dismissed from.
+            if ($instance->cohortid) {
+                $gone += \local_meetinghouse_transcript\student_status::dismissed($ids, (int) $instance->cohortid);
+            }
             $students = array_diff_key($students, $gone);
         }
 
@@ -272,6 +290,8 @@ class api {
      * @return array groupid => group name (ordered by name).
      */
     public static function get_available_groups(int $instanceid, int $userid): array {
+        global $DB;
+
         $instance = self::get_instance($instanceid);
         if (!$instance) {
             return [];
@@ -311,7 +331,10 @@ class api {
                 return $result;
             }
 
-            $all = groups_get_all_groups($instance->course, 0, 0, 'g.*', true);
+            // Read from the table: groups_get_all_groups() leaves out a class whose
+            // members show only to themselves when the viewer may not see hidden
+            // groups, so a coordinator was offered no class.
+            $all = $DB->get_records('groups', ['courseid' => $instance->course], 'name ASC', 'id, name');
             $result = [];
             foreach ($all as $g) {
                 $result[(int) $g->id] = format_string($g->name);
@@ -321,10 +344,7 @@ class api {
         }
 
         // Case 3: regular teacher  -  only the groups they are a member of.
-        $usergroups = groups_get_user_groups($instance->course, $userid);
-        // The groups_get_user_groups() call returns [groupingid => [groupids]].
-        // Index 0 contains the union of all groups regardless of grouping.
-        $groupids = $usergroups[0] ?? [];
+        $groupids = self::member_group_ids((int) $instance->course, $userid);
 
         $result = [];
         foreach ($groupids as $gid) {
@@ -335,6 +355,33 @@ class api {
         }
         asort($result);
         return $result;
+    }
+
+    /**
+     * The groups a user sits in, in one course, read from the membership table itself.
+     *
+     * Moodle's own lookup (groups_get_user_groups()) answers from a site-wide cache
+     * that holds one list per person for all their courses. A page opened by someone
+     * who may not see hidden groups can fill that entry with a list short of every
+     * group whose members show only to themselves, and a teacher sitting in such a
+     * class is then offered no class on the register. The table cannot go wrong
+     * like that.
+     *
+     * @param int $courseid
+     * @param int $userid
+     * @return int[] group ids
+     */
+    private static function member_group_ids(int $courseid, int $userid): array {
+        global $DB;
+
+        return array_map('intval', $DB->get_fieldset_sql(
+            "SELECT g.id
+               FROM {groups} g
+               JOIN {groups_members} gm ON gm.groupid = g.id
+              WHERE g.courseid = :c AND gm.userid = :u
+           ORDER BY g.id",
+            ['c' => $courseid, 'u' => $userid]
+        ));
     }
 
     /**
@@ -985,15 +1032,18 @@ class api {
      * @return \stdClass Same fields as get_attendance_summary().
      */
     public static function get_course_summary(int $courseid, int $userid): \stdClass {
+        global $DB;
+
         $out = (object) ['total_possible' => 0, 'total_recorded' => 0, 'present' => 0, 'absent' => 0,
             'late' => 0, 'excused' => 0];
 
         foreach (self::get_instances_in_course($courseid) as $inst) {
             $one = self::get_attendance_summary((int) $inst->id, $userid);
-            // Another class's register on the same course says nothing about this student.
+            // Another class's register on the same course says nothing about this student. Membership is
+            // read from the table: groups_is_member() answers by what the viewer may see.
             if (
                 $one->total_recorded === 0 && !empty($inst->groupid)
-                    && !groups_is_member((int) $inst->groupid, $userid)
+                    && !$DB->record_exists('groups_members', ['groupid' => (int) $inst->groupid, 'userid' => $userid])
             ) {
                 continue;
             }
@@ -1611,9 +1661,7 @@ class api {
 
             foreach ($teachers as $t) {
                 $fn = fullname($t);
-                $usergroups = groups_get_user_groups($courseid, $t->id);
-                $gids = $usergroups[0] ?? [];
-                foreach ($gids as $gid) {
+                foreach (self::member_group_ids($courseid, (int) $t->id) as $gid) {
                     $key = $courseid . ':' . $gid;
                     if (!isset($out[$key])) {
                         $out[$key] = [];

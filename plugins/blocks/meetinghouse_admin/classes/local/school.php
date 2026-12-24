@@ -226,10 +226,11 @@ class school {
     /**
      * SQL holding a course id column to the courses the viewer may use. A
      * course carries no school of its own, so it is read from who is enrolled:
-     * usable when one of the viewer's people is in it (a cohort member or a
-     * listed staff member), or when nobody of another school is. A shared
+     * usable when one of the viewer's students is in it, or when no student of
+     * another school is and its staff are the viewer's or nobody's. A shared
      * course and a new empty course pass; a course only another school's
-     * students or teachers are in reads as if it did not exist. The placement
+     * students or teachers are in reads as if it did not exist, also when one
+     * of its teachers is listed for the viewer's school as well. The placement
      * course named in the setup wizard is shared by design and always passes,
      * or a school's first intake could never reach it.
      *
@@ -249,34 +250,35 @@ class school {
         $enrolled = fn(string $a) => "FROM {enrol} {$prefix}{$a}e
                                       JOIN {user_enrolments} {$prefix}{$a}ue ON {$prefix}{$a}ue.enrolid = {$prefix}{$a}e.id";
 
-        // Another school's students or listed staff.
+        // Another school's students, and its listed staff.
         [$notminesql, $params] = $DB->get_in_or_equal($tenantids, SQL_PARAMS_NAMED, $prefix . 't', false);
         [$notminestaffsql, $staffparams] = $DB->get_in_or_equal($tenantids, SQL_PARAMS_NAMED, $prefix . 'u', false);
         $params += $staffparams;
-        $foreign = "(EXISTS (SELECT 1 {$enrolled('f')}
+        $foreignstudents = "EXISTS (SELECT 1 {$enrolled('f')}
                                JOIN {cohort_members} {$prefix}fcm ON {$prefix}fcm.userid = {$prefix}fue.userid
                                JOIN {local_meetinghouse_transcript_tenant_cohorts} {$prefix}ftc
                                     ON {$prefix}ftc.cohortid = {$prefix}fcm.cohortid
-                              WHERE {$prefix}fe.courseid = {$coursecolumn} AND {$prefix}ftc.tenantid {$notminesql})
-                  OR EXISTS (SELECT 1 {$enrolled('g')}
+                              WHERE {$prefix}fe.courseid = {$coursecolumn} AND {$prefix}ftc.tenantid {$notminesql})";
+        $foreignstaff = "EXISTS (SELECT 1 {$enrolled('g')}
                                JOIN {local_meetinghouse_transcript_tenant_users} {$prefix}gtu
                                     ON {$prefix}gtu.userid = {$prefix}gue.userid
-                              WHERE {$prefix}ge.courseid = {$coursecolumn} AND {$prefix}gtu.tenantid {$notminestaffsql}))";
+                              WHERE {$prefix}ge.courseid = {$coursecolumn} AND {$prefix}gtu.tenantid {$notminestaffsql})";
 
-        // The viewer's own students or listed staff.
+        // The viewer's own listed staff, and their own students.
         [$minestaffsql, $staffparams] = $DB->get_in_or_equal($tenantids, SQL_PARAMS_NAMED, $prefix . 'v');
         $params += $staffparams;
-        $own = "EXISTS (SELECT 1 {$enrolled('p')}
+        $ownstaff = "EXISTS (SELECT 1 {$enrolled('p')}
                           JOIN {local_meetinghouse_transcript_tenant_users} {$prefix}ptu
                                ON {$prefix}ptu.userid = {$prefix}pue.userid
                          WHERE {$prefix}pe.courseid = {$coursecolumn} AND {$prefix}ptu.tenantid {$minestaffsql})";
+        $ownstudents = '';
         $mine = school_scope::cohort_ids();
         if ($mine) {
             [$minesql, $mineparams] = $DB->get_in_or_equal($mine, SQL_PARAMS_NAMED, $prefix . 'c');
             $params += $mineparams;
-            $own .= " OR EXISTS (SELECT 1 {$enrolled('o')}
+            $ownstudents = "EXISTS (SELECT 1 {$enrolled('o')}
                                    JOIN {cohort_members} {$prefix}ocm ON {$prefix}ocm.userid = {$prefix}oue.userid
-                                  WHERE {$prefix}oe.courseid = {$coursecolumn} AND {$prefix}ocm.cohortid {$minesql})";
+                                  WHERE {$prefix}oe.courseid = {$coursecolumn} AND {$prefix}ocm.cohortid {$minesql}) OR ";
         }
 
         $placement = '';
@@ -285,7 +287,7 @@ class school {
             $placement = "{$coursecolumn} = :{$prefix}pl OR ";
             $params[$prefix . 'pl'] = $placementid;
         }
-        return ["({$placement}{$own} OR NOT {$foreign})", $params];
+        return ["({$placement}{$ownstudents}(NOT {$foreignstudents} AND ({$ownstaff} OR NOT {$foreignstaff})))", $params];
     }
 
     /**

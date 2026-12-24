@@ -69,9 +69,10 @@ $now = time();
  * class coverage) to the underlying record.
  *
  * @param stdClass $req the local_meetinghouse_hub_requests row
- * @return bool true if applied, false if the target already disappeared
+ * @param \local_meetinghouse_hub\school_scope|null $scope the reviewer's schools, for the cover row's two-school rule
+ * @return bool true if applied, false if the target already disappeared or the cover was refused
  */
-function local_meetinghouse_hub_apply_request(stdClass $req): bool {
+function local_meetinghouse_hub_apply_request(stdClass $req, ?\local_meetinghouse_hub\school_scope $scope): bool {
     global $DB;
 
     // The attendance module is a separate plugin: without it there is no
@@ -119,39 +120,11 @@ function local_meetinghouse_hub_apply_request(stdClass $req): bool {
         }
         // One row per requester and date. A later approval for that date
         // decides who covers: the earlier teacher's grant goes, and the row
-        // names the teacher the reviewer just picked.
-        $existing = $DB->get_record('local_meetinghouse_hub_coverage', [
-            'requesterid' => $req->userid,
-            'coveragedate' => $date,
-        ]);
-        if ($existing) {
-            if ((int) $existing->coveredby !== $coveredby) {
-                \local_meetinghouse_hub\coverage::revoke((int) $existing->id);
-                $existing->coveredby = $coveredby;
-            }
-            $existing->requestid = (int) $req->id;
-            $existing->timemodified = time();
-            $DB->update_record('local_meetinghouse_hub_coverage', $existing);
-            // Re-grant even for the same teacher, in case a previous cleanup
-            // run (e.g. if the coverage date slipped) pulled the assignments.
-            \local_meetinghouse_hub\coverage::grant((int) $existing->id);
-            return true;
-        }
-        $cov = new \stdClass();
-        $cov->requesterid = (int) $req->userid;
-        $cov->coveredby = $coveredby;
-        $cov->coveragedate = $date;
-        $cov->requestid = (int) $req->id;
-        $cov->timecreated = time();
-        $cov->timemodified = time();
-        $newid = $DB->insert_record('local_meetinghouse_hub_coverage', $cov);
-
-        // Open the covering teacher's access to the requester's classes. A
-        // coverage dated today opens now; a later one waits for the daily
-        // task on the morning of its date, which also revokes the access
-        // the morning after.
-        \local_meetinghouse_hub\coverage::grant((int) $newid);
-        return true;
+        // names the teacher the reviewer just picked. A coverage dated today
+        // opens now; a later one waits for the daily task on the morning of
+        // its date, which also revokes the access the morning after.
+        $put = \local_meetinghouse_hub\coverage::put($scope, (int) $req->userid, $coveredby, $date, (int) $req->id);
+        return $put['result'] !== 'refused';
     }
 
     return false;
@@ -210,6 +183,21 @@ if ($action && confirm_sesskey() && $id && $source) {
                 \core\output\notification::NOTIFY_WARNING
             );
         }
+        // One cover row opens every class the teacher has that day: when some
+        // belong to another school, a site administrator decides, either way,
+        // and the request stays pending.
+        if (
+            $req->requesttype === 'class_coverage'
+                && \local_meetinghouse_hub\coverage::classes_elsewhere((int) $req->userid, (int) $req->targetid, $scope) > 0
+        ) {
+            redirect(
+                new moodle_url($PAGE->url, ['filterstatus' => $filterstatus,
+                'filtertype' => $filtertype, 'filterrole' => $filterrole]),
+                get_string('coverage_elsewhere', 'local_meetinghouse_hub'),
+                null,
+                \core\output\notification::NOTIFY_ERROR
+            );
+        }
         // For class_coverage approvals, the admin must pick the covering
         // teacher on this page. We stash the chosen userid back into
         // requestedchange so local_meetinghouse_hub_apply_request picks it up.
@@ -227,7 +215,7 @@ if ($action && confirm_sesskey() && $id && $source) {
         }
         $applied = false;
         if ($approve) {
-            $applied = local_meetinghouse_hub_apply_request($req);
+            $applied = local_meetinghouse_hub_apply_request($req, $scope);
         }
         $req->status = $approve ? 'approved' : 'rejected';
         $req->reviewedby = $USER->id;
@@ -260,6 +248,18 @@ if ($action && confirm_sesskey() && $id && $source) {
 
     if ($source === 'leave') {
         $leave = $DB->get_record('local_meetinghouse_hub_leave', ['id' => $id], '*', MUST_EXIST);
+        // A decided leave is final here: approving a rejected one, or rejecting
+        // one approved with cover on Teacher absences, would leave its cover and
+        // the roster status behind.
+        if ($leave->status !== 'pending') {
+            redirect(
+                new moodle_url($PAGE->url, ['filterstatus' => $filterstatus,
+                'filtertype' => $filtertype, 'filterrole' => $filterrole]),
+                get_string('reqrev_notpending', 'local_meetinghouse_hub'),
+                null,
+                \core\output\notification::NOTIFY_WARNING
+            );
+        }
         $leave->status = $approve ? 'approved' : 'rejected';
         $leave->reviewedby = $USER->id;
         $leave->reviewedon = $now;
@@ -271,7 +271,8 @@ if ($action && confirm_sesskey() && $id && $source) {
         // Mirror the side effect from the original leave_review.php: if the
         // approved leave covers today, flip the teacher's roster status. A
         // leave starting later is the daily task's to apply, and to undo after.
-        if ($approve && $leave->startdate <= $now && $leave->enddate >= $now) {
+        $today = \local_meetinghouse_core\schedule_day::today();
+        if ($approve && $leave->startdate <= $today && $leave->enddate >= $today) {
             \local_meetinghouse_hub\leave_status::set_onleave((int) $leave->userid);
         }
         redirect(
@@ -462,8 +463,8 @@ if ($dbman->table_exists('local_meetinghouse_hub_leave')) {
             'role' => 'teacher',
             'submittername' => trim($r->firstname . ' ' . $r->lastname),
             'summary' => get_string('daterange', 'local_meetinghouse_hub', (object) [
-                'from' => userdate($r->startdate, '%Y-%m-%d'),
-                'to' => userdate($r->enddate, '%Y-%m-%d'),
+                'from' => \local_meetinghouse_core\schedule_day::format($r->startdate, '%Y-%m-%d'),
+                'to' => \local_meetinghouse_core\schedule_day::format($r->enddate, '%Y-%m-%d'),
             ]),
             'reason' => $r->reason ?? '',
             'status' => $r->status,

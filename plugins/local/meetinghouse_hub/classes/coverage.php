@@ -33,6 +33,118 @@ class coverage {
     /** Component tag used on role_assignments and groups_members rows so we can revoke them later. */
     const COMPONENT = 'local_meetinghouse_hub';
 
+    /** How many days back a cover can still be given access, to take that day's register. */
+    const BACKDATE_DAYS = 14;
+
+    /**
+     * Set who covers a teacher on one date: the one way a coverage row is
+     * written, by Assign class coverage, an approved coverage request and
+     * Teacher absences alike.
+     *
+     * There is one row per covered teacher and date. An existing row keeps
+     * what made it and takes the new cover teacher, the old one's access
+     * going first; a new row records the request or the absence that made
+     * it. Access opens as grant() opens it: at once for today, on the
+     * morning of the day for a later date, and not at all for a day more
+     * than BACKDATE_DAYS back.
+     *
+     * Every cover date is the server timezone's midnight of the day
+     * (\local_meetinghouse_core\schedule_day), the same day the schedule's
+     * rows are read on, whatever timezone the person assigning has set.
+     *
+     * The viewer's schools are a required argument, so no caller can skip
+     * the two-school rule: one cover row opens every class the covered
+     * teacher has that day, so a viewer who sees only some of those classes
+     * may not write it (classes_elsewhere()). A site administrator, and code
+     * that acts for no viewer (a scheduled task), pass a scope that sees all
+     * or null.
+     *
+     * @param school_scope|null $scope the acting viewer's schools; null when no viewer acts
+     * @param int $requesterid the teacher covered
+     * @param int $coveredby the cover teacher
+     * @param int $date any time on the day
+     * @param int|null $requestid the request that asked for it, when one did
+     * @param int|null $leaveid the absence that made it; given to a new row only
+     * @return array result (added, changed, same, or refused with nothing written) and id
+     */
+    public static function put(
+        ?school_scope $scope,
+        int $requesterid,
+        int $coveredby,
+        int $date,
+        ?int $requestid = null,
+        ?int $leaveid = null
+    ): array {
+        global $DB;
+
+        $date = \local_meetinghouse_core\schedule_day::midnight($date);
+        if ($scope !== null && self::classes_elsewhere($requesterid, $date, $scope) > 0) {
+            return ['result' => 'refused', 'id' => 0];
+        }
+        $now = time();
+        $existing = $DB->get_record(
+            'local_meetinghouse_hub_coverage',
+            ['requesterid' => $requesterid, 'coveragedate' => $date],
+            '*',
+            IGNORE_MULTIPLE
+        );
+        if ($existing) {
+            $result = 'same';
+            $update = (object) ['id' => $existing->id, 'timemodified' => $now];
+            if ((int) $existing->coveredby !== $coveredby) {
+                self::revoke((int) $existing->id);
+                $update->coveredby = $coveredby;
+                $result = 'changed';
+            }
+            if ($requestid) {
+                $update->requestid = $requestid;
+            }
+            $DB->update_record('local_meetinghouse_hub_coverage', $update);
+            $id = (int) $existing->id;
+        } else {
+            $id = (int) $DB->insert_record('local_meetinghouse_hub_coverage', (object) [
+                'requesterid' => $requesterid,
+                'coveredby' => $coveredby,
+                'coveragedate' => $date,
+                'requestid' => $requestid,
+                'leaveid' => $leaveid,
+                'timecreated' => $now,
+                'timemodified' => $now,
+            ]);
+            $result = 'added';
+        }
+        // Granting again for the same teacher is safe and restores access a
+        // cleanup took early.
+        $today = \local_meetinghouse_core\schedule_day::today();
+        if ($date >= \local_meetinghouse_core\schedule_day::plus_days($today, -self::BACKDATE_DAYS)) {
+            self::grant($id);
+        }
+        return ['result' => $result, 'id' => $id];
+    }
+
+    /**
+     * Take back a coverage row's access and delete it, by the same
+     * two-school rule as put(): a viewer who does not see every class the
+     * covered teacher has that day may not remove it either.
+     *
+     * @param school_scope|null $scope the acting viewer's schools; null when no viewer acts
+     * @param int $coverageid
+     * @return bool false when refused, with nothing changed
+     */
+    public static function remove(?school_scope $scope, int $coverageid): bool {
+        global $DB;
+        $cov = $DB->get_record('local_meetinghouse_hub_coverage', ['id' => $coverageid]);
+        if (!$cov) {
+            return true;
+        }
+        if ($scope !== null && self::classes_elsewhere((int) $cov->requesterid, (int) $cov->coveragedate, $scope) > 0) {
+            return false;
+        }
+        self::revoke($coverageid);
+        $DB->delete_records('local_meetinghouse_hub_coverage', ['id' => $coverageid]);
+        return true;
+    }
+
     /**
      * Grant the covering teacher the 'teacher' (non-editing teacher
      * archetype) role at the course context, and a place in the class
@@ -70,7 +182,8 @@ class coverage {
             return 0;
         }
         // Tomorrow or later waits for the task on the morning of the day.
-        if ((int) $cov->coveragedate >= usergetmidnight(time()) + DAYSECS) {
+        $today = \local_meetinghouse_core\schedule_day::today();
+        if ((int) $cov->coveragedate >= \local_meetinghouse_core\schedule_day::plus_days($today, 1)) {
             return 0;
         }
 
@@ -191,14 +304,14 @@ class coverage {
         global $DB, $CFG;
         require_once($CFG->dirroot . '/group/lib.php');
 
+        [$livesql, $liveparams] = \local_meetinghouse_core\schedule_day::live_sql('s.effectiveto');
         foreach ($DB->get_records('groups_members', ['component' => self::COMPONENT, 'itemid' => $coverageid]) as $gm) {
             $assigned = $DB->record_exists_sql(
                 "SELECT 1
                    FROM {local_meetinghouse_hub_schedule} s
                    JOIN {local_meetinghouse_hub_classes} c ON c.id = s.classid
-                  WHERE s.userid = :userid AND c.groupid = :groupid
-                    AND (s.effectiveto IS NULL OR s.effectiveto = 0 OR s.effectiveto >= :now)",
-                ['userid' => $gm->userid, 'groupid' => $gm->groupid, 'now' => time()]
+                  WHERE s.userid = :userid AND c.groupid = :groupid AND $livesql",
+                ['userid' => $gm->userid, 'groupid' => $gm->groupid] + $liveparams
             );
             if ($assigned) {
                 $DB->update_record('groups_members', (object) ['id' => $gm->id, 'component' => '', 'itemid' => 0]);
@@ -248,6 +361,67 @@ class coverage {
         if ($plugin && $instance) {
             $plugin->enrol_user($instance, $userid);
         }
+    }
+
+    /**
+     * The coverage row by which a teacher covers a class group today, if any:
+     * they cover someone who has a schedule row in force today on that group.
+     *
+     * @param int $userid the cover teacher
+     * @param int $groupid
+     * @return int|null coverage row id
+     */
+    public static function covering_today(int $userid, int $groupid): ?int {
+        global $DB;
+
+        $today = \local_meetinghouse_core\schedule_day::today();
+        [$livesql, $liveparams] = \local_meetinghouse_core\schedule_day::live_sql('sc.effectiveto', $today, 'covtoday');
+        $id = $DB->get_field_sql(
+            "SELECT MIN(c.id)
+               FROM {local_meetinghouse_hub_coverage} c
+               JOIN {local_meetinghouse_hub_schedule} sc ON sc.userid = c.requesterid
+              WHERE c.coveredby = :uid AND c.coveragedate = :day
+                AND sc.groupid = :groupid AND sc.dayofweek = :dow
+                AND sc.effectivefrom <= :day2 AND $livesql",
+            ['uid' => $userid, 'day' => $today, 'groupid' => $groupid, 'dow' => (int) date('w', $today),
+                'day2' => $today] + $liveparams
+        );
+        return $id ? (int) $id : null;
+    }
+
+    /**
+     * How many classes a teacher teaches on a day that lie outside the
+     * viewer's schools. Their cover is a site administrator's to arrange: one
+     * cover row opens every class the teacher has that day, so a viewer who
+     * sees only part of them may not set it.
+     *
+     * @param int $userid the teacher covered
+     * @param int $day midnight of the day
+     * @param school_scope $scope the viewer's schools
+     * @return int
+     */
+    public static function classes_elsewhere(int $userid, int $day, school_scope $scope): int {
+        global $DB;
+
+        if ($scope->sees_all()) {
+            return 0;
+        }
+        [$livesql, $liveparams] = \local_meetinghouse_core\schedule_day::live_sql('sc.effectiveto', $day, 'elsday');
+        $classids = $DB->get_fieldset_sql(
+            "SELECT DISTINCT sc.classid
+               FROM {local_meetinghouse_hub_schedule} sc
+               JOIN {local_meetinghouse_hub_classes} cl ON cl.id = sc.classid AND cl.status = 'active'
+              WHERE sc.userid = :uid AND sc.dayofweek = :dow AND sc.effectivefrom <= :day AND $livesql
+                AND cl.startdate <= :day2 AND (cl.enddate IS NULL OR cl.enddate = 0 OR cl.enddate >= :day3)",
+            ['uid' => $userid, 'dow' => (int) date('w', $day), 'day' => $day, 'day2' => $day, 'day3' => $day] + $liveparams
+        );
+        $n = 0;
+        foreach ($classids as $cid) {
+            if (!$scope->can_see_class((int) $cid)) {
+                $n++;
+            }
+        }
+        return $n;
     }
 
     /**

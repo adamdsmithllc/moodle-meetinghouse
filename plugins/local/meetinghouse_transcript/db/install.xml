@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/meetinghouse_transcript/db" VERSION="2026100501"
+<XMLDB PATH="local/meetinghouse_transcript/db" VERSION="2026122500"
        COMMENT="Transcript plugin tables"
        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd">
@@ -520,6 +520,79 @@
         <KEY NAME="fk_user" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
         <KEY NAME="uq_sitting_user_role" TYPE="unique" FIELDS="sittingid, userid, role"/>
       </KEYS>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_exam_makeups" COMMENT="One student's makeup of one exam paper">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="examid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="local_meetinghouse_transcript_exams.id"/>
+        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="groups.id, the student's class"/>
+        <FIELD NAME="part" TYPE="char" LENGTH="2" NOTNULL="true" SEQUENCE="false" COMMENT="as on the sitting; empty when the exam has none"/>
+        <FIELD NAME="component" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="as on the sitting; empty when the exam has none"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="the student"/>
+        <FIELD NAME="mode" TYPE="char" LENGTH="10" NOTNULL="true" DEFAULT="paper" SEQUENCE="false" COMMENT="computer, paper or oral"/>
+        <FIELD NAME="cmid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="course_modules.id of the quiz a computer makeup is sat on"/>
+        <FIELD NAME="sittingdate" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="midnight of the day, site timezone"/>
+        <FIELD NAME="starttime" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="minutes from midnight"/>
+        <FIELD NAME="duration" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="minutes"/>
+        <FIELD NAME="roomid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="local_meetinghouse_hub_rooms.id; no FK, the hub may be absent"/>
+        <FIELD NAME="roomname" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false" COMMENT="free text when no room record applies"/>
+        <FIELD NAME="invigilatorid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="notes" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="sent to the student with the notice"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="scheduled" SEQUENCE="false" COMMENT="scheduled, cancelled, closed"/>
+        <FIELD NAME="overrideid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="quiz_overrides.id while the makeup holds one"/>
+        <FIELD NAME="overrideprior" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON: the student's override before the makeup, put back after it"/>
+        <FIELD NAME="overridewritten" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON: the override as the makeup left it, to tell a later change by hand"/>
+        <FIELD NAME="usermodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_exam" TYPE="foreign" FIELDS="examid" REFTABLE="local_meetinghouse_transcript_exams" REFFIELDS="id"/>
+        <KEY NAME="fk_group" TYPE="foreign" FIELDS="groupid" REFTABLE="groups" REFFIELDS="id"/>
+        <KEY NAME="fk_user" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_status_date" UNIQUE="false" FIELDS="status, sittingdate"/>
+        <INDEX NAME="ix_invigilator" UNIQUE="false" FIELDS="invigilatorid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_returns" COMMENT="Students brought back: one row per return, never deleted; a retest row is completed once, when the class is given">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="the student"/>
+        <FIELD NAME="route" TYPE="char" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="resume, retest or score"/>
+        <FIELD NAME="fromcohortid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="cohort.id of the program they come from, 0 for none; no FK so a deleted cohort leaves the row"/>
+        <FIELD NAME="tocohortid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="cohort.id of the program they go into"/>
+        <FIELD NAME="dismissalid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="the dismissal this return reversed, 0 for none"/>
+        <FIELD NAME="leftgroupid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="groups.id of the class they had, 0 for none"/>
+        <FIELD NAME="leftclass" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="its name at the time"/>
+        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="groups.id of the class they were given, 0 while they wait for one"/>
+        <FIELD NAME="classname" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="its name at the time"/>
+        <FIELD NAME="catquizid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="mhcat.id of the placement test to sit again, on a retest"/>
+        <FIELD NAME="grantid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="mhcat_grants.id of the extra sitting, on a retest"/>
+        <FIELD NAME="extexamid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="local_meetinghouse_transcript_extexam.id, on a score"/>
+        <FIELD NAME="result" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="the test level or outside score that placed them, as it read then"/>
+        <FIELD NAME="changes" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON: courses enrolled in, former-student roles taken off, classes left"/>
+        <FIELD NAME="reactivated" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 when the account was suspended and was opened again"/>
+        <FIELD NAME="note" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="placedby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 while the student waits for a class"/>
+        <FIELD NAME="timeplaced" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 while the student waits for a class"/>
+        <FIELD NAME="placenote" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_user" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_tocohort" UNIQUE="false" FIELDS="tocohortid, timeplaced"/>
+        <INDEX NAME="ix_createdby" UNIQUE="false" FIELDS="createdby"/>
+        <INDEX NAME="ix_placedby" UNIQUE="false" FIELDS="placedby"/>
+      </INDEXES>
     </TABLE>
 
     <TABLE NAME="local_meetinghouse_transcript_exam_quizmap" COMMENT="Which quiz delivers which scheme exam number, part and component in a course">

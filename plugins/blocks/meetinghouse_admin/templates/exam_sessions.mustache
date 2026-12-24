@@ -1,0 +1,144 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_meetinghouse_admin/exam_sessions
+
+    Exam session report: the window form, one row an attempt, and the machines more than one student used.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "intro": "Everyone with an exam attempt in the window.",
+        "actionurl": "https://example.com/blocks/meetinghouse_admin/exam_sessions.php",
+        "date": "2027-01-14", "starttime": "09:00", "endtime": "12:00",
+        "courses": [{"value": 0, "label": "All courses", "selected": true}],
+        "shows": [{"value": "exam", "label": "Exams only", "selected": true}],
+        "captureoff": false, "totals": "Students: 1. Attempts: 1.", "left": "", "classifyurl": "",
+        "hasrows": true, "filter": true, "csvurl": "#",
+        "rows": [{"name": "Jordan Example", "username": "jordan", "url": "#", "quiz": "Midterm reading", "course": "Level 1",
+                  "sitting": "Level 1 Morning, Midterm, Thu 2027-01-14 10:00", "login": "09:52:10", "machine": "Lab 2.14",
+                  "machines": "All: Lab 2.14, Lab 2.15", "machinecount": 2, "start": "10:01:00", "finish": "10:50:00",
+                  "duration": "49 min", "flags": ["More than one machine"]}],
+        "hasshared": true,
+        "shared": [{"machine": "Lab 2.14", "names": "Jordan Example (jordan); Sam Sample (sam)", "count": 2}]
+    }
+}}
+<div class="block-meetinghouse-admin-examsessions">
+    <p class="text-muted">{{intro}}</p>
+    <form method="get" action="{{actionurl}}" class="card p-3 mb-4">
+        <div class="row g-3">
+            <div class="col-md-2">
+                <label class="form-label small" for="examsessions-date">{{#str}} forensics_date, block_meetinghouse_admin {{/str}}</label>
+                <input type="date" name="date" id="examsessions-date" value="{{date}}" class="form-control">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small" for="examsessions-starttime">{{#str}} forensics_starttime, block_meetinghouse_admin {{/str}}</label>
+                <input type="time" name="starttime" id="examsessions-starttime" value="{{starttime}}" class="form-control">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small" for="examsessions-endtime">{{#str}} forensics_endtime, block_meetinghouse_admin {{/str}}</label>
+                <input type="time" name="endtime" id="examsessions-endtime" value="{{endtime}}" class="form-control">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small" for="examsessions-courseid">{{#str}} course, core {{/str}}</label>
+                <select name="courseid" id="examsessions-courseid" class="form-select">
+                    {{#courses}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/courses}}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small" for="examsessions-show">{{#str}} examsessions_show, block_meetinghouse_admin {{/str}}</label>
+                <select name="show" id="examsessions-show" class="form-select">
+                    {{#shows}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/shows}}
+                </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary">{{#str}} loginaudit_apply, block_meetinghouse_admin {{/str}}</button>
+            </div>
+        </div>
+    </form>
+    {{#captureoff}}<div class="alert alert-warning">{{#str}} examsessions_captureoff, block_meetinghouse_admin {{/str}}</div>{{/captureoff}}
+    <p><strong>{{totals}}</strong></p>
+    {{#left}}<p class="text-muted">{{left}}{{#classifyurl}} <a href="{{classifyurl}}">{{#str}} examsessions_classify, block_meetinghouse_admin {{/str}}</a>{{/classifyurl}}</p>{{/left}}
+    {{^hasrows}}<div class="alert alert-info">{{#str}} examsessions_none, block_meetinghouse_admin {{/str}}</div>{{/hasrows}}
+    {{#hasrows}}
+    <div class="d-flex gap-2 mb-3 align-items-center flex-wrap">
+        <a href="{{csvurl}}" class="btn btn-sm btn-secondary">{{#str}} loginaudit_exportcsv, block_meetinghouse_admin {{/str}}</a>
+        {{#filter}}
+        <input type="text" id="examsessions-filter" class="form-control form-control-sm w-auto" placeholder="{{#str}} examsessions_filter, block_meetinghouse_admin {{/str}}" aria-label="{{#str}} examsessions_filter, block_meetinghouse_admin {{/str}}">
+        <span id="examsessions-count" class="small text-muted"></span>
+        {{/filter}}
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-striped" id="examsessions-table">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} examsessions_student, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} modulename, mod_quiz {{/str}}</th>
+                    <th scope="col">{{#str}} examsessions_col_sitting, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} examsessions_col_signin, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} examsessions_col_machine, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} examsessions_col_machinecount, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} examsessions_col_started, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} examsessions_col_finished, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} examsessions_col_duration, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} examsessions_col_flags, block_meetinghouse_admin {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#rows}}
+                <tr>
+                    <td><a href="{{url}}">{{name}}</a><div class="small text-muted">{{username}}</div></td>
+                    <td>{{quiz}}<div class="small text-muted">{{course}}</div></td>
+                    <td>{{sitting}}</td>
+                    <td>{{#login}}{{login}}{{/login}}{{^login}}<span class="text-muted">-</span>{{/login}}</td>
+                    <td>{{#machine}}{{machine}}{{/machine}}{{^machine}}<span class="text-muted">{{#str}} examsessions_machine_none, block_meetinghouse_admin {{/str}}</span>{{/machine}}{{#machines}}<div class="small text-muted">{{machines}}</div>{{/machines}}</td>
+                    <td>{{machinecount}}</td>
+                    <td>{{start}}</td>
+                    <td>{{finish}}</td>
+                    <td>{{duration}}</td>
+                    <td>{{#flags}}<span class="badge text-bg-warning">{{.}}</span> {{/flags}}</td>
+                </tr>
+                {{/rows}}
+            </tbody>
+        </table>
+    </div>
+    <h4 class="mt-4">{{#str}} examsessions_shared, block_meetinghouse_admin {{/str}}</h4>
+    {{^hasshared}}<p class="text-muted">{{#str}} examsessions_shared_none, block_meetinghouse_admin {{/str}}</p>{{/hasshared}}
+    {{#hasshared}}
+    <p class="text-muted">{{#str}} examsessions_shared_intro, block_meetinghouse_admin {{/str}}</p>
+    <div class="table-responsive">
+        <table class="table table-sm table-striped" id="examsessions-shared">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} examsessions_machine, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} students, core {{/str}}</th>
+                    <th scope="col">{{#str}} examsessions_count, block_meetinghouse_admin {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#shared}}
+                <tr><td>{{machine}}</td><td>{{names}}</td><td>{{count}}</td></tr>
+                {{/shared}}
+            </tbody>
+        </table>
+    </div>
+    {{/hasshared}}
+    <p class="small text-muted">{{#str}} examsessions_note, block_meetinghouse_admin {{/str}}</p>
+    {{/hasrows}}
+</div>

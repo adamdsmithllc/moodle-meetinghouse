@@ -57,6 +57,16 @@ if (($action === 'approve' || $action === 'reject') && confirm_sesskey() && $id)
     if (!$scope->can_see_staff((int) $leave->userid)) {
         throw new dml_missing_record_exception('local_meetinghouse_hub_leave', '', ['id' => $id]);
     }
+    // A decided leave is final here: a reused link could otherwise reject a
+    // leave approved with cover on Teacher absences, leaving its cover behind.
+    if ($leave->status !== 'pending') {
+        redirect(
+            $PAGE->url,
+            get_string('reqrev_notpending', 'local_meetinghouse_hub'),
+            null,
+            \core\output\notification::NOTIFY_WARNING
+        );
+    }
     $leave->status = ($action === 'approve') ? 'approved' : 'rejected';
     $leave->reviewedby = $USER->id;
     $leave->reviewedon = $now;
@@ -67,7 +77,9 @@ if (($action === 'approve' || $action === 'reject') && confirm_sesskey() && $id)
 
     // If approved, set teacher roster status to onleave if leave covers today.
     // A leave starting later is the daily task's to apply, and to undo after.
-    if ($leave->status === 'approved' && $leave->startdate <= $now && $leave->enddate >= $now) {
+    // The end date is the midnight of the last day, which the leave covers whole.
+    $today = \local_meetinghouse_core\schedule_day::today();
+    if ($leave->status === 'approved' && $leave->startdate <= $today && $leave->enddate >= $today) {
         \local_meetinghouse_hub\leave_status::set_onleave((int) $leave->userid);
     }
 
@@ -95,6 +107,15 @@ $sql = "SELECT l.*, $namefields, u.email, r.department
 $records = $DB->get_records_sql($sql, $params);
 
 echo $OUTPUT->header();
+
+echo html_writer::div(
+    html_writer::link(
+        new moodle_url('/local/meetinghouse_hub/absences.php'),
+        get_string('absences', 'local_meetinghouse_hub'),
+        ['class' => 'btn btn-outline-primary']
+    ),
+    'mb-3'
+);
 
 // Filter tabs.
 $filters = [
@@ -147,8 +168,8 @@ if (empty($records)) {
         echo '<td>' . s(fullname($l)) . '</td>';
         echo '<td>' . s($l->department ?? '-') . '</td>';
         echo '<td>' . s($leavetypes[$l->leavetype] ?? $l->leavetype) . '</td>';
-        echo '<td>' . userdate($l->startdate, '%Y-%m-%d') . '</td>';
-        echo '<td>' . userdate($l->enddate, '%Y-%m-%d') . '</td>';
+        echo '<td>' . \local_meetinghouse_core\schedule_day::format($l->startdate, '%Y-%m-%d') . '</td>';
+        echo '<td>' . \local_meetinghouse_core\schedule_day::format($l->enddate, '%Y-%m-%d') . '</td>';
         echo '<td>' . $days . '</td>';
         echo '<td class="small">' . s($l->reason ?? '') . '</td>';
         echo '<td><span class="badge ' . ($statusbadges[$l->status] ?? 'bg-secondary') . '">'

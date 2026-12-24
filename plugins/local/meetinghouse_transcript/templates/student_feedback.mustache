@@ -1,0 +1,92 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/student_feedback
+
+    Figures from the students' Feedback surveys, section by section, with the administrator's teacher picker.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "overseer": true,
+        "action": "https://example.com/local/meetinghouse_transcript/student_feedback.php",
+        "minimum": 3,
+        "teachers": [{"value": 6, "label": "Casey Sample", "selected": true}],
+        "hasunmatched": true,
+        "unmatched": [{"name": "Mid-term survey", "course": "Level 1", "reason": "No teacher is named.", "url": "#"}],
+        "teacher": "Casey Sample",
+        "hascrumbs": true,
+        "crumbs": ["<a href='#'>All clients</a>", "Autumn program"],
+        "sections": [{"heading": "Running programs", "hasitems": true, "items": ["Mid-term survey: 8 responses"], "notes": [],
+            "table": {
+                "head": [{"html": "Question", "figure": false}, {"html": "Average", "figure": true}],
+                "rows": [{"cells": [{"html": "The teacher explains well.", "figure": false}, {"html": "4.2 / 5", "figure": true}],
+                    "strong": false}]
+            }
+        }]
+    }
+}}
+<div class="local-meetinghouse-transcript-stfb">
+    {{#overseer}}
+    <form method="get" action="{{action}}" class="d-flex flex-wrap gap-2 align-items-end mb-3">
+        <div>
+            <label class="form-label" for="mh-stfb-teacher">{{#str}} stfb_pick, local_meetinghouse_transcript {{/str}}</label>
+            <select class="form-select" name="teacherid" id="mh-stfb-teacher">
+                <option value="0">{{#str}} stfb_overview, local_meetinghouse_transcript {{/str}}</option>
+                {{#teachers}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/teachers}}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-secondary">{{#str}} stfb_show, local_meetinghouse_transcript {{/str}}</button>
+    </form>
+    {{#hasunmatched}}
+    <details class="mb-3">
+        <summary>{{#str}} stfb_unmatched, local_meetinghouse_transcript {{/str}}</summary>
+        <p class="small text-muted mb-1">{{#str}} stfb_unmatched_help, local_meetinghouse_transcript {{/str}}</p>
+        <ul>
+            {{#unmatched}}<li><a href="{{url}}">{{{name}}}</a> ({{{course}}}): {{reason}}</li>{{/unmatched}}
+        </ul>
+    </details>
+    {{/hasunmatched}}
+    {{#teacher}}<h3>{{teacher}}</h3>{{/teacher}}
+    {{/overseer}}
+    <p class="small text-muted">{{#str}} stfb_minimum_note, local_meetinghouse_transcript, {{minimum}} {{/str}}</p>
+    {{#hascrumbs}}
+    <p>{{#crumbs}}<span class="mh-stfb-crumb">{{{.}}}</span>{{/crumbs}}</p>
+    {{/hascrumbs}}
+    {{#sections}}
+    {{#heading}}<h3>{{{heading}}}</h3>{{/heading}}
+    {{#subheading}}<h4>{{subheading}}</h4>{{/subheading}}
+    {{#hasitems}}<ul class="mb-2">{{#items}}<li>{{{.}}}</li>{{/items}}</ul>{{/hasitems}}
+    {{#notes}}<p class="text-muted">{{.}}</p>{{/notes}}
+    {{#table}}
+    <div class="table-responsive">
+        <table class="table table-sm mb-4">
+            <thead>
+                <tr>{{#head}}<th scope="col"{{#figure}} class="text-end"{{/figure}}>{{{html}}}</th>{{/head}}</tr>
+            </thead>
+            <tbody>
+                {{#rows}}
+                <tr{{#strong}} class="fw-bold"{{/strong}}>{{#cells}}<td{{#figure}} class="text-end text-nowrap"{{/figure}}>{{{html}}}</td>{{/cells}}</tr>
+                {{/rows}}
+            </tbody>
+        </table>
+    </div>
+    {{/table}}
+    {{/sections}}
+</div>

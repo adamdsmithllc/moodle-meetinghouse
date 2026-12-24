@@ -13,6 +13,36 @@
 .block_meetinghouse_student .sp-section:last-child {
     border-bottom: none;
 }
+
+/* Sections sit side by side as cards and fall back to one column where the
+   block is narrow. Notices take a full row, as does a section with a table,
+   which is unreadable at card width. */
+.block_meetinghouse_student .sp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+    align-items: start;
+}
+.block_meetinghouse_student .sp-grid > * {
+    grid-column: 1 / -1;
+}
+.block_meetinghouse_student .sp-grid > .sp-section {
+    grid-column: auto;
+    margin-bottom: 0;
+    border-bottom: none;
+    padding: 10px 12px;
+    background: rgba(0, 0, 0, 0.015);
+    border-radius: 6px;
+}
+.block_meetinghouse_student .sp-grid > .sp-section:has(table),
+.block_meetinghouse_student .sp-grid > .sp-wide {
+    grid-column: 1 / -1;
+}
+.block_meetinghouse_student .sp-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 4px 16px;
+}
 body.dir-rtl .block_meetinghouse_student {
     direction: rtl;
     text-align: right;

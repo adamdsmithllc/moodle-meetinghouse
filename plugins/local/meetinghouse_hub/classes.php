@@ -207,33 +207,38 @@ if ($action === 'end' && confirm_sesskey() && $id) {
             get_string(
                 'classalreadyended',
                 'local_meetinghouse_hub',
-                userdate($cls->enddate ?: $cls->timemodified, '%Y-%m-%d')
+                \local_meetinghouse_core\schedule_day::format($cls->enddate ?: $cls->timemodified, '%Y-%m-%d')
             ),
             null,
             \core\output\notification::NOTIFY_INFO
         );
     }
     $cls->status = 'ended';
-    $cls->enddate = $cls->enddate ?: $now;
+    // A class end date is the midnight of its last day, as a date field gives it.
+    $cls->enddate = $cls->enddate ?: \local_meetinghouse_core\schedule_day::today();
     $cls->timemodified = $now;
     $DB->update_record('local_meetinghouse_hub_classes', $cls);
     if ($cls->attendanceid) {
         \local_meetinghouse_hub\class_register::sync($cls, (int) $cls->attendanceid);
     }
 
-    // End related schedule entries.
-    $DB->execute(
-        "UPDATE {local_meetinghouse_hub_schedule}
-            SET effectiveto = :now, timemodified = :now2
-          WHERE classid = :classid AND (effectiveto IS NULL OR effectiveto > :now3)",
-        ['now' => $now, 'now2' => $now, 'classid' => $id, 'now3' => $now]
+    // The plan names everyone with a row on the class, so it is drawn before
+    // rows that never started are removed.
+    $plan = \local_meetinghouse_hub\closeout::plan($id);
+
+    // End related schedule entries as of today: a row that has started ends
+    // yesterday and reads as ended at once; one that never started goes.
+    \local_meetinghouse_hub\schedule_writer::end_rows(
+        $DB->get_fieldset_select('local_meetinghouse_hub_schedule', 'id', 'classid = :classid', ['classid' => $id]),
+        null,
+        false
     );
 
     // Withdraw what the schedule rows were holding open: class group
     // membership and the course-level teaching role. Left behind, those
     // outlive the class and let their holder take attendance for whichever
     // cohort occupies the level shell next.
-    $withdrawn = \local_meetinghouse_hub\closeout::run($id);
+    $withdrawn = \local_meetinghouse_hub\closeout::apply($id, $plan);
 
     redirect(
         $PAGE->url,
@@ -315,9 +320,13 @@ if ($action === 'edit' && confirm_sesskey() && $id) {
     $cls->ismock = optional_param('ismock', 0, PARAM_INT) ? 1 : 0;
 
     // If the new enddate has already passed and the class is still active,
-    // mark it ended automatically so it stops appearing under "Active".
+    // mark it ended automatically so it stops appearing under "Active". The
+    // end date is the midnight of the class's last day, which it still runs on.
     $autoended = false;
-    if (!empty($cls->enddate) && $cls->enddate <= $now && $cls->status === 'active') {
+    if (
+        !empty($cls->enddate) && $cls->enddate < \local_meetinghouse_core\schedule_day::today()
+            && $cls->status === 'active'
+    ) {
         $cls->status = 'ended';
         $autoended = true;
     }
@@ -771,7 +780,8 @@ $sql = "SELECT cl.*, co.shortname AS courseshortname, co.fullname AS coursefulln
      LEFT JOIN {cohort} cht ON cht.id = gc.cohortid
          WHERE $where
       ORDER BY cohortname ASC, co.shortname ASC, g.name ASC";
-$params['now3'] = $now;
+// A row runs through its last day, so a teacher counts until that day is over.
+$params['now3'] = \local_meetinghouse_core\schedule_day::today();
 $params['ctxcourse'] = CONTEXT_COURSE;
 $params['unassigned'] = get_string('unassigned', 'local_meetinghouse_hub');
 $params['staffcohort'] = \local_meetinghouse_core\staff_cohort::name();
@@ -863,12 +873,12 @@ if (empty($classes)) {
         echo '<td class="small">' . (empty($loc) ? '-' : s(implode(', ', $loc))) . '</td>';
         echo '<td>' . (int) $cl->studentcount . '</td>';
         echo '<td>' . (int) $cl->teachercount . '</td>';
-        $dates = userdate($cl->startdate, '%Y-%m-%d');
+        $dates = \local_meetinghouse_core\schedule_day::format($cl->startdate, '%Y-%m-%d');
         if ($cl->enddate) {
             $dates = get_string(
                 'daterange',
                 'local_meetinghouse_hub',
-                (object) ['from' => $dates, 'to' => userdate($cl->enddate, '%Y-%m-%d')]
+                (object) ['from' => $dates, 'to' => \local_meetinghouse_core\schedule_day::format($cl->enddate, '%Y-%m-%d')]
             );
         }
         echo '<td class="small">' . $dates . '</td>';

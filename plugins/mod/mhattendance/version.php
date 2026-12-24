@@ -28,8 +28,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'mod_mhattendance';
-$plugin->version   = 2026111302;
-$plugin->release   = '1.0.0';
+$plugin->version   = 2026122500;
+$plugin->release   = '1.0.2';
 $plugin->requires  = 2026100500; // Moodle 5.3.
 $plugin->supported = [503, 503];
 $plugin->maturity  = MATURITY_STABLE;

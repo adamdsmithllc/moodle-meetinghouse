@@ -94,30 +94,20 @@ if ($action === 'bulksave' && confirm_sesskey()) {
             $existing->timemodified = $now;
             $DB->update_record('local_meetinghouse_hub_roster', $existing);
 
-            // If set to former, end all active schedule entries and close out
-            // each class they were on. The rows end one second back because
-            // closeout counts a row ending this second as still in force, which
-            // would keep the role while two classes share a course.
+            // Set to former: every schedule row still in force ends, by the
+            // rule every page ends rows by (started rows end yesterday, rows
+            // not started are removed), and each class they were on is closed
+            // out for them.
             if ($status === 'former' && $oldstatus !== 'former') {
-                $liveclassids = $DB->get_fieldset_sql(
-                    "SELECT DISTINCT classid
-                       FROM {local_meetinghouse_hub_schedule}
-                      WHERE userid = :userid AND classid IS NOT NULL
-                        AND (effectiveto IS NULL OR effectiveto > :now)",
-                    ['userid' => $uid, 'now' => $now]
+                [$livesql, $liveparams] = \local_meetinghouse_core\schedule_day::live_sql('effectiveto');
+                $liveids = $DB->get_fieldset_select(
+                    'local_meetinghouse_hub_schedule',
+                    'id',
+                    "userid = :userid AND $livesql",
+                    ['userid' => $uid] + $liveparams
                 );
-                $DB->execute(
-                    "UPDATE {local_meetinghouse_hub_schedule}
-                        SET effectiveto = :ended, timemodified = :now2
-                      WHERE userid = :userid AND (effectiveto IS NULL OR effectiveto > :now3)",
-                    ['ended' => $now - 1, 'now2' => $now, 'userid' => $uid, 'now3' => $now]
-                );
-                foreach ($liveclassids as $classid) {
-                    $withdrawn = array_merge(
-                        $withdrawn,
-                        \local_meetinghouse_hub\closeout::release($uid, (int) $classid)
-                    );
-                }
+                $done = \local_meetinghouse_hub\schedule_writer::end_rows($liveids);
+                $withdrawn = array_merge($withdrawn, $done['withdrawn']);
             }
         } else {
             $record = new stdClass();
@@ -372,8 +362,8 @@ if (empty($displaylist)) {
         echo '<td>';
         if ($leave) {
             $leaverange = get_string('daterange', 'local_meetinghouse_hub', (object) [
-                'from' => userdate($leave->startdate, '%Y-%m-%d'),
-                'to' => userdate($leave->enddate, '%Y-%m-%d'),
+                'from' => \local_meetinghouse_core\schedule_day::format($leave->startdate, '%Y-%m-%d'),
+                'to' => \local_meetinghouse_core\schedule_day::format($leave->enddate, '%Y-%m-%d'),
             ]);
             echo '<span class="badge bg-warning text-dark" title="' . s($leaverange) . '">';
             echo s($leavetypes[$leave->leavetype] ?? $leave->leavetype) . '</span>';

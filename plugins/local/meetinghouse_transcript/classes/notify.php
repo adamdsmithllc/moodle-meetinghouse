@@ -311,6 +311,83 @@ class notify {
     }
 
     /**
+     * A makeup scheduled, called off, or given another day, start, place,
+     * length, quiz or invigilator: the student and the invigilator are told.
+     * An invigilator who was replaced is told it is off.
+     *
+     * @param stdClass|null $before The makeup before the save, null for a new one
+     * @param stdClass $row The makeup as saved
+     * @return int Notices sent
+     */
+    public static function makeup(?stdClass $before, stdClass $row): int {
+        global $DB;
+        $told = ['status', 'sittingdate', 'starttime', 'duration', 'roomid', 'roomname', 'mode', 'cmid', 'notes'];
+        $changed = !$before || array_filter($told, static fn($f) => (string) $before->$f !== (string) $row->$f);
+        $kind = $row->status === exam_makeup_manager::CANCELLED ? 'cancelled' : ($before ? 'changed' : 'scheduled');
+        $exam = $DB->get_record('local_meetinghouse_transcript_exams', ['id' => $row->examid], '*', MUST_EXIST);
+        $cohortid = (int) $DB->get_field('local_meetinghouse_transcript_exam_schemes', 'cohortid', ['id' => $exam->schemeid]);
+        $student = \core_user::get_user((int) $row->userid, '*', MUST_EXIST);
+        $a = (object) [
+            'exam' => exam_makeup_manager::paper_label($exam->name, $row->part, $row->component),
+            'student' => fullname($student),
+            'when' => exam_makeup_manager::when($row),
+            'minutes' => (int) $row->duration,
+            'notes' => (string) $row->notes !== '' ? "\n\n" . $row->notes : '',
+        ];
+        $list = new \moodle_url('/local/meetinghouse_transcript/exam_makeups.php');
+        $listname = get_string('makeups', 'local_meetinghouse_transcript');
+        $sent = 0;
+        if ($changed) {
+            $url = $kind === 'cancelled' ? $list : exam_makeup_manager::student_url($row);
+            $sent += (int) self::send(
+                (int) $row->userid,
+                'makeup_changed',
+                'notify_makeup_' . $kind . '_subject',
+                'notify_makeup_' . $kind . '_student',
+                $a,
+                $url,
+                $url === $list ? $listname : $a->exam
+            );
+        }
+        $was = $before ? (int) $before->invigilatorid : 0;
+        $now = (int) $row->invigilatorid;
+        $tell = [];
+        if ($now && ($changed || $now !== $was)) {
+            $tell[$now] = $now === $was ? $kind : ($kind === 'cancelled' ? $kind : 'scheduled');
+        }
+        if ($was && $was !== $now) {
+            $tell[$was] = 'cancelled';
+        }
+        foreach (self::same_school(array_keys($tell), $cohortid) as $userid) {
+            $sent += (int) self::send(
+                $userid,
+                'makeup_changed',
+                'notify_makeup_' . $tell[$userid] . '_subject',
+                'notify_makeup_' . $tell[$userid] . '_invigilator',
+                $a,
+                $list,
+                $listname
+            );
+        }
+        return $sent;
+    }
+
+    /**
+     * makeup(), for a save that is already done: a notice that fails never
+     * makes it look undone.
+     *
+     * @param stdClass|null $before
+     * @param stdClass $row
+     */
+    public static function makeup_safe(?stdClass $before, stdClass $row): void {
+        try {
+            self::makeup($before, $row);
+        } catch (\Throwable $e) {
+            debugging('local_meetinghouse_transcript notify: makeup ' . $row->id . ': ' . $e->getMessage(), DEBUG_DEVELOPER);
+        }
+    }
+
+    /**
      * Placeholders that describe a sitting.
      *
      * @param stdClass $sitting
@@ -320,7 +397,11 @@ class notify {
     private static function sitting_strings(stdClass $sitting, $exam): stdClass {
         global $DB;
         $day = $sitting->sittingdate
-            ? userdate((int) $sitting->sittingdate, get_string('strftimedaydate', 'langconfig'))
+            ? userdate(
+                (int) $sitting->sittingdate,
+                get_string('strftimedaydate', 'langconfig'),
+                \core_date::get_server_timezone()
+            )
             : get_string('notify_sitting_nodate', 'local_meetinghouse_transcript');
         $start = sprintf('%02d:%02d', intdiv((int) $sitting->starttime, 60), (int) $sitting->starttime % 60);
         $place = trim((string) $sitting->roomname);

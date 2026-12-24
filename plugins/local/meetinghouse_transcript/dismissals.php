@@ -28,7 +28,8 @@
  *    Behavior dismissals are manual; no automated trigger.
  *  - Click Dismiss to open a modal capturing reason + notes.
  *  - 'Currently dismissed' lists students with an active dismissal in
- *    this cohort; click Re-instate to reverse.
+ *    this cohort; Re-instate and Bring back lead to returns.php, which
+ *    reverses the dismissal or finds the student a later program.
  *
  * @package    local_meetinghouse_transcript
  * @copyright  2026 Adam D. Smith, LLC (New England Language Training)
@@ -83,26 +84,6 @@ if ($action === 'dismiss' && confirm_sesskey() && $cohortid) {
         redirect(
             $baseurl,
             get_string('dismiss_done_dismissed', 'local_meetinghouse_transcript'),
-            null,
-            \core\output\notification::NOTIFY_SUCCESS
-        );
-    } catch (moodle_exception $e) {
-        redirect(
-            $baseurl,
-            s($e->getMessage()),
-            null,
-            \core\output\notification::NOTIFY_ERROR
-        );
-    }
-}
-if ($action === 'reinstate' && confirm_sesskey() && $cohortid) {
-    $userid = required_param('userid', PARAM_INT);
-    $note   = optional_param('note', '', PARAM_TEXT);
-    try {
-        dismissal_engine::undismiss($userid, $cohortid, $note);
-        redirect(
-            $baseurl,
-            get_string('dismiss_done_reinstated', 'local_meetinghouse_transcript'),
             null,
             \core\output\notification::NOTIFY_SUCCESS
         );
@@ -472,28 +453,18 @@ if (empty($activerows)) {
             . userdate((int)$row->timedismissed, get_string('strftimedatetimeshort'))
             . '</td>';
         echo '<td class="text-end">';
-        $url = new moodle_url($baseurl, [
-            'action'  => 'reinstate',
-            'userid'  => $row->userid,
-            'sesskey' => sesskey(),
-        ]);
-        // Core's confirmation modal (core/utility, loaded on every page)
-        // asks first, so the link carries no inline script.
+        // Going back into the program shows first what it will do, on the
+        // Bring a student back page; a later program is chosen there too.
+        $url = new moodle_url('/local/meetinghouse_transcript/returns.php', ['userid' => $row->userid]);
+        echo html_writer::link(
+            new moodle_url($url, ['route' => 'resume', 'cohortid' => $cohortid]),
+            get_string('dismiss_btn_reinstate', 'local_meetinghouse_transcript'),
+            ['class' => 'btn btn-sm btn-outline-secondary me-1']
+        );
         echo html_writer::link(
             $url,
-            get_string('dismiss_btn_reinstate', 'local_meetinghouse_transcript'),
-            [
-                'class' => 'btn btn-sm btn-outline-secondary',
-                'data-modal' => 'confirmation',
-                'data-modal-title-str' => json_encode(['confirm', 'core']),
-                'data-modal-content-str' => json_encode(
-                    ['dismiss_reinstate_prompt', 'local_meetinghouse_transcript']
-                ),
-                'data-modal-yes-button-str' => json_encode(
-                    ['dismiss_btn_reinstate', 'local_meetinghouse_transcript']
-                ),
-                'data-modal-destination' => $url->out(false),
-            ]
+            get_string('return_bringback', 'local_meetinghouse_transcript'),
+            ['class' => 'btn btn-sm btn-outline-secondary']
         );
         echo '</td>';
         echo '</tr>';

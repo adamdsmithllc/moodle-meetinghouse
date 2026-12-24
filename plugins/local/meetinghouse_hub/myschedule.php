@@ -42,7 +42,8 @@ $PAGE->set_pagelayout('standard');
 
 $userid = $USER->id;
 $now = time();
-$today = usergetmidnight($now);
+// The server's day: the schedule's rows and the cover dates are kept in it.
+$today = \local_meetinghouse_core\schedule_day::today();
 $daynames = [
     0 => get_string('sunday', 'local_meetinghouse_hub'),
     1 => get_string('monday', 'local_meetinghouse_hub'),
@@ -64,13 +65,16 @@ foreach (\local_meetinghouse_hub\work_week::all_day_numbers() as $d) {
 $weekenddays = array_values(array_diff(range(0, 6), \local_meetinghouse_hub\work_week::day_numbers()));
 
 // The week offset shifts by whole weeks from the week that holds today.
-$weekstart = \local_meetinghouse_hub\work_week::week_start($today) + ($weekoffset * 7 * DAYSECS);
+$weekstart = \local_meetinghouse_core\schedule_day::plus_days(
+    \local_meetinghouse_hub\work_week::week_start($today),
+    $weekoffset * 7
+);
 $firstday = \local_meetinghouse_core\teaching_week::first_day();
 
 // Pull the recurring schedule entries effective for this week.
 // An entry is active if its effectivefrom <= end-of-this-week AND its
 // effectiveto is NULL OR >= start-of-this-week.
-$weekend = $weekstart + (6 * DAYSECS) + DAYSECS - 1;
+$weekend = \local_meetinghouse_core\schedule_day::plus_days($weekstart, 7) - 1;
 $sql = "SELECT sc.*, ts.name AS slotname, ts.starttime, ts.endtime, ts.shiftid,
                sh.name AS shiftname, c.fullname AS coursename,
                c.shortname AS courseshort, g.name AS groupname
@@ -106,7 +110,7 @@ $coveragebydate = [
 if ($DB->get_manager()->table_exists('local_meetinghouse_hub_coverage')) {
     $weekdates = [];
     for ($i = 0; $i < 7; $i++) {
-        $weekdates[] = $weekstart + ($i * DAYSECS);
+        $weekdates[] = \local_meetinghouse_core\schedule_day::plus_days($weekstart, $i);
     }
     [$dinsql, $dparams] = $DB->get_in_or_equal($weekdates, SQL_PARAMS_NAMED, 'd');
 
@@ -169,8 +173,11 @@ $prevurl = new moodle_url($PAGE->url, ['w' => $weekoffset - 1]);
 $nexturl = new moodle_url($PAGE->url, ['w' => $weekoffset + 1]);
 $shortdate = get_string('strftimedateshort', 'langconfig');
 $weeklabel = get_string('daterange', 'local_meetinghouse_hub', (object) [
-    'from' => userdate($weekstart, $shortdate),
-    'to' => userdate($weekstart + 6 * DAYSECS, get_string('strftimedate', 'langconfig')),
+    'from' => \local_meetinghouse_core\schedule_day::format($weekstart, $shortdate),
+    'to' => \local_meetinghouse_core\schedule_day::format(
+        \local_meetinghouse_core\schedule_day::plus_days($weekstart, 6),
+        get_string('strftimedate', 'langconfig')
+    ),
 ]);
 echo '<div class="d-flex justify-content-between align-items-center mb-3">';
 echo html_writer::link(
@@ -197,14 +204,17 @@ if ($weekoffset !== 0) {
 
 echo '<div class="row g-2">';
 foreach ($days as $d => $dname) {
-    $dayts = $weekstart + ((($d - $firstday + 7) % 7) * DAYSECS);
+    $dayts = \local_meetinghouse_core\schedule_day::plus_days($weekstart, ($d - $firstday + 7) % 7);
     $ispast = $dayts < $today;
     $istoday = $dayts === $today;
     $isweekend = in_array($d, $weekenddays, true);
     $iscovered = isset($coveragebydate['away'][$dayts]);
     $extraforday = $coveragebydate['extra'][$dayts] ?? null;
 
-    $baseslots = $basebyday[$d] ?? [];
+    // A row shows only on the days it is in force: a teacher taken off a class
+    // mid-week shows it up to the day before, the teacher taking over from the day.
+    $baseslots = array_filter($basebyday[$d] ?? [], fn($sc) => (int) $sc->effectivefrom <= $dayts
+        && \local_meetinghouse_core\schedule_day::in_force(empty($sc->effectiveto) ? null : (int) $sc->effectiveto, $dayts));
     $hasactivity = !empty($baseslots) || !empty($extraforday) || $iscovered;
 
     $cardclass = 'card h-100';
@@ -224,7 +234,7 @@ foreach ($days as $d => $dname) {
     echo '<div class="col">';
     echo '<div class="' . $cardclass . '">';
     echo '<div class="card-header text-center py-2"><h6 class="mb-0">' . s($dname) . '</h6>'
-        . '<small class="text-muted">' . userdate($dayts, $shortdate) . '</small>'
+        . '<small class="text-muted">' . \local_meetinghouse_core\schedule_day::format($dayts, $shortdate) . '</small>'
         . ($istoday ? ' <span class="badge bg-primary">' . get_string('today', 'local_meetinghouse_hub') . '</span>' : '')
         . '</div>';
     echo '<div class="card-body p-2">';

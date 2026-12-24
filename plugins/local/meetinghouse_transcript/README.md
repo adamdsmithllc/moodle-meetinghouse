@@ -8,6 +8,9 @@ Transcripts, certificates, exam schemes and schedules, cohort dashboards, client
 - **Transcripts**: PDF, on-screen and CSV, with configurable fields and branding
 - **Certificates**: single-page landscape PDF with key metrics
 - **Exam schemes**: weighted exams per cohort, grade entry with cell locks, release to students
+- **Makeup exams**: one student's own sitting of a missed exam, on the same quiz, a different quiz, on paper or oral; the class's quiz settings are not touched
+- **Bring a student back**: into the same program or a later one, where they left off, by a new placement test or by a verified outside score; every return is kept on record
+- **Student feedback**: what students said about a teacher in Moodle Feedback surveys, as figures only, never on fewer than three students
 - **Exam schedule**: sittings, rooms and invigilators built from the program schedule
 - **English exams register**: results from outside exams, with two-step verification
 - **Cohort dashboard**: attendance trend, grade distribution and placement results

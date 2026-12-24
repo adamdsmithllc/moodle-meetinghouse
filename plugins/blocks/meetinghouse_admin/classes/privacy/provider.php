@@ -96,6 +96,7 @@ class provider implements
         }
 
         $collection->add_subsystem_link('core_calendar', [], 'privacy:metadata:core_calendar');
+        $collection->add_subsystem_link('core_message', [], 'privacy:metadata:core_message');
 
         $collection->add_user_preference(self::PREF_PLACEDGROUP, 'privacy:metadata:preference:placedgroup');
         $collection->add_user_preference(self::PREF_SUSPENDEDBYCOHORT, 'privacy:metadata:preference:suspendedbycohort');

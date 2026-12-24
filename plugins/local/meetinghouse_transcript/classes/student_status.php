@@ -43,6 +43,10 @@ class student_status {
     /**
      * Students dismissed from the given cohort, or from any cohort they belong to.
      *
+     * Asked about any cohort, a dismissal no longer speaks for a student who was
+     * brought back into another program after it: they would be missing from the
+     * register of the class they sit in now.
+     *
      * @param int[] $userids
      * @param int $cohortid 0 for any of their cohorts
      * @return array<int,bool> userid => true
@@ -60,6 +64,11 @@ class student_status {
         if ($cohortid) {
             $sql .= " AND d.cohortid = :dscohort";
             $params['dscohort'] = $cohortid;
+        } else {
+            $sql .= " AND NOT EXISTS (SELECT 1
+                                        FROM {" . return_engine::TABLE . "} r
+                                       WHERE r.userid = d.userid AND r.tocohortid <> d.cohortid
+                                         AND r.timeplaced >= d.timedismissed)";
         }
         return array_fill_keys(array_map('intval', $DB->get_fieldset_sql($sql, $params)), true);
     }

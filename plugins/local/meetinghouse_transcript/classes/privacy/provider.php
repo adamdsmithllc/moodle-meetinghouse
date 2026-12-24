@@ -97,6 +97,18 @@ class provider implements
             'staff' => ['gradedby' => 0],
             'fields' => ['examid', 'userid', 'score', 'gradedby', 'timegraded'],
         ],
+        'exam_makeups' => [
+            'user' => 'userid',
+            'staff' => ['invigilatorid' => null, 'usermodified' => 0],
+            'fields' => ['examid', 'userid', 'mode', 'sittingdate', 'starttime', 'duration', 'invigilatorid', 'notes', 'status',
+                'usermodified'],
+        ],
+        'returns' => [
+            'user' => 'userid',
+            'staff' => ['createdby' => 0, 'placedby' => 0],
+            'fields' => ['userid', 'route', 'fromcohortid', 'tocohortid', 'leftclass', 'classname', 'result', 'note', 'createdby',
+                'timecreated', 'placedby', 'timeplaced', 'placenote'],
+        ],
         'exam_grade_history' => [
             'user' => 'userid',
             'staff' => ['changedby' => 0],

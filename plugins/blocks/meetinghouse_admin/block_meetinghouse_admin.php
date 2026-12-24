@@ -143,6 +143,15 @@ class block_meetinghouse_admin extends block_base {
             }
         }
 
+        // Clients & Programs.
+        if ($issuperadmin || $canmanage) {
+            $sections[] = $this->render_section(
+                get_string('section_programs', 'block_meetinghouse_admin'),
+                'programs',
+                $this->get_programs_links()
+            );
+        }
+
         // Cohort Dashboards.
         if ($issuperadmin || $canmanage || $canviewall) {
             $cohorts = array_filter(
@@ -158,21 +167,48 @@ class block_meetinghouse_admin extends block_base {
             }
         }
 
-        // Clients & Programs.
-        if ($issuperadmin || $canmanage) {
-            $sections[] = $this->render_section(
-                get_string('section_programs', 'block_meetinghouse_admin'),
-                'programs',
-                $this->get_programs_links()
-            );
-        }
-
         // Intake & Enrollment.
         if ($issuperadmin || $canmanage) {
             $sections[] = $this->render_section(
                 get_string('section_intake', 'block_meetinghouse_admin'),
                 'intake',
                 $this->get_intake_links()
+            );
+        }
+
+        // Integrity & Security.
+        if (access::can(access::VIEWFORENSICS)) {
+            $sections[] = $this->render_section(
+                get_string('section_integrity', 'block_meetinghouse_admin'),
+                'integrity',
+                $this->get_integrity_links()
+            );
+        }
+
+        // Manage Classes.
+        if ($issuperadmin || $canmanage) {
+            $sections[] = $this->render_section(
+                get_string('section_manage_classes', 'block_meetinghouse_admin'),
+                'manageclasses',
+                $this->get_manage_classes_links()
+            );
+        }
+
+        // Manage Students.
+        if ($issuperadmin || $canmanage) {
+            $sections[] = $this->render_section(
+                get_string('section_manage_students', 'block_meetinghouse_admin'),
+                'managestudents',
+                $this->get_manage_students_links()
+            );
+        }
+
+        // Manage Teachers.
+        if ($issuperadmin || $canmanage) {
+            $sections[] = $this->render_section(
+                get_string('section_teachers', 'block_meetinghouse_admin'),
+                'teachers',
+                $this->get_teacher_mgmt_links()
             );
         }
 
@@ -209,22 +245,15 @@ class block_meetinghouse_admin extends block_base {
             }
         }
 
-        // Reports  -  read-only listings and aggregates.
+        // Reports  -  read-only listings, one section per category.
         if ($issuperadmin || $canmanage || $canviewall) {
-            $sections[] = $this->render_section(
-                get_string('section_reports', 'block_meetinghouse_admin'),
-                'reports',
-                $this->get_reports_links()
-            );
-        }
-
-        // Integrity & Security.
-        if (access::can(access::VIEWFORENSICS)) {
-            $sections[] = $this->render_section(
-                get_string('section_integrity', 'block_meetinghouse_admin'),
-                'integrity',
-                $this->get_integrity_links()
-            );
+            foreach ($this->get_report_groups() as $group => $links) {
+                $sections[] = $this->render_section(
+                    get_string('section_reports_' . $group, 'block_meetinghouse_admin'),
+                    'reports_' . $group,
+                    $links
+                );
+            }
         }
 
         // System (super admin only).
@@ -233,15 +262,6 @@ class block_meetinghouse_admin extends block_base {
                 get_string('section_system', 'block_meetinghouse_admin'),
                 'system',
                 $this->get_system_links()
-            );
-        }
-
-        // Teacher Management.
-        if ($issuperadmin || $canmanage) {
-            $sections[] = $this->render_section(
-                get_string('section_teachers', 'block_meetinghouse_admin'),
-                'teachers',
-                $this->get_teacher_mgmt_links()
             );
         }
 
@@ -365,6 +385,33 @@ class block_meetinghouse_admin extends block_base {
             );
         }
 
+        // Pages a school's own managers may open, which no other block links.
+        if (!\local_meetinghouse_transcript\school_scope::is_empty()) {
+            $pages = [
+                '/blocks/meetinghouse_admin/class_progress.php',
+                '/blocks/meetinghouse_admin/cohort_psychometrics.php',
+                '/local/meetinghouse_transcript/dismissals.php',
+                '/local/meetinghouse_transcript/returns.php',
+            ];
+            if (\block_meetinghouse_admin\local\current_courses::can_view()) {
+                $pages[] = '/blocks/meetinghouse_admin/current_courses.php';
+            }
+            $lists = [
+                'section_manage_classes' => $this->get_manage_classes_links(),
+                'section_manage_students' => $this->get_manage_students_links(),
+            ];
+            foreach ($this->get_report_groups() as $group => $links) {
+                $lists['section_reports_' . $group] = $links;
+            }
+            foreach ($lists as $heading => $links) {
+                $sections[] = $this->render_section(
+                    get_string($heading, 'block_meetinghouse_admin'),
+                    $heading,
+                    array_values(array_filter($links, fn($link) => in_array($link['url'], $pages, true)))
+                );
+            }
+        }
+
         $sections = array_filter($sections);
         if (empty($sections)) {
             return '';
@@ -379,7 +426,8 @@ class block_meetinghouse_admin extends block_base {
     // Link generators (one per section).
 
     /**
-     * Links for the intake section, pipeline steps first.
+     * Links for the intake section: the pipeline steps in order, then what
+     * an intake needs once per program.
      *
      * @return array List of link arrays with url, label, icon and class
      */
@@ -418,42 +466,128 @@ class block_meetinghouse_admin extends block_base {
             ],
             // Utilities.
             [
+                'url' => '/local/meetinghouse_transcript/exam_schemes.php',
+                'label' => get_string('link_exam_schemes', 'block_meetinghouse_admin'),
+                'icon' => 'i/grades',
+                'class' => 'text-muted',
+            ],
+            [
+                'url' => '/blocks/meetinghouse_admin/manage_calendar_events.php',
+                'label' => get_string('link_manage_calendar_events', 'block_meetinghouse_admin'),
+                'icon' => 'i/calendar',
+                'class' => 'text-muted',
+            ],
+        ];
+    }
+
+    /**
+     * Links for the students section: every page that acts on students as
+     * people. Read-only student reporting stays in the reports sections.
+     *
+     * @return array List of link arrays with url, label, icon and class
+     */
+    private function get_manage_students_links(): array {
+        $links = [
+            [
                 'url' => '/blocks/meetinghouse_admin/bulk_enrol_cohort.php',
                 'label' => get_string('link_bulk_enrol_cohort', 'block_meetinghouse_admin'),
                 'icon' => 'i/cohort',
-                'class' => 'text-muted',
+                'class' => '',
             ],
             [
                 'url' => '/local/meetinghouse_transcript/groups.php',
                 'label' => get_string('link_group_management', 'block_meetinghouse_admin'),
                 'icon' => 'i/group',
-                'class' => 'text-muted',
+                'class' => '',
             ],
             [
                 'url' => '/local/meetinghouse_transcript/info_change_review.php',
                 'label' => get_string('link_info_change_review', 'block_meetinghouse_admin'),
                 'icon' => 'i/edit',
-                'class' => 'text-muted',
+                'class' => '',
             ],
             [
                 'url' => '/blocks/meetinghouse_admin/manage_enrollments.php',
                 'label' => get_string('link_manage_enrollments', 'block_meetinghouse_admin'),
                 'icon' => 'i/enrolusers',
-                'class' => 'text-muted',
+                'class' => '',
+            ],
+            [
+                'url' => '/local/meetinghouse_transcript/groups.php?tab=move',
+                'label' => get_string('link_move_student', 'block_meetinghouse_admin'),
+                'icon' => 'i/move_2d',
+                'class' => '',
+            ],
+            [
+                'url' => '/local/meetinghouse_transcript/groups.php?tab=history',
+                'label' => get_string('link_student_movement', 'block_meetinghouse_admin'),
+                'icon' => 'i/log',
+                'class' => '',
             ],
             [
                 'url' => '/blocks/meetinghouse_admin/cohort_suspend.php',
                 'label' => get_string('link_cohort_suspend', 'block_meetinghouse_admin'),
                 'icon' => 'i/show',
-                'class' => 'text-muted',
+                'class' => '',
+            ],
+        ];
+        if (has_capability('local/meetinghouse_transcript:dismissstudent', \context_system::instance())) {
+            $links[] = [
+                'url' => '/local/meetinghouse_transcript/returns.php',
+                'label' => get_string('link_return_student', 'block_meetinghouse_admin'),
+                'icon' => 'i/return',
+                'class' => '',
+            ];
+            $links[] = [
+                'url' => '/local/meetinghouse_transcript/dismissals.php',
+                'label' => get_string('link_student_dismissals', 'block_meetinghouse_admin'),
+                'icon' => 'i/delete',
+                'class' => '',
+            ];
+        }
+        return $this->sort_links($links);
+    }
+
+    /**
+     * Links for the classes section: the class as a unit, its roster, its
+     * setup and its closeout.
+     *
+     * @return array List of link arrays with url, label, icon and class
+     */
+    private function get_manage_classes_links(): array {
+        return $this->sort_links([
+            [
+                'url' => '/local/meetinghouse_hub/classes.php',
+                'label' => get_string('link_class_management', 'block_meetinghouse_admin'),
+                'icon' => 'i/course',
+                'class' => '',
+            ],
+            [
+                'url' => '/local/meetinghouse_hub/class_list.php',
+                'label' => get_string('link_class_lists', 'block_meetinghouse_admin'),
+                'icon' => 'i/users',
+                'class' => '',
+            ],
+            [
+                'url' => '/blocks/meetinghouse_admin/current_courses.php',
+                'label' => get_string('link_current_courses', 'block_meetinghouse_admin'),
+                'icon' => 'i/group',
+                'class' => '',
             ],
             [
                 'url' => '/local/meetinghouse_transcript/setup.php',
                 'label' => get_string('link_cohort_setup', 'block_meetinghouse_admin'),
                 'icon' => 'i/settings',
-                'class' => 'text-muted',
+                'class' => '',
             ],
-        ];
+            [
+                'url' => '#',
+                'label' => get_string('link_closeout', 'block_meetinghouse_admin'),
+                'icon' => 'i/completion-auto-pass',
+                'class' => '',
+                'cohort_dropdown' => 'closeout',
+            ],
+        ]);
     }
 
     /**
@@ -558,16 +692,51 @@ class block_meetinghouse_admin extends block_base {
             ];
         }
 
-        // Closeout - cohort dropdown, kept last in this section.
-        $links[] = [
-            'url' => '#',
-            'label' => get_string('link_closeout', 'block_meetinghouse_admin'),
-            'icon' => 'i/completion-auto-pass',
-            'class' => '',
-            'cohort_dropdown' => 'closeout',
-        ];
+        // The exam schedule arrived in a later transcript release, so its
+        // classes and capabilities are checked before use.
+        if (
+            class_exists('\\local_meetinghouse_transcript\\exam_schedule_engine')
+                && $DB->get_manager()->table_exists('local_meetinghouse_transcript_exam_sittings')
+        ) {
+            if (\local_meetinghouse_transcript\exam_schedule_engine::can_view()) {
+                $links[] = [
+                    'url' => '/local/meetinghouse_transcript/exam_schedule.php',
+                    'label' => get_string('link_exam_schedule', 'block_meetinghouse_admin'),
+                    'icon' => 'i/calendar',
+                    'class' => '',
+                ];
+            }
+            if (
+                get_capability_info('local/meetinghouse_transcript:manageexamsettings')
+                    && has_capability('local/meetinghouse_transcript:manageexamsettings', $syscontext)
+            ) {
+                $links[] = [
+                    'url' => '/local/meetinghouse_transcript/exam_quizmap.php',
+                    'label' => get_string('link_exam_quizmap', 'block_meetinghouse_admin'),
+                    'icon' => 'i/link',
+                    'class' => '',
+                ];
+                $links[] = [
+                    'url' => '/local/meetinghouse_transcript/exam_settings.php',
+                    'label' => get_string('link_exam_settings', 'block_meetinghouse_admin'),
+                    'icon' => 'i/settings',
+                    'class' => '',
+                ];
+            }
+        }
+        if (
+            class_exists('\\local_meetinghouse_transcript\\exam_makeup_manager')
+                && \local_meetinghouse_transcript\exam_makeup_manager::can_open()
+        ) {
+            $links[] = [
+                'url' => '/local/meetinghouse_transcript/exam_makeups.php',
+                'label' => get_string('makeups', 'local_meetinghouse_transcript'),
+                'icon' => 'i/calendar',
+                'class' => '',
+            ];
+        }
 
-        return $links;
+        return $this->sort_links($links);
     }
 
     /**
@@ -634,17 +803,23 @@ class block_meetinghouse_admin extends block_base {
      * @return array List of link arrays with url, label, icon and class
      */
     private function get_teacher_mgmt_links(): array {
-        return [
+        return $this->without_missing_hub_pages([
+            [
+                'url' => '/local/meetinghouse_hub/weekboard.php',
+                'label' => get_string('link_week_board', 'block_meetinghouse_admin'),
+                'icon' => 'i/scheduled',
+                'class' => '',
+            ],
+            [
+                'url' => '/local/meetinghouse_hub/absences.php',
+                'label' => get_string('link_teacher_absences', 'block_meetinghouse_admin'),
+                'icon' => 'i/userevent',
+                'class' => '',
+            ],
             [
                 'url' => '/local/meetinghouse_hub/assign_coverage.php',
                 'label' => get_string('link_assign_coverage', 'block_meetinghouse_admin'),
                 'icon' => 'i/switchrole',
-                'class' => '',
-            ],
-            [
-                'url' => '/local/meetinghouse_hub/classes.php',
-                'label' => get_string('link_class_management', 'block_meetinghouse_admin'),
-                'icon' => 'i/course',
                 'class' => '',
             ],
             [
@@ -671,13 +846,41 @@ class block_meetinghouse_admin extends block_base {
                 'icon' => 'i/settings',
                 'class' => '',
             ],
+            // Only a site administrator sees other people's results there.
+            ...(is_siteadmin() ? [[
+                'url' => '/local/meetinghouse_transcript/student_feedback.php',
+                'label' => get_string('link_student_feedback', 'block_meetinghouse_admin'),
+                'icon' => 't/message',
+                'class' => '',
+            ]] : []),
             [
                 'url' => '/blocks/meetinghouse_admin/teacher_profiles.php',
                 'label' => get_string('link_teacher_profiles', 'block_meetinghouse_admin'),
                 'icon' => 'i/users',
                 'class' => '',
             ],
+        ]);
+    }
+
+    /**
+     * Drop the links to hub pages that an older hub does not have.
+     *
+     * The block does not require the hub at a version, so a site that updates
+     * the block before the hub must not be shown a link that leads nowhere.
+     *
+     * @param array $links List of link arrays with url, label, icon and class
+     * @return array The same list without links to missing pages
+     */
+    private function without_missing_hub_pages(array $links): array {
+        $hubdir = \core_component::get_component_directory('local_meetinghouse_hub');
+        $newpages = [
+            '/local/meetinghouse_hub/absences.php' => 'absences.php',
+            '/local/meetinghouse_hub/weekboard.php' => 'weekboard.php',
         ];
+        return array_values(array_filter($links, static function (array $link) use ($hubdir, $newpages): bool {
+            $file = $newpages[$link['url']] ?? null;
+            return $file === null || ($hubdir && file_exists($hubdir . '/' . $file));
+        }));
     }
 
     /**
@@ -694,6 +897,8 @@ class block_meetinghouse_admin extends block_base {
         ];
         return [
             $mk('exam_forensics.php', 'link_exam_forensics'),
+            $mk('exam_previews.php', 'link_exam_previews'),
+            $mk('exam_sessions.php', 'link_exam_sessions'),
             $mk('incident_report.php', 'link_incident_report'),
             $mk('integrity_report.php', 'link_integrity_report'),
             $mk('labenv.php', 'link_lab_diagnostic'),
@@ -702,17 +907,18 @@ class block_meetinghouse_admin extends block_base {
     }
 
     /**
-     * Links for the reports section the viewer may use.
+     * Links for the reports sections the viewer may use.
      *
-     * @return array List of link arrays with url, label, icon and class
+     * @return array Section => list of link arrays with url, label, icon and class
      */
-    private function get_reports_links(): array {
+    private function get_report_groups(): array {
         global $USER, $DB;
 
-        $links = [];
+        // Sections in heading order.
+        $groups = array_fill_keys(['activity', 'attendance', 'classes', 'students', 'teachers'], []);
 
         if (has_capability('local/meetinghouse_transcript:viewall', \context_system::instance())) {
-            $links[] = [
+            $groups['activity'][] = [
                 'url' => '/blocks/meetinghouse_admin/report.php',
                 'label' => get_string('link_activity_reports', 'block_meetinghouse_admin'),
                 'icon' => 'i/report',
@@ -721,7 +927,7 @@ class block_meetinghouse_admin extends block_base {
         }
 
         // At-risk students (cross-cohort).
-        $links[] = [
+        $groups['students'][] = [
             'url' => '/local/meetinghouse_transcript/at_risk.php',
             'label' => get_string('link_at_risk', 'block_meetinghouse_admin'),
             'icon' => 'i/warning',
@@ -729,7 +935,7 @@ class block_meetinghouse_admin extends block_base {
         ];
 
         // Attendance summary.
-        $links[] = [
+        $groups['attendance'][] = [
             'url' => '/local/meetinghouse_transcript/attendance_summary.php',
             'label' => get_string('link_attendance_summary', 'block_meetinghouse_admin'),
             'icon' => 'i/grades',
@@ -737,23 +943,30 @@ class block_meetinghouse_admin extends block_base {
         ];
 
         // Class assignments.
-        $links[] = [
+        $groups['classes'][] = [
             'url' => '/local/meetinghouse_hub/class_assignments.php',
             'label' => get_string('link_class_assignments', 'block_meetinghouse_admin'),
             'icon' => 'i/report',
             'class' => '',
         ];
 
-        // Class lists.
-        $links[] = [
-            'url' => '/local/meetinghouse_hub/class_list.php',
-            'label' => get_string('link_class_lists', 'block_meetinghouse_admin'),
-            'icon' => 'i/users',
-            'class' => '',
-        ];
+        // Class progress.
+        if (
+            has_all_capabilities(
+                ['local/meetinghouse_transcript:viewall', 'local/meetinghouse_transcript:releaseexamgrades'],
+                \context_system::instance()
+            )
+        ) {
+            $groups['classes'][] = [
+                'url' => '/blocks/meetinghouse_admin/class_progress.php',
+                'label' => get_string('link_class_progress', 'block_meetinghouse_admin'),
+                'icon' => 'i/stats',
+                'class' => '',
+            ];
+        }
 
         // Client portfolio.
-        $links[] = [
+        $groups['classes'][] = [
             'url' => '/local/meetinghouse_transcript/client_portfolio.php',
             'label' => get_string('link_client_portfolio', 'block_meetinghouse_admin'),
             'icon' => 'i/enrolusers',
@@ -767,7 +980,7 @@ class block_meetinghouse_admin extends block_base {
                 \context_system::instance()
             )
         ) {
-            $links[] = [
+            $groups['classes'][] = [
                 'url' => '/local/meetinghouse_transcript/client_report.php',
                 'label' => get_string('link_client_report', 'block_meetinghouse_admin'),
                 'icon' => 'i/report',
@@ -776,15 +989,25 @@ class block_meetinghouse_admin extends block_base {
         }
 
         // Cohort comparison.
-        $links[] = [
+        $groups['classes'][] = [
             'url' => '/local/meetinghouse_transcript/cohort_comparison.php',
             'label' => get_string('link_cohort_comparison', 'block_meetinghouse_admin'),
             'icon' => 'i/scales',
             'class' => '',
         ];
 
+        // Placement against exam results, for the people who may see exam psychometrics.
+        if (has_capability('local/meetinghouse_transcript:viewexamreview_admin', \context_system::instance())) {
+            $groups['students'][] = [
+                'url' => '/blocks/meetinghouse_admin/cohort_psychometrics.php',
+                'label' => get_string('link_cohort_psychometrics', 'block_meetinghouse_admin'),
+                'icon' => 'i/scales',
+                'class' => '',
+            ];
+        }
+
         // Faculty roster.
-        $links[] = [
+        $groups['teachers'][] = [
             'url' => '/local/meetinghouse_hub/roster.php',
             'label' => get_string('link_faculty_roster', 'block_meetinghouse_admin'),
             'icon' => 'i/users',
@@ -792,7 +1015,7 @@ class block_meetinghouse_admin extends block_base {
         ];
 
         // Grade distribution.
-        $links[] = [
+        $groups['students'][] = [
             'url' => '/local/meetinghouse_transcript/grade_distribution.php',
             'label' => get_string('link_grade_distribution', 'block_meetinghouse_admin'),
             'icon' => 'i/grades',
@@ -800,7 +1023,7 @@ class block_meetinghouse_admin extends block_base {
         ];
 
         // Hours & deficit.
-        $links[] = [
+        $groups['teachers'][] = [
             'url' => '/local/meetinghouse_hub/hours_report.php',
             'label' => get_string('link_hours_report', 'block_meetinghouse_admin'),
             'icon' => 'i/report',
@@ -838,7 +1061,7 @@ class block_meetinghouse_admin extends block_base {
             }
         }
         if ($showaudit) {
-            $links[] = [
+            $groups['attendance'][] = [
                 'url' => '/mod/mhattendance/audit_all.php',
                 'label' => get_string('link_audit_all', 'block_meetinghouse_admin'),
                 'icon' => 'i/warning',
@@ -847,7 +1070,7 @@ class block_meetinghouse_admin extends block_base {
         }
 
         // Placement results.
-        $links[] = [
+        $groups['students'][] = [
             'url' => '/local/meetinghouse_transcript/placement_results.php',
             'label' => get_string('link_placement_results', 'block_meetinghouse_admin'),
             'icon' => 'i/scales',
@@ -861,7 +1084,7 @@ class block_meetinghouse_admin extends block_base {
                 \context_system::instance()
             )
         ) {
-            $links[] = [
+            $groups['students'][] = [
                 'url' => '/local/meetinghouse_transcript/program_outcomes.php',
                 'label' => get_string('link_program_outcomes', 'block_meetinghouse_admin'),
                 'icon' => 'i/report',
@@ -870,7 +1093,7 @@ class block_meetinghouse_admin extends block_base {
         }
 
         // Recent transcripts.
-        $links[] = [
+        $groups['students'][] = [
             'url' => '/local/meetinghouse_transcript/index.php',
             'label' => get_string('link_recent', 'block_meetinghouse_admin'),
             'icon' => 'i/report',
@@ -878,7 +1101,7 @@ class block_meetinghouse_admin extends block_base {
         ];
 
         // Teacher effectiveness.
-        $links[] = [
+        $groups['teachers'][] = [
             'url' => '/local/meetinghouse_transcript/teacher_effectiveness.php',
             'label' => get_string('link_teacher_effectiveness', 'block_meetinghouse_admin'),
             'icon' => 'i/cohort',
@@ -886,7 +1109,7 @@ class block_meetinghouse_admin extends block_base {
         ];
 
         // Teacher schedule.
-        $links[] = [
+        $groups['teachers'][] = [
             'url' => '/local/meetinghouse_hub/schedule.php',
             'label' => get_string('link_teacher_schedule', 'block_meetinghouse_admin'),
             'icon' => 'i/calendar',
@@ -894,14 +1117,14 @@ class block_meetinghouse_admin extends block_base {
         ];
 
         // Weekly digest.
-        $links[] = [
+        $groups['activity'][] = [
             'url' => '/local/meetinghouse_transcript/weekly_digest.php',
             'label' => get_string('link_weekly_digest', 'block_meetinghouse_admin'),
             'icon' => 'i/email',
             'class' => '',
         ];
 
-        return $links;
+        return array_map([$this, 'sort_links'], $groups);
     }
 
     /**
@@ -917,7 +1140,7 @@ class block_meetinghouse_admin extends block_base {
         $links[] = [
             'url' => '/local/meetinghouse_transcript/all_dashboards.php',
             'label' => get_string('link_all_dashboards', 'block_meetinghouse_admin'),
-            'icon' => 'i/grid',
+            'icon' => 'i/viewsection',
             'class' => 'text-primary fw-semibold',
         ];
 
@@ -941,7 +1164,7 @@ class block_meetinghouse_admin extends block_base {
             $links[] = [
                 'url' => '/blocks/meetinghouse_admin/former_cohorts.php',
                 'label' => get_string('link_former_cohorts', 'block_meetinghouse_admin'),
-                'icon' => 'i/history',
+                'icon' => 'i/folder',
                 'class' => 'text-muted',
             ];
         }
@@ -992,7 +1215,6 @@ class block_meetinghouse_admin extends block_base {
      * @return array List of link arrays with url, label, icon and class
      */
     private function get_transcript_links(): array {
-        global $DB;
         $syscontext = \context_system::instance();
         $links = [];
 
@@ -1018,44 +1240,6 @@ class block_meetinghouse_admin extends block_base {
             ];
         }
 
-        $links[] = [
-            'url' => '/local/meetinghouse_transcript/exam_schemes.php',
-            'label' => get_string('link_exam_schemes', 'block_meetinghouse_admin'),
-            'icon' => 'i/grades',
-            'class' => '',
-        ];
-        // The exam schedule arrived in a later transcript release, so its
-        // classes and capabilities are checked before use.
-        if (
-            class_exists('\\local_meetinghouse_transcript\\exam_schedule_engine')
-                && $DB->get_manager()->table_exists('local_meetinghouse_transcript_exam_sittings')
-        ) {
-            if (\local_meetinghouse_transcript\exam_schedule_engine::can_view()) {
-                $links[] = [
-                    'url' => '/local/meetinghouse_transcript/exam_schedule.php',
-                    'label' => get_string('link_exam_schedule', 'block_meetinghouse_admin'),
-                    'icon' => 'i/calendar',
-                    'class' => '',
-                ];
-            }
-            if (
-                get_capability_info('local/meetinghouse_transcript:manageexamsettings')
-                    && has_capability('local/meetinghouse_transcript:manageexamsettings', $syscontext)
-            ) {
-                $links[] = [
-                    'url' => '/local/meetinghouse_transcript/exam_quizmap.php',
-                    'label' => get_string('link_exam_quizmap', 'block_meetinghouse_admin'),
-                    'icon' => 'i/link',
-                    'class' => '',
-                ];
-                $links[] = [
-                    'url' => '/local/meetinghouse_transcript/exam_settings.php',
-                    'label' => get_string('link_exam_settings', 'block_meetinghouse_admin'),
-                    'icon' => 'i/settings',
-                    'class' => '',
-                ];
-            }
-        }
         $links[] = [
             'url' => '/local/meetinghouse_transcript/generate.php',
             'label' => get_string('link_generate', 'block_meetinghouse_admin'),
@@ -1117,15 +1301,6 @@ class block_meetinghouse_admin extends block_base {
                     'url' => '/mod/mhattendance/behaviortypes.php',
                     'label' => get_string('link_behavior_types', 'block_meetinghouse_admin'),
                     'icon' => 'i/settings',
-                    'class' => '',
-                ];
-                $links[] = [
-                    'url' => '/blocks/meetinghouse_admin/manage_calendar_events.php',
-                    'label' => get_string(
-                        'link_manage_calendar_events',
-                        'block_meetinghouse_admin'
-                    ),
-                    'icon' => 'i/calendar',
                     'class' => '',
                 ];
             }
@@ -1222,6 +1397,18 @@ class block_meetinghouse_admin extends block_base {
     }
 
     // Rendering helpers.
+
+    /**
+     * Order links by their label, so one that depends on a right lands in
+     * its place and not at the end.
+     *
+     * @param array $links List of link arrays
+     * @return array
+     */
+    private function sort_links(array $links): array {
+        \core_collator::asort_array_of_arrays_by_key($links, 'label');
+        return array_values($links);
+    }
 
     /**
      * Render one section of links, or nothing when it has none.

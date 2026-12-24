@@ -1,0 +1,68 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_meetinghouse_admin/current_courses_students
+
+    The students of the open class on Current courses: the plain list with
+    its links, or, inside the move and promote forms, the list to tick.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "isstudents": true,
+        "canemail": true,
+        "candismiss": true,
+        "students": [{"id": 8, "name": "Sam Example", "idnumber": "S-8", "email": "sam@example.com",
+                      "profileurl": "https://example.com/user/view.php?id=8",
+                      "dismissurl": "https://example.com/local/meetinghouse_transcript/dismissals.php"}]
+    }
+}}
+{{^isstudents}}
+<div class="mb-2">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-mh-check="1" data-mh-check-target="input[name='userids[]']"
+            data-mh-check-scope="form">{{#str}} select_all, local_meetinghouse_transcript {{/str}}</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-mh-check="0" data-mh-check-target="input[name='userids[]']"
+            data-mh-check-scope="form">{{#str}} select_none, local_meetinghouse_transcript {{/str}}</button>
+</div>
+{{/isstudents}}
+<table class="table table-sm table-bordered mb-3 mh-cc-students">
+    <thead>
+        <tr>
+            {{^isstudents}}<th scope="col"><span class="visually-hidden">{{#str}} select {{/str}}</span></th>{{/isstudents}}
+            <th scope="col">{{#str}} cc_student, block_meetinghouse_admin {{/str}}</th>
+            <th scope="col">{{#str}} idnumber {{/str}}</th>
+            {{#canemail}}<th scope="col">{{#str}} email {{/str}}</th>{{/canemail}}
+            {{#isstudents}}{{#candismiss}}<th scope="col">{{#str}} actions {{/str}}</th>{{/candismiss}}{{/isstudents}}
+        </tr>
+    </thead>
+    <tbody>
+        {{#students}}
+        <tr>
+            {{^isstudents}}
+            <td><input type="checkbox" class="form-check-input" name="userids[]" value="{{id}}" id="mh-cc-user-{{id}}"></td>
+            <td><label for="mh-cc-user-{{id}}">{{name}}</label></td>
+            {{/isstudents}}
+            {{#isstudents}}<td><a href="{{profileurl}}">{{name}}</a></td>{{/isstudents}}
+            <td>{{idnumber}}</td>
+            {{#canemail}}<td>{{email}}</td>{{/canemail}}
+            {{#isstudents}}{{#candismiss}}<td><a href="{{dismissurl}}">{{#str}} cc_dismiss, block_meetinghouse_admin {{/str}}</a></td>{{/candismiss}}{{/isstudents}}
+        </tr>
+        {{/students}}
+    </tbody>
+</table>

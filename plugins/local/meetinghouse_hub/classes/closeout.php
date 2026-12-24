@@ -131,8 +131,20 @@ class closeout {
 
             // Group membership goes unless another live class keeps them
             // in this same group, or they are a learner in this course.
-            if (groups_is_member($groupid, $uid)) {
-                if ($islearner) {
+            // Read from groups_members itself: groups_is_member() answers by the
+            // asking user's group visibility, and the place's tag matters here.
+            $place = $DB->get_record('groups_members', ['groupid' => $groupid, 'userid' => $uid]);
+            $covering = $place ? coverage::covering_today($uid, $groupid) : null;
+            if ($place) {
+                if ($place->component === coverage::COMPONENT) {
+                    // A place held as someone's cover is the coverage task's to take.
+                    $plan[] = self::row(
+                        $uid,
+                        $name,
+                        'skip',
+                        get_string('closeout_coverplace', 'local_meetinghouse_hub', $grouplabel)
+                    );
+                } else if ($islearner) {
                     $plan[] = self::row(
                         $uid,
                         $name,
@@ -145,6 +157,17 @@ class closeout {
                         $name,
                         'skip',
                         get_string('closeout_otherliveclass', 'local_meetinghouse_hub', $grouplabel)
+                    );
+                } else if ($covering) {
+                    // They cover this class today: the place becomes the cover's,
+                    // so the coverage task takes it the day after, not now.
+                    $plan[] = self::row(
+                        $uid,
+                        $name,
+                        'covertag',
+                        get_string('closeout_covertoday', 'local_meetinghouse_hub', $grouplabel),
+                        0,
+                        $covering
                     );
                 } else {
                     $plan[] = self::row(
@@ -273,8 +296,22 @@ class closeout {
         require_once($CFG->dirroot . '/group/lib.php');
 
         $done = [];
+        $covertag = [];
         foreach ($plan as $p) {
-            if ($p['action'] === 'removegroup') {
+            if ($p['action'] === 'covertag' && !empty($p['coverageid'])) {
+                $DB->set_field('groups_members', 'component', coverage::COMPONENT, [
+                    'groupid' => (int) $class->groupid, 'userid' => (int) $p['userid'],
+                ]);
+                $DB->set_field('groups_members', 'itemid', (int) $p['coverageid'], [
+                    'groupid' => (int) $class->groupid, 'userid' => (int) $p['userid'],
+                ]);
+                $covertag[(int) $p['coverageid']] = true;
+                $done[] = get_string(
+                    'closeout_line',
+                    'local_meetinghouse_hub',
+                    (object) ['name' => $p['fullname'], 'detail' => $p['detail']]
+                );
+            } else if ($p['action'] === 'removegroup') {
                 groups_remove_member((int) $class->groupid, (int) $p['userid']);
                 $done[] = get_string(
                     'closeout_line',
@@ -289,6 +326,11 @@ class closeout {
                     (object) ['name' => $p['fullname'], 'detail' => $p['detail']]
                 );
             }
+        }
+        // The cover's own access to the class (the tagged course role) is put
+        // back, should the teaching role just withdrawn have been all it had.
+        foreach (array_keys($covertag) as $coverageid) {
+            coverage::grant($coverageid);
         }
         return $done;
     }
@@ -315,13 +357,54 @@ class closeout {
     public static function release(int $userid, int $classid): array {
         global $DB;
 
+        [$livesql, $params] = \local_meetinghouse_core\schedule_day::live_sql('effectiveto');
         $stillteaching = $DB->record_exists_select(
             'local_meetinghouse_hub_schedule',
-            'userid = :uid AND classid = :classid
-             AND (effectiveto IS NULL OR effectiveto = 0 OR effectiveto >= :now)',
-            ['uid' => $userid, 'classid' => $classid, 'now' => time()]
+            "userid = :uid AND classid = :classid AND $livesql",
+            ['uid' => $userid, 'classid' => $classid] + $params
         );
         return $stillteaching ? [] : self::apply($classid, self::plan($classid, $userid));
+    }
+
+    /**
+     * Withdraw what schedule rows that ended lately held open.
+     *
+     * A row ended at a later date (the Week Board's start date) keeps its
+     * teacher's access through its last day, so the nightly task releases it
+     * here once that day has passed, by release()'s own rules: nothing goes
+     * while another row still needs it. Only rows on active classes count,
+     * since ending a class withdraws its own; and only rows whose last day was
+     * in the last 7 days, so the task stays small and a missed night is
+     * caught up within the week.
+     *
+     * @param int|null $today midnight of today; null for the real today
+     * @return array[] one entry per withdrawal: userid, classid, line
+     */
+    public static function release_lapsed(?int $today = null): array {
+        global $DB;
+
+        $today = $today ?? \local_meetinghouse_core\schedule_day::today();
+        $since = $today;
+        for ($i = 0; $i < 7; $i++) {
+            $since = \local_meetinghouse_core\schedule_day::day_before($since);
+        }
+        $pairs = $DB->get_records_sql(
+            "SELECT DISTINCT " . $DB->sql_concat('sc.userid', "'-'", 'sc.classid') . " AS pk, sc.userid, sc.classid
+               FROM {local_meetinghouse_hub_schedule} sc
+               JOIN {local_meetinghouse_hub_classes} cl ON cl.id = sc.classid
+              WHERE cl.status = 'active'
+                AND sc.effectiveto IS NOT NULL AND sc.effectiveto > 0
+                AND sc.effectiveto < :today AND sc.effectiveto >= :since
+           ORDER BY sc.userid, sc.classid",
+            ['today' => $today, 'since' => $since]
+        );
+        $done = [];
+        foreach ($pairs as $pair) {
+            foreach (self::release((int) $pair->userid, (int) $pair->classid) as $line) {
+                $done[] = ['userid' => (int) $pair->userid, 'classid' => (int) $pair->classid, 'line' => $line];
+            }
+        }
+        return $done;
     }
 
     /**
@@ -369,6 +452,7 @@ class closeout {
         if ($field !== 'courseid' && $field !== 'groupid') {
             return false;
         }
+        [$livesql, $liveparams] = \local_meetinghouse_core\schedule_day::live_sql('sc.effectiveto');
         return $DB->record_exists_sql(
             "SELECT 1
                FROM {local_meetinghouse_hub_schedule} sc
@@ -377,10 +461,8 @@ class closeout {
                 AND sc.classid <> :exclude
                 AND cl.status = 'active'
                 AND cl.$field = :value
-                AND (sc.effectiveto IS NULL OR sc.effectiveto = 0
-                     OR sc.effectiveto >= :now)",
-            ['uid' => $userid, 'exclude' => $excludeclassid, 'value' => $value,
-             'now' => time()]
+                AND $livesql",
+            ['uid' => $userid, 'exclude' => $excludeclassid, 'value' => $value] + $liveparams
         );
     }
 
@@ -459,14 +541,16 @@ class closeout {
      * @param string $action
      * @param string $detail
      * @param int $roleid
-     * @return array{userid:int,fullname:string,action:string,detail:string,roleid:int}
+     * @param int $coverageid the coverage row a place is handed to (covertag)
+     * @return array{userid:int,fullname:string,action:string,detail:string,roleid:int,coverageid:int}
      */
     private static function row(
         int $userid,
         string $fullname,
         string $action,
         string $detail,
-        int $roleid = 0
+        int $roleid = 0,
+        int $coverageid = 0
     ): array {
         return [
             'userid' => $userid,
@@ -474,6 +558,7 @@ class closeout {
             'action' => $action,
             'detail' => $detail,
             'roleid' => $roleid,
+            'coverageid' => $coverageid,
         ];
     }
 }

@@ -1,0 +1,327 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/returns
+
+    Bring a student back: find the student, see where they stand, and confirm a way back.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "action": "https://example.com/local/meetinghouse_transcript/returns.php",
+        "sesskey": "abc123",
+        "query": "",
+        "userid": 7,
+        "student": {"name": "Jordan Example", "idnumber": "S-007", "suspended": false, "programs": [
+            {"program": "Autumn program", "status": "Dismissed", "running": "running", "lastclass": "Level 1 Morning",
+             "left": "12 November 2026", "total": "71.0%", "absence": "4.0%", "resumeurl": "#"}]},
+        "resume": {"program": "Autumn program", "cohortid": 3, "lines": ["The student goes on in Level 1 Morning."],
+            "blocked": "", "cancelurl": "#"},
+        "waiting": [{"id": 4, "program": "Spring program", "test": "Placement Test", "result": "Not sat yet",
+            "left": "Level 1 Morning", "leaving": "", "classes": [{"value": 9, "label": "Level 2 Morning"}], "blocked": ""}],
+        "hastargets": true,
+        "targets": [{"value": 5, "label": "Spring program", "selected": true}],
+        "later": {"program": "Spring program", "cohortid": 5, "blocked": "", "lines": ["They left off in Level 1 Morning."],
+            "hasclasses": true, "classes": [{"value": 9, "label": "Level 2 Morning"}],
+            "sameclasses": [{"value": 9, "label": "Level 2 Morning - suggested"}],
+            "hasscores": true, "scores": [{"value": 2, "label": "IELTS 5.5, B2"}], "scoresurl": "#", "months": 24,
+            "hastests": true, "tests": [{"value": 1, "label": "Placement Test"}]},
+        "hashistory": true,
+        "history": [{"when": "12 November 2026", "route": "New placement test", "from": "Autumn program",
+            "to": "Spring program", "class": "Waiting for a class", "result": "-", "by": "Casey Sample", "note": ""}]
+    }
+}}
+<div class="local-meetinghouse-transcript-returns">
+    <form method="get" action="{{action}}" class="d-flex flex-wrap gap-2 align-items-end mb-4">
+        <div>
+            <label class="form-label" for="mh-return-q">{{#str}} return_search, local_meetinghouse_transcript {{/str}}</label>
+            <input type="text" class="form-control" name="q" id="mh-return-q" value="{{query}}" minlength="2" required>
+        </div>
+        <button type="submit" class="btn btn-secondary">{{#str}} dismiss_search_btn, local_meetinghouse_transcript {{/str}}</button>
+    </form>
+    {{#searched}}
+    {{#hasfound}}
+    <ul class="list-unstyled">
+        {{#found}}<li><a href="{{url}}">{{name}}</a> <span class="small text-muted">{{idnumber}}</span></li>{{/found}}
+    </ul>
+    {{/hasfound}}
+    {{^hasfound}}<div class="alert alert-info">{{#str}} return_search_none, local_meetinghouse_transcript {{/str}}</div>{{/hasfound}}
+    {{/searched}}
+
+    {{#student}}
+    <h3>{{name}} <span class="small text-muted">{{idnumber}}</span>
+        {{#suspended}}<span class="badge text-bg-secondary fs-6">{{#str}} suspended, core {{/str}}</span>{{/suspended}}</h3>
+    <div class="table-responsive mb-4">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} return_col_program, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} return_col_status, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} return_col_lastclass, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} return_col_left, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} return_col_total, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} return_col_absence, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} actions, core {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#programs}}
+                <tr>
+                    <td>{{{program}}}</td>
+                    <td>{{status}}<div class="small text-muted">{{running}}</div></td>
+                    <td>{{{lastclass}}}</td>
+                    <td>{{left}}</td>
+                    <td>{{total}}</td>
+                    <td>{{absence}}</td>
+                    <td>{{#resumeurl}}<a class="btn btn-sm btn-outline-primary" href="{{resumeurl}}">{{#str}} return_sameprogram, local_meetinghouse_transcript {{/str}}</a>{{/resumeurl}}</td>
+                </tr>
+                {{/programs}}
+            </tbody>
+        </table>
+    </div>
+    {{/student}}
+
+    {{#resume}}
+    <div class="card mb-4">
+        <div class="card-body">
+            <h4 class="card-title">{{#str}} return_resume_heading, local_meetinghouse_transcript {{/str}}{{#program}}: {{{program}}}{{/program}}</h4>
+            {{#blocked}}<div class="alert alert-warning mb-0">{{blocked}}</div>{{/blocked}}
+            {{^blocked}}
+            <ul>
+                {{#lines}}<li>{{{.}}}</li>{{/lines}}
+            </ul>
+            <form method="post" action="{{action}}">
+                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                <input type="hidden" name="action" value="resume">
+                <input type="hidden" name="route" value="resume">
+                <input type="hidden" name="userid" value="{{userid}}">
+                <input type="hidden" name="cohortid" value="{{cohortid}}">
+                <div class="mb-3">
+                    <label class="form-label" for="mh-return-note-resume">{{#str}} return_note, local_meetinghouse_transcript {{/str}}</label>
+                    <textarea class="form-control" name="note" id="mh-return-note-resume" rows="2"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">{{#str}} return_confirm, local_meetinghouse_transcript {{/str}}</button>
+                <a class="btn btn-secondary" href="{{cancelurl}}">{{#str}} cancel, core {{/str}}</a>
+            </form>
+            {{/blocked}}
+        </div>
+    </div>
+    {{/resume}}
+
+    {{#waiting}}
+    <div class="card mb-4">
+        <div class="card-body">
+            <h4 class="card-title">{{#str}} return_waiting, local_meetinghouse_transcript {{/str}}: {{{program}}}</h4>
+            <ul>
+                <li>{{{test}}}: {{result}}</li>
+                {{#left}}<li>{{#str}} return_col_lastclass, local_meetinghouse_transcript {{/str}}: {{{left}}}</li>{{/left}}
+                {{#leaving}}<li>{{#str}} return_waiting_leaving, local_meetinghouse_transcript {{/str}}: {{{leaving}}}</li>{{/leaving}}
+            </ul>
+            {{#blocked}}<div class="alert alert-warning mb-0">{{blocked}}</div>{{/blocked}}
+            {{^blocked}}
+            <form method="post" action="{{action}}">
+                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                <input type="hidden" name="action" value="place">
+                <input type="hidden" name="userid" value="{{userid}}">
+                <input type="hidden" name="returnid" value="{{id}}">
+                <div class="mb-2">
+                    <label class="form-label" for="mh-return-class-{{id}}">{{#str}} return_class, local_meetinghouse_transcript {{/str}}</label>
+                    <select class="form-select" name="classid" id="mh-return-class-{{id}}" required>
+                        <option value="">{{#str}} choosedots, core {{/str}}</option>
+                        {{#classes}}<option value="{{value}}">{{{label}}}</option>{{/classes}}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="mh-return-note-{{id}}">{{#str}} return_note_other, local_meetinghouse_transcript {{/str}}</label>
+                    <textarea class="form-control" name="note" id="mh-return-note-{{id}}" rows="2"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">{{#str}} return_place, local_meetinghouse_transcript {{/str}}</button>
+            </form>
+            {{/blocked}}
+        </div>
+    </div>
+    {{/waiting}}
+
+    {{#student}}
+    <h4>{{#str}} return_later_heading, local_meetinghouse_transcript {{/str}}</h4>
+    {{^hastargets}}<div class="alert alert-info">{{#str}} return_later_none, local_meetinghouse_transcript {{/str}}</div>{{/hastargets}}
+    {{#hastargets}}
+    <form method="get" action="{{action}}" class="d-flex flex-wrap gap-2 align-items-end mb-3">
+        <input type="hidden" name="userid" value="{{userid}}">
+        <input type="hidden" name="route" value="later">
+        <div>
+            <label class="form-label" for="mh-return-target">{{#str}} return_col_program, local_meetinghouse_transcript {{/str}}</label>
+            <select class="form-select" name="cohortid" id="mh-return-target" required>
+                <option value="">{{#str}} choosedots, core {{/str}}</option>
+                {{#targets}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{{label}}}</option>{{/targets}}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-secondary">{{#str}} return_later_pick, local_meetinghouse_transcript {{/str}}</button>
+    </form>
+    {{/hastargets}}
+    {{/student}}
+
+    {{#later}}
+    {{#blocked}}<div class="alert alert-warning">{{blocked}}</div>{{/blocked}}
+    {{^blocked}}
+    <ul>
+        {{#lines}}<li>{{{.}}}</li>{{/lines}}
+    </ul>
+    <div class="row g-3 mb-4">
+        <div class="col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">{{#str}} return_route_resume, local_meetinghouse_transcript {{/str}}</h5>
+                    <p class="small text-muted">{{#str}} return_route_resume_help, local_meetinghouse_transcript {{/str}}</p>
+            {{^hasclasses}}<div class="alert alert-info">{{#str}} return_noclasses, local_meetinghouse_transcript {{/str}}</div>{{/hasclasses}}
+            {{#hasclasses}}
+            <form method="post" action="{{action}}">
+                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                <input type="hidden" name="action" value="later">
+                <input type="hidden" name="route" value="later">
+                <input type="hidden" name="way" value="resume">
+                <input type="hidden" name="userid" value="{{userid}}">
+                <input type="hidden" name="cohortid" value="{{cohortid}}">
+                <div class="mb-2">
+                    <label class="form-label" for="mh-return-class-same">{{#str}} return_class, local_meetinghouse_transcript {{/str}}</label>
+                    <select class="form-select" name="classid" id="mh-return-class-same" required>
+                        <option value="">{{#str}} choosedots, core {{/str}}</option>
+                        {{#sameclasses}}<option value="{{value}}">{{{label}}}</option>{{/sameclasses}}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="mh-return-note-same">{{#str}} return_note_other, local_meetinghouse_transcript {{/str}}</label>
+                    <textarea class="form-control" name="note" id="mh-return-note-same" rows="2"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">{{#str}} return_confirm, local_meetinghouse_transcript {{/str}}</button>
+            </form>
+            {{/hasclasses}}
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">{{#str}} return_route_retest, local_meetinghouse_transcript {{/str}}</h5>
+                    <p class="small text-muted">{{#str}} return_route_retest_help, local_meetinghouse_transcript {{/str}}</p>
+            {{^hastests}}<div class="alert alert-info">{{#str}} return_notests, local_meetinghouse_transcript {{/str}}</div>{{/hastests}}
+            {{#hastests}}
+            <form method="post" action="{{action}}">
+                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                <input type="hidden" name="action" value="later">
+                <input type="hidden" name="route" value="later">
+                <input type="hidden" name="way" value="retest">
+                <input type="hidden" name="userid" value="{{userid}}">
+                <input type="hidden" name="cohortid" value="{{cohortid}}">
+                <div class="mb-2">
+                    <label class="form-label" for="mh-return-test">{{#str}} return_test, local_meetinghouse_transcript {{/str}}</label>
+                    <select class="form-select" name="testid" id="mh-return-test">
+                        {{#tests}}<option value="{{value}}">{{{label}}}</option>{{/tests}}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="mh-return-note-test">{{#str}} return_note, local_meetinghouse_transcript {{/str}}</label>
+                    <textarea class="form-control" name="note" id="mh-return-note-test" rows="2"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">{{#str}} return_confirm, local_meetinghouse_transcript {{/str}}</button>
+            </form>
+            {{/hastests}}
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">{{#str}} return_route_score, local_meetinghouse_transcript {{/str}}</h5>
+                    <p class="small text-muted">{{#str}} return_route_score_help, local_meetinghouse_transcript, {{months}} {{/str}}</p>
+            {{#scoresurl}}<p class="small"><a href="{{scoresurl}}">{{#str}} return_scoreslink, local_meetinghouse_transcript {{/str}}</a></p>{{/scoresurl}}
+            {{^hasscores}}<div class="alert alert-info">{{#str}} return_noscores, local_meetinghouse_transcript {{/str}}</div>{{/hasscores}}
+            {{#hasscores}}
+            {{^hasclasses}}<div class="alert alert-info">{{#str}} return_noclasses, local_meetinghouse_transcript {{/str}}</div>{{/hasclasses}}
+            {{#hasclasses}}
+            <form method="post" action="{{action}}">
+                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                <input type="hidden" name="action" value="later">
+                <input type="hidden" name="route" value="later">
+                <input type="hidden" name="way" value="score">
+                <input type="hidden" name="userid" value="{{userid}}">
+                <input type="hidden" name="cohortid" value="{{cohortid}}">
+                <div class="mb-2">
+                    <label class="form-label" for="mh-return-score">{{#str}} return_score, local_meetinghouse_transcript {{/str}}</label>
+                    <select class="form-select" name="resultid" id="mh-return-score" required>
+                        <option value="">{{#str}} choosedots, core {{/str}}</option>
+                        {{#scores}}<option value="{{value}}">{{{label}}}</option>{{/scores}}
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" for="mh-return-class-score">{{#str}} return_class, local_meetinghouse_transcript {{/str}}</label>
+                    <select class="form-select" name="classid" id="mh-return-class-score" required>
+                        <option value="">{{#str}} choosedots, core {{/str}}</option>
+                        {{#classes}}<option value="{{value}}">{{{label}}}</option>{{/classes}}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="mh-return-note-score">{{#str}} return_note_other, local_meetinghouse_transcript {{/str}}</label>
+                    <textarea class="form-control" name="note" id="mh-return-note-score" rows="2"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">{{#str}} return_confirm, local_meetinghouse_transcript {{/str}}</button>
+            </form>
+            {{/hasclasses}}
+            {{/hasscores}}
+                </div>
+            </div>
+        </div>
+    </div>
+    {{/blocked}}
+    {{/later}}
+
+    {{#hashistory}}
+    <h4>{{#str}} return_history, local_meetinghouse_transcript {{/str}}</h4>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} return_col_when, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} return_col_route, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} return_col_from, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} return_col_to, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} return_col_class, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} return_col_result, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} return_col_by, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} return_col_note, local_meetinghouse_transcript {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#history}}
+                <tr>
+                    <td>{{when}}</td>
+                    <td>{{route}}</td>
+                    <td>{{{from}}}</td>
+                    <td>{{{to}}}</td>
+                    <td>{{{class}}}</td>
+                    <td>{{result}}</td>
+                    <td>{{by}}</td>
+                    <td>{{note}}</td>
+                </tr>
+                {{/history}}
+            </tbody>
+        </table>
+    </div>
+    {{/hashistory}}
+</div>

@@ -57,4 +57,15 @@ $tasks = [
         'month' => '*',
         'dayofweek' => '6',
     ],
+    [
+        // Closes finished makeup exams at night, when nobody is writing on
+        // the quizzes whose settings it puts back.
+        'classname' => 'local_meetinghouse_transcript\task\close_makeups',
+        'blocking' => 0,
+        'minute' => '20',
+        'hour' => '1',
+        'day' => '*',
+        'month' => '*',
+        'dayofweek' => '*',
+    ],
 ];

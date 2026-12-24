@@ -1,0 +1,434 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_meetinghouse_admin/cohort_psychometrics
+
+    Did the placement test predict the exam results of one cohort? Built by
+    \block_meetinghouse_admin\output\cohort_psychometrics.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "actionurl": "https://example.com/blocks/meetinghouse_admin/cohort_psychometrics.php",
+        "cohorts": [{"id": 3, "name": "Fall 2026", "selected": true}],
+        "csvurl": "https://example.com/blocks/meetinghouse_admin/cohort_psychometrics.php?cohortid=3&download=csv",
+        "report": {
+            "tiles": [{"label": "Students", "value": 42}],
+            "tone": "success",
+            "headline": "Yes. Students who placed higher clearly did better in the exams.",
+            "findings": ["This rests on 38 students."],
+            "validity": {"n": 38, "withheld": false, "r": "0.58", "range": "0.31 to 0.76", "holds": true, "rho": "0.55",
+                         "explained": "34", "slope": "1.20", "se": "6.1", "corrected": "0.70",
+                         "correctednote": "An estimate, not a measurement."},
+            "both": {"summary": "Rests on 38 students.",
+                     "rows": [{"name": "Placement, GSE", "beta": "0.50", "points": "1.10", "holds": true}]},
+            "hasparts": true,
+            "parts": [{"name": "Reading", "n": 38, "mean": "44.0", "sd": "6.0", "withheld": false, "r": "0.50",
+                       "range": "0.20 to 0.71", "holds": true, "rho": "0.48"}],
+            "agreement": [{"name": "Reading and Listening", "n": 12, "withheld": "Withheld: fewer than 20 students"}],
+            "hassections": false,
+            "sections": [],
+            "hassets": true,
+            "sets": [{"names": "A2 Midterm, A2 Final", "n": 38, "mean": "71.0", "sd": "8.0", "alpha": "0.80", "sem": "3.6"}],
+            "hasclasses": true,
+            "classes": [{"name": "Level 1 Morning", "n": 20, "mean": "41.0", "sd": "4.0", "overlap": "62%", "mixed": true}],
+            "trend": {"summary": "Of 38 students with enough exams, 2 gained on the others."},
+            "notrend": "",
+            "method": "<p>How it is done.</p>",
+            "hasstudents": true,
+            "students": [{"name": "Jordan Example", "url": "#", "left": false, "classname": "Level 1 Morning", "level": "A2+",
+                          "gse": "41.0", "total": "88.0", "exams": 3, "predicted": "70.0", "gap": "+18.0",
+                          "attendance": "96%", "slope": "+2.1", "direction": "Gaining", "gaining": true,
+                          "next": "+9 (-2 to +20)", "status": "Better than predicted", "tone": "info",
+                          "note": "Review for a higher class."}]
+        }
+    }
+}}
+<div class="block-meetinghouse-admin-psych">
+    <form method="get" action="{{actionurl}}" class="d-flex flex-wrap gap-2 align-items-end mb-3">
+        <div>
+            <label for="mh-psych-cohort" class="form-label">{{#str}} cohort, core_cohort {{/str}}</label>
+            <select id="mh-psych-cohort" name="cohortid" class="form-select">
+                <option value="0">{{#str}} choosedots, core {{/str}}</option>
+                {{#cohorts}}
+                <option value="{{id}}"{{#selected}} selected{{/selected}}>{{name}}</option>
+                {{/cohorts}}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">{{#str}} psych_apply, block_meetinghouse_admin {{/str}}</button>
+        {{#report}}{{#hasstudents}}
+        <a href="{{csvurl}}" class="btn btn-outline-secondary">{{#str}} report_export_csv, block_meetinghouse_admin {{/str}}</a>
+        {{/hasstudents}}{{/report}}
+    </form>
+
+    {{^report}}
+    <div class="alert alert-info">{{#str}} psych_choose, block_meetinghouse_admin {{/str}}</div>
+    {{/report}}
+
+    {{#report}}
+    {{^hasstudents}}
+    <div class="alert alert-info">{{#str}} psych_nostudents, block_meetinghouse_admin {{/str}}</div>
+    {{/hasstudents}}
+    {{#hasstudents}}
+    <div class="row row-cols-2 row-cols-md-3 row-cols-xl-6 g-2 mb-3">
+        {{#tiles}}
+        <div class="col">
+            <div class="card h-100">
+                <div class="card-body py-2 px-3">
+                    <div class="small text-muted">{{label}}</div>
+                    <div class="h4 mb-0">{{value}}</div>
+                </div>
+            </div>
+        </div>
+        {{/tiles}}
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <h3 class="h5 card-title">{{#str}} psych_h_verdict, block_meetinghouse_admin {{/str}}</h3>
+            <div class="alert alert-{{tone}}">{{headline}}</div>
+            <ul class="mb-3">
+                {{#findings}}
+                <li class="mb-1">{{.}}</li>
+                {{/findings}}
+            </ul>
+
+            <details>
+                <summary>{{#str}} psych_h_stats, block_meetinghouse_admin {{/str}}</summary>
+                <div class="pt-3">
+                {{#validity}}
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle w-auto">
+                        <tbody>
+                            <tr>
+                                <th scope="row">{{#str}} psych_stat_link, block_meetinghouse_admin {{/str}}</th>
+                                <td>
+                                    {{#withheld}}<span class="text-muted">{{withheld}}</span>{{/withheld}}
+                                    {{^withheld}}<strong>{{r}}</strong>
+                                        <span class="text-muted">({{range}})</span>
+                                        {{> block_meetinghouse_admin/cohort_psychometrics_holds }}{{/withheld}}
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">{{#str}} psych_stat_rho, block_meetinghouse_admin {{/str}}</th>
+                                <td>{{rho}}</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">{{#str}} psych_stat_explained, block_meetinghouse_admin {{/str}}</th>
+                                <td>{{explained}}</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">{{#str}} psych_stat_slope, block_meetinghouse_admin {{/str}}</th>
+                                <td>{{slope}}</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">{{#str}} psych_stat_se, block_meetinghouse_admin {{/str}}</th>
+                                <td>{{se}}</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    {{#str}} psych_stat_corrected, block_meetinghouse_admin {{/str}}
+                                    <div class="small text-muted fw-normal block-meetinghouse-admin-psych-note">
+                                        {{correctednote}}
+                                    </div>
+                                </th>
+                                <td>{{corrected}}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                {{/validity}}
+
+                {{#both}}
+                <h4 class="h6 mt-4">{{#str}} psych_h_both, block_meetinghouse_admin {{/str}}</h4>
+                <p class="small text-muted">
+                    {{summary}}
+                </p>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle w-auto">
+                        <thead>
+                            <tr>
+                                <td></td>
+                                <th scope="col" class="text-end">{{#str}} psych_col_beta, block_meetinghouse_admin {{/str}}</th>
+                                <th scope="col" class="text-end">{{#str}} psych_col_points, block_meetinghouse_admin {{/str}}</th>
+                                <td></td>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {{#rows}}
+                            <tr>
+                                <th scope="row">{{name}}</th>
+                                <td class="text-end">{{beta}}</td>
+                                <td class="text-end">{{points}}</td>
+                                <td>{{> block_meetinghouse_admin/cohort_psychometrics_holds }}</td>
+                            </tr>
+                            {{/rows}}
+                        </tbody>
+                    </table>
+                </div>
+                {{/both}}
+
+                {{#hasparts}}
+                <h4 class="h6 mt-4">{{#str}} psych_h_parts, block_meetinghouse_admin {{/str}}</h4>
+                <p class="small text-muted">{{#str}} psych_note_parts, block_meetinghouse_admin {{/str}}</p>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th scope="col">{{#str}} psych_col_part, block_meetinghouse_admin {{/str}}</th>
+                                <th scope="col" class="text-end">{{#str}} psych_col_n, block_meetinghouse_admin {{/str}}</th>
+                                <th scope="col" class="text-end">{{#str}} psych_col_mean, block_meetinghouse_admin {{/str}}</th>
+                                <th scope="col" class="text-end">{{#str}} psych_col_sd, block_meetinghouse_admin {{/str}}</th>
+                                <th scope="col" class="ps-4">{{#str}} psych_col_link, block_meetinghouse_admin {{/str}}</th>
+                                <th scope="col" class="text-end">{{#str}} psych_col_rho, block_meetinghouse_admin {{/str}}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {{#parts}}
+                            <tr>
+                                <th scope="row">{{name}}</th>
+                                <td class="text-end">{{n}}</td>
+                                <td class="text-end">{{mean}}</td>
+                                <td class="text-end">{{sd}}</td>
+                                <td class="ps-4">
+                                    {{#withheld}}<span class="text-muted">{{withheld}}</span>{{/withheld}}
+                                    {{^withheld}}<strong>{{r}}</strong>
+                                        <span class="text-muted">({{range}})</span>
+                                        {{> block_meetinghouse_admin/cohort_psychometrics_holds }}{{/withheld}}
+                                </td>
+                                <td class="text-end">{{^withheld}}{{rho}}{{/withheld}}</td>
+                            </tr>
+                            {{/parts}}
+                        </tbody>
+                    </table>
+                </div>
+
+                <h4 class="h6 mt-4">{{#str}} psych_h_agreement, block_meetinghouse_admin {{/str}}</h4>
+                <p class="small text-muted">{{#str}} psych_note_agreement, block_meetinghouse_admin {{/str}}</p>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th scope="col">{{#str}} psych_col_pair, block_meetinghouse_admin {{/str}}</th>
+                                <th scope="col" class="text-end">{{#str}} psych_col_n, block_meetinghouse_admin {{/str}}</th>
+                                <th scope="col" class="ps-4">{{#str}} psych_col_link, block_meetinghouse_admin {{/str}}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {{#agreement}}
+                            <tr>
+                                <th scope="row">{{name}}</th>
+                                <td class="text-end">{{n}}</td>
+                                <td class="ps-4">
+                                    {{#withheld}}<span class="text-muted">{{withheld}}</span>{{/withheld}}
+                                    {{^withheld}}<strong>{{r}}</strong>
+                                        <span class="text-muted">({{range}})</span>
+                                        {{> block_meetinghouse_admin/cohort_psychometrics_holds }}{{/withheld}}
+                                </td>
+                            </tr>
+                            {{/agreement}}
+                        </tbody>
+                    </table>
+                </div>
+                {{/hasparts}}
+
+                {{#hassections}}
+                <h4 class="h6 mt-4">{{#str}} psych_h_sections, block_meetinghouse_admin {{/str}}</h4>
+                <p class="small text-muted">{{#str}} psych_note_sections, block_meetinghouse_admin {{/str}}</p>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th scope="col">{{#str}} psych_col_section, block_meetinghouse_admin {{/str}}</th>
+                                <th scope="col" class="text-end">{{#str}} psych_col_n, block_meetinghouse_admin {{/str}}</th>
+                                <th scope="col" class="text-end">{{#str}} psych_col_mean, block_meetinghouse_admin {{/str}}</th>
+                                <th scope="col" class="text-end">{{#str}} psych_col_sd, block_meetinghouse_admin {{/str}}</th>
+                                <th scope="col" class="ps-4">{{#str}} psych_col_link, block_meetinghouse_admin {{/str}}</th>
+                                <th scope="col" class="text-end">{{#str}} psych_col_rho, block_meetinghouse_admin {{/str}}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {{#sections}}
+                            <tr>
+                                <th scope="row">{{name}}</th>
+                                <td class="text-end">{{n}}</td>
+                                <td class="text-end">{{mean}}</td>
+                                <td class="text-end">{{sd}}</td>
+                                <td class="ps-4">
+                                    {{#withheld}}<span class="text-muted">{{withheld}}</span>{{/withheld}}
+                                    {{^withheld}}<strong>{{r}}</strong>
+                                        <span class="text-muted">({{range}})</span>
+                                        {{> block_meetinghouse_admin/cohort_psychometrics_holds }}{{/withheld}}
+                                </td>
+                                <td class="text-end">{{^withheld}}{{rho}}{{/withheld}}</td>
+                            </tr>
+                            {{/sections}}
+                        </tbody>
+                    </table>
+                </div>
+                {{/hassections}}
+
+                {{#hassets}}
+                <h4 class="h6 mt-4">{{#str}} psych_h_sets, block_meetinghouse_admin {{/str}}</h4>
+                <p class="small text-muted">{{#str}} psych_note_sets, block_meetinghouse_admin {{/str}}</p>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th scope="col">{{#str}} psych_col_set, block_meetinghouse_admin {{/str}}</th>
+                                <th scope="col" class="text-end">{{#str}} psych_col_n, block_meetinghouse_admin {{/str}}</th>
+                                <th scope="col" class="text-end">{{#str}} psych_col_mean, block_meetinghouse_admin {{/str}}</th>
+                                <th scope="col" class="text-end">{{#str}} psych_col_sd, block_meetinghouse_admin {{/str}}</th>
+                                <th scope="col" class="text-end">{{#str}} psych_col_alpha, block_meetinghouse_admin {{/str}}</th>
+                                <th scope="col" class="text-end">{{#str}} psych_col_sem, block_meetinghouse_admin {{/str}}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {{#sets}}
+                            <tr>
+                                <th scope="row">{{names}}</th>
+                                <td class="text-end">{{n}}</td>
+                                <td class="text-end">{{mean}}</td>
+                                <td class="text-end">{{sd}}</td>
+                                <td class="text-end">{{alpha}}</td>
+                                <td class="text-end">{{sem}}</td>
+                            </tr>
+                            {{/sets}}
+                        </tbody>
+                    </table>
+                </div>
+                {{/hassets}}
+                </div>
+            </details>
+            <details class="mt-2">
+                <summary>{{#str}} psych_h_method, block_meetinghouse_admin {{/str}}</summary>
+                <div class="pt-3">{{{method}}}</div>
+            </details>
+        </div>
+    </div>
+
+    {{#hasclasses}}
+    <div class="card mb-3">
+        <div class="card-body">
+            <h3 class="h5 card-title">{{#str}} psych_h_classes, block_meetinghouse_admin {{/str}}</h3>
+            <p class="small text-muted">{{#str}} psych_note_classes, block_meetinghouse_admin {{/str}}</p>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col">{{#str}} psych_col_class, block_meetinghouse_admin {{/str}}</th>
+                            <th scope="col" class="text-end">{{#str}} psych_col_n, block_meetinghouse_admin {{/str}}</th>
+                            <th scope="col" class="text-end">{{#str}} psych_col_gse, block_meetinghouse_admin {{/str}}</th>
+                            <th scope="col" class="text-end">{{#str}} psych_col_sd, block_meetinghouse_admin {{/str}}</th>
+                            <th scope="col" class="ps-4">{{#str}} psych_col_overlap, block_meetinghouse_admin {{/str}}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{#classes}}
+                        <tr>
+                            <th scope="row">{{name}}</th>
+                            <td class="text-end">{{n}}</td>
+                            <td class="text-end">{{mean}}</td>
+                            <td class="text-end">{{sd}}</td>
+                            <td class="ps-4">
+                                {{overlap}}
+                                {{#mixed}}
+                                <span class="badge text-bg-warning">
+                                    {{#str}} psych_mixed, block_meetinghouse_admin {{/str}}
+                                </span>
+                                {{/mixed}}
+                            </td>
+                        </tr>
+                        {{/classes}}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {{/hasclasses}}
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <h3 class="h5 card-title">{{#str}} psych_h_trend, block_meetinghouse_admin {{/str}}</h3>
+            {{#trend}}<p class="mb-0">{{summary}}</p>{{/trend}}
+            {{^trend}}<p class="mb-0 text-muted">{{notrend}}</p>{{/trend}}
+        </div>
+    </div>
+
+    <h3 class="h5">{{#str}} psych_h_students, block_meetinghouse_admin {{/str}}</h3>
+    <div class="mb-2">
+        <label for="mh-psych-filter" class="visually-hidden">{{#str}} psych_filter, block_meetinghouse_admin {{/str}}</label>
+        <input type="text" id="mh-psych-filter" class="form-control w-auto"
+            data-mh-filter="#mh-psych-students tbody tr"
+            placeholder="{{#str}} psych_filter, block_meetinghouse_admin {{/str}}">
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle" id="mh-psych-students">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} psych_col_student, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} psych_col_class, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} psych_col_gse, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col" class="text-end">{{#str}} psych_col_total, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col" class="text-end">{{#str}} psych_col_predicted, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col" class="text-end">{{#str}} psych_col_gap, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col" class="text-end">{{#str}} psych_col_attendance, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col" class="text-end">{{#str}} psych_col_slope, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col" class="ps-4">{{#str}} psych_col_next, block_meetinghouse_admin {{/str}}</th>
+                    <th scope="col">{{#str}} psych_col_status, block_meetinghouse_admin {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#students}}
+                <tr>
+                    <td>
+                        <a href="{{url}}">{{name}}</a>
+                        {{#left}}
+                        <span class="badge text-bg-secondary">
+                            {{#str}} psych_left, block_meetinghouse_admin {{/str}}
+                        </span>
+                        {{/left}}
+                    </td>
+                    <td>{{classname}}</td>
+                    <td class="text-nowrap">{{gse}}{{#level}} <span class="text-muted">{{level}}</span>{{/level}}</td>
+                    <td class="text-end">{{total}}</td>
+                    <td class="text-end">{{predicted}}</td>
+                    <td class="text-end">{{gap}}</td>
+                    <td class="text-end">{{attendance}}</td>
+                    <td class="text-end">
+                        {{slope}}
+                        {{#direction}}
+                        <span class="badge {{#gaining}}text-bg-success{{/gaining}}{{^gaining}}text-bg-warning{{/gaining}}">
+                            {{direction}}
+                        </span>
+                        {{/direction}}
+                    </td>
+                    <td class="ps-4 text-nowrap">{{next}}</td>
+                    <td>
+                        <span class="badge text-bg-{{tone}}">{{status}}</span>
+                        {{#note}}<div class="small text-muted">{{note}}</div>{{/note}}
+                    </td>
+                </tr>
+                {{/students}}
+            </tbody>
+        </table>
+    </div>
+    {{/hasstudents}}
+    {{/report}}
+</div>

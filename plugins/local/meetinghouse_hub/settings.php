@@ -146,6 +146,14 @@ if ($hassiteconfig) {
         'local/meetinghouse_hub:manageschedule'
     ));
 
+    // Week board: every class's teacher on each teaching day, set from one screen.
+    $ADMIN->add('mh_hub_cat', new admin_externalpage(
+        'mh_hub_weekboard',
+        get_string('weekboard', 'local_meetinghouse_hub'),
+        new moodle_url('/local/meetinghouse_hub/weekboard.php'),
+        'local/meetinghouse_hub:manageschedule'
+    ));
+
     // Class assignments (viewable by coordinators/clients).
     $ADMIN->add('mh_hub_cat', new admin_externalpage(
         'mh_hub_class_assignments',
@@ -175,6 +183,14 @@ if ($hassiteconfig) {
         'mh_hub_leave_review',
         get_string('leavereview', 'local_meetinghouse_hub'),
         new moodle_url('/local/meetinghouse_hub/leave_review.php'),
+        'local/meetinghouse_hub:manage'
+    ));
+
+    // Teacher absences: approved absences with a cover teacher per teaching day.
+    $ADMIN->add('mh_hub_cat', new admin_externalpage(
+        'mh_hub_absences',
+        get_string('absences', 'local_meetinghouse_hub'),
+        new moodle_url('/local/meetinghouse_hub/absences.php'),
         'local/meetinghouse_hub:manage'
     ));
 

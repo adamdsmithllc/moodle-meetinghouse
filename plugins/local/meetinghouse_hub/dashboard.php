@@ -55,7 +55,11 @@ $sql = "SELECT sc.id, ts.starttime, ts.endtime
          WHERE sc.userid = :userid
            AND sc.effectivefrom <= :now
            AND (sc.effectiveto IS NULL OR sc.effectiveto >= :now2)";
-$slots = $DB->get_records_sql($sql, ['userid' => $userid, 'now' => $now, 'now2' => $now]);
+// A row runs through its last day, so its end is compared with today's midnight.
+$slots = $DB->get_records_sql(
+    $sql,
+    ['userid' => $userid, 'now' => $now, 'now2' => \local_meetinghouse_core\schedule_day::today()]
+);
 foreach ($slots as $slot) {
     $start = strtotime("2026-01-01 " . $slot->starttime);
     $end = strtotime("2026-01-01 " . $slot->endtime);
@@ -95,6 +99,14 @@ $links = [
     ['url' => '/local/meetinghouse_hub/pd.php', 'label' => get_string('pd', 'local_meetinghouse_hub')],
     ['url' => '/local/meetinghouse_hub/leave.php', 'label' => get_string('leaverequests', 'local_meetinghouse_hub')],
 ];
+// The two staffing screens, for those who may open them.
+$syscontext = context_system::instance();
+if (has_capability('local/meetinghouse_hub:manageschedule', $syscontext)) {
+    $links[] = ['url' => '/local/meetinghouse_hub/weekboard.php', 'label' => get_string('weekboard', 'local_meetinghouse_hub')];
+}
+if (has_capability('local/meetinghouse_hub:manage', $syscontext)) {
+    $links[] = ['url' => '/local/meetinghouse_hub/absences.php', 'label' => get_string('absences', 'local_meetinghouse_hub')];
+}
 
 foreach ($links as $link) {
     echo '<div class="col-md-4">';

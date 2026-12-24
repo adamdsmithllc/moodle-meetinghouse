@@ -26,6 +26,18 @@ defined('MOODLE_INTERNAL') || die();
 
 $tasks = [
     [
+        'classname' => 'local_meetinghouse_hub\\task\\withdraw_ended_access',
+        // Daily at 01:05, before the coverage task: a teacher taken off a
+        // class from a later date keeps access through the last day, and
+        // loses it the night after.
+        'blocking' => 0,
+        'minute' => '5',
+        'hour' => '1',
+        'day' => '*',
+        'month' => '*',
+        'dayofweek' => '*',
+    ],
+    [
         'classname' => 'local_meetinghouse_hub\\task\\cleanup_expired_coverage',
         // Run daily at 01:15 local time: after midnight so today is cleanly
         // rolled over, before the first morning shift so expired access is
