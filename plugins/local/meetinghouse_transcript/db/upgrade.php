@@ -1147,5 +1147,17 @@ function xmldb_local_meetinghouse_transcript_upgrade($oldversion): bool {
         upgrade_plugin_savepoint(true, 2026122500, 'local', 'meetinghouse_transcript');
     }
 
+    if ($oldversion < 2026122801) {
+        // What each document says, for the page that checks it.
+        $table = new xmldb_table('local_meetinghouse_transcript_issues');
+        foreach (['docname' => 'timecreated', 'docissuer' => 'docname'] as $name => $after) {
+            $field = new xmldb_field($name, XMLDB_TYPE_CHAR, '255', null, null, null, null, $after);
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026122801, 'local', 'meetinghouse_transcript');
+    }
+
     return true;
 }

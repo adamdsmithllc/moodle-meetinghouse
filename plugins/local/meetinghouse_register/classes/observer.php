@@ -41,13 +41,25 @@ class observer {
     }
 
     /**
-     * Switch off the links that send registrants to the deleted course.
+     * Switch off the links whose registrants start in the deleted course, and
+     * take it out of the other links' lists of more courses.
      *
      * @param \core\event\course_deleted $event
      * @return void
      */
     public static function course_deleted(\core\event\course_deleted $event): void {
         self::disable(['courseid' => (int) $event->objectid]);
+        local\link_manager::forget_extra_course((int) $event->objectid);
+    }
+
+    /**
+     * The first login of a registrant completes the registration.
+     *
+     * @param \core\event\user_loggedin $event
+     * @return void
+     */
+    public static function user_loggedin(\core\event\user_loggedin $event): void {
+        local\registrar::complete((int) $event->objectid);
     }
 
     /**

@@ -189,6 +189,8 @@ class provider implements
             'format'      => 'privacy:metadata:issues:format',
             'generatedby' => 'privacy:metadata:issues:generatedby',
             'timecreated' => 'privacy:metadata:issues:timecreated',
+            'docname'     => 'privacy:metadata:issues:docname',
+            'docissuer'   => 'privacy:metadata:issues:docissuer',
         ], 'privacy:metadata:issues');
 
         $collection->add_database_table('local_meetinghouse_transcript_exam_sittings', [
@@ -514,6 +516,13 @@ class provider implements
             ['uid' => $userid, 'gid' => $userid]
         );
 
+        // A document that this person made for somebody else has that person's name on it.
+        foreach ($issues as $issue) {
+            if ((int) $issue->userid !== (int) $userid) {
+                unset($issue->docname);
+            }
+        }
+
         if ($issues) {
             $context = \context_system::instance();
             writer::with_context($context)->export_data(
@@ -742,7 +751,7 @@ class provider implements
 
         // The issue record keeps its verification code and loses the people.
         $DB->execute("UPDATE {local_meetinghouse_transcript_issues}
-                         SET userid = NULL, studentid = 0
+                         SET userid = NULL, studentid = 0, docname = NULL
                        WHERE userid {$insql}", $params);
         $DB->set_field_select(self::PREFIX . 'issues', 'generatedby', 0, "generatedby {$insql}", $params);
     }
@@ -860,7 +869,8 @@ class provider implements
             return;
         }
         // Anonymize rather than delete to preserve verification records.
-        $DB->execute("UPDATE {local_meetinghouse_transcript_issues} SET userid = NULL, studentid = 0, generatedby = 0");
+        $DB->execute("UPDATE {local_meetinghouse_transcript_issues}
+                         SET userid = NULL, studentid = 0, generatedby = 0, docname = NULL");
 
         $fs = get_file_storage();
         foreach (array_merge(self::USER_FILEAREAS, ['absence_documentation']) as $area) {

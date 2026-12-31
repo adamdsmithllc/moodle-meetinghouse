@@ -38,6 +38,14 @@ if ($hassiteconfig) {
         0
     ));
 
+    // Off unless chosen: a site that closed self-registration meant it for these links too.
+    $settings->add(new admin_setting_configcheckbox(
+        'local_meetinghouse_register/linksonly',
+        get_string('setting_linksonly', 'local_meetinghouse_register'),
+        get_string('setting_linksonly_desc', 'local_meetinghouse_register'),
+        0
+    ));
+
     $settings->add(new \local_meetinghouse_register\admin\setting_courseselect(
         'local_meetinghouse_register/defaultcourseid',
         get_string('setting_defaultcourse', 'local_meetinghouse_register'),
@@ -60,6 +68,21 @@ if ($hassiteconfig) {
         get_string('setting_requireconfirmation', 'local_meetinghouse_register'),
         get_string('setting_confirmbyemail_desc', 'local_meetinghouse_register'),
         1
+    ));
+
+    $settings->add(new admin_setting_configcolourpicker(
+        'local_meetinghouse_register/mailcolor',
+        get_string('setting_mailcolor', 'local_meetinghouse_register'),
+        get_string('setting_mailcolor_desc', 'local_meetinghouse_register'),
+        '#0f6cbf'
+    ));
+
+    // Off unless chosen: many logos are drawn for a white page and disappear on the colored band.
+    $settings->add(new admin_setting_configcheckbox(
+        'local_meetinghouse_register/maillogo',
+        get_string('setting_maillogo', 'local_meetinghouse_register'),
+        get_string('setting_maillogo_desc', 'local_meetinghouse_register'),
+        0
     ));
 
     $settings->add(new admin_setting_configcheckbox(

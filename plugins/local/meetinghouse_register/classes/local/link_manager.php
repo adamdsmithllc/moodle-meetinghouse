@@ -50,9 +50,12 @@ class link_manager {
      * @param string $name Partner name
      * @param int $courseid
      * @param int $cohortid
+     * @param int[] $extracourses More courses to enrol into
+     * @param bool $leadform Whether the link opens the short form for leads
+     * @param string $intro Text over the short form
      * @return int
      */
-    public static function create($name, $courseid, $cohortid) {
+    public static function create($name, $courseid, $cohortid, array $extracourses = [], $leadform = false, $intro = '') {
         global $DB, $USER;
         $now = time();
         $record = (object) [
@@ -60,6 +63,9 @@ class link_manager {
             'name'         => $name,
             'courseid'     => (int) $courseid,
             'cohortid'     => (int) $cohortid,
+            'extracourses' => implode(',', array_map('intval', $extracourses)),
+            'leadform'     => $leadform ? 1 : 0,
+            'intro'        => $intro,
             'enabled'      => 1,
             'regcount'     => 0,
             'usercreated'  => (int) $USER->id,
@@ -67,6 +73,17 @@ class link_manager {
             'timemodified' => $now,
         ];
         return $DB->insert_record(self::TABLE, $record);
+    }
+
+    /**
+     * The courses a link enrols into, the first one first; none means the site default.
+     *
+     * @param \stdClass $link
+     * @return int[]
+     */
+    public static function course_ids(\stdClass $link): array {
+        $ids = array_merge([(int) $link->courseid], array_map('intval', explode(',', (string) ($link->extracourses ?? ''))));
+        return array_values(array_unique(array_filter($ids)));
     }
 
     /**
@@ -81,6 +98,43 @@ class link_manager {
             return false;
         }
         return $DB->get_record(self::TABLE, ['token' => $token, 'enabled' => 1]);
+    }
+
+    /**
+     * The link of a public page, or false when the page was opened without one.
+     * A link that was switched off or deleted is closed: its visitors must not
+     * end up in the open registration, which asks for other things and enrols elsewhere.
+     *
+     * @param string $token
+     * @return \stdClass|false
+     * @throws \moodle_exception when the link is closed
+     */
+    public static function require_by_token($token) {
+        $link = self::get_by_token($token);
+        if (!$link && $token !== '') {
+            throw new \moodle_exception('link_closed', 'local_meetinghouse_register');
+        }
+        return $link;
+    }
+
+    /**
+     * Take a deleted course out of the lists of more courses.
+     *
+     * @param int $courseid
+     * @return void
+     */
+    public static function forget_extra_course(int $courseid): void {
+        global $DB;
+        foreach ($DB->get_records_select(self::TABLE, $DB->sql_isnotempty(self::TABLE, 'extracourses', true, true)) as $link) {
+            $ids = explode(',', $link->extracourses);
+            if (in_array((string) $courseid, $ids, true)) {
+                $DB->update_record(self::TABLE, (object) [
+                    'id' => (int) $link->id,
+                    'extracourses' => implode(',', array_diff($ids, [(string) $courseid])),
+                    'timemodified' => time(),
+                ]);
+            }
+        }
     }
 
     /**
@@ -137,10 +191,16 @@ class link_manager {
     /**
      * Build the shareable public URL for a link.
      *
+     * A link with the short form opens it at once; the others start at the language picker.
+     *
      * @param string $token
+     * @param bool $leadform
      * @return \moodle_url
      */
-    public static function public_url($token) {
+    public static function public_url($token, $leadform = false) {
+        if ($leadform) {
+            return new \moodle_url('/local/meetinghouse_register/register.php', ['b' => $token]);
+        }
         return new \moodle_url('/local/meetinghouse_register/index.php', ['b' => $token]);
     }
 }

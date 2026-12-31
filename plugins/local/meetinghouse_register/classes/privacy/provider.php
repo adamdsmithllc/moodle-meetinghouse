@@ -60,6 +60,7 @@ class provider implements
             'nativelang'  => 'privacy:metadata:signups:nativelang',
             'ip'          => 'privacy:metadata:signups:ip',
             'timecreated' => 'privacy:metadata:signups:timecreated',
+            'completed'   => 'privacy:metadata:signups:completed',
         ], 'privacy:metadata:signups');
         $collection->add_database_table(self::LINKS, [
             'usercreated' => 'privacy:metadata:links:usercreated',
@@ -127,6 +128,7 @@ class provider implements
                 'nativelang'  => $r->nativelang,
                 'ip'          => $r->ip,
                 'timecreated' => transform::datetime($r->timecreated),
+                'completed'   => transform::yesno($r->completed),
             ];
         }
         if ($signups) {

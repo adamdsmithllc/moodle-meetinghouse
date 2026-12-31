@@ -55,6 +55,10 @@ body.mhreg-page .region-main-content {
     margin: 2.25rem 0 1.1rem;
 }
 
+.mhreg-intro {
+    margin-bottom: 1.25rem;
+}
+
 .mhreg-partner {
     text-align: center;
     color: #13226b;
@@ -214,4 +218,22 @@ body.mhreg-page .region-main-content {
     .mhreg-top {
         grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     }
+}
+
+/* ---- Confirming the email address ----
+   This page takes the box of the site's login page, and a theme may paint that box in the color of its
+   headings and buttons. The heading follows the text of the box, and the button has an outline. */
+body.mhreg-confirm-page .mhreg-confirm h1 {
+    color: inherit !important;
+}
+
+body.mhreg-confirm-page .mhreg-confirm .btn {
+    border: 2px solid currentColor !important;
+    font-weight: 700;
+    padding: 0.6rem 1.4rem;
+}
+
+body.mhreg-confirm-page .mhreg-confirm .btn:hover,
+body.mhreg-confirm-page .mhreg-confirm .btn:focus {
+    text-decoration: underline;
 }

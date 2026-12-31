@@ -51,6 +51,15 @@ if ($hassiteconfig) {
         ['accepted_types' => ['.png', '.jpg', '.jpeg']]
     ));
 
+    $settings->add(new admin_setting_configstoredfile(
+        'local_meetinghouse_transcript/certlogo',
+        get_string('certlogo', 'local_meetinghouse_transcript'),
+        get_string('certlogo_desc', 'local_meetinghouse_transcript'),
+        'certlogo',
+        0,
+        ['accepted_types' => ['.png', '.jpg', '.jpeg']]
+    ));
+
     $settings->add(new admin_setting_configcolourpicker(
         'local_meetinghouse_transcript/headercolor',
         get_string('header_color', 'local_meetinghouse_transcript'),
@@ -71,6 +80,28 @@ if ($hassiteconfig) {
         get_string('footer_text_desc', 'local_meetinghouse_transcript'),
         '',
         PARAM_TEXT
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'local_meetinghouse_transcript/samebranding',
+        get_string('samebranding', 'local_meetinghouse_transcript'),
+        get_string('samebranding_desc', 'local_meetinghouse_transcript'),
+        0
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'local_meetinghouse_transcript/onepage',
+        get_string('onepage', 'local_meetinghouse_transcript'),
+        get_string('onepage_desc', 'local_meetinghouse_transcript'),
+        0
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'local_meetinghouse_transcript/validyears',
+        get_string('validyears', 'local_meetinghouse_transcript'),
+        get_string('validyears_desc', 'local_meetinghouse_transcript'),
+        0,
+        PARAM_INT
     ));
 
     // Default fields.
@@ -96,6 +127,14 @@ if ($hassiteconfig) {
         'local_meetinghouse_transcript/verify_heading',
         get_string('verification', 'local_meetinghouse_transcript'),
         ''
+    ));
+
+    // Off unless chosen: the page shows a student's name to whoever holds the code.
+    $settings->add(new admin_setting_configcheckbox(
+        'local_meetinghouse_transcript/publicverify',
+        get_string('publicverify', 'local_meetinghouse_transcript'),
+        get_string('publicverify_desc', 'local_meetinghouse_transcript'),
+        0
     ));
 
     $settings->add(new admin_setting_configtext(

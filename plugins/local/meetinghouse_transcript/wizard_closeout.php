@@ -107,12 +107,12 @@ if (data_submitted() && confirm_sesskey()) {
                 }
                 $fs->create_file_from_string($filerecord, $content);
 
-                $DB->insert_record('local_meetinghouse_transcript_issues', (object) [
+                $DB->insert_record('local_meetinghouse_transcript_issues', (object) ([
                     'studentid' => $userid, 'userid' => $userid, 'groupid' => null,
                     'verifycode' => $verifycode, 'format' => 'pdf',
                     'fieldsjson' => json_encode($fields), 'generatedby' => $USER->id,
                     'timecreated' => time(),
-                ]);
+                ] + \local_meetinghouse_transcript\transcript_pdf::issue_details((int) $userid, 'pdf', $fields)));
                 $generated++;
             }
 
@@ -169,12 +169,12 @@ if (data_submitted() && confirm_sesskey()) {
                 }
                 $fs->create_file_from_string($filerecord, $content);
 
-                $DB->insert_record('local_meetinghouse_transcript_issues', (object) [
+                $DB->insert_record('local_meetinghouse_transcript_issues', (object) ([
                     'studentid' => $userid, 'userid' => $userid, 'groupid' => null,
                     'verifycode' => $verifycode, 'format' => 'certificate',
                     'fieldsjson' => '[]', 'generatedby' => $USER->id,
                     'timecreated' => time(),
-                ]);
+                ] + \local_meetinghouse_transcript\transcript_pdf::issue_details((int) $userid, 'certificate', [])));
                 $generated++;
             }
 

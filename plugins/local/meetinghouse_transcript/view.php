@@ -81,8 +81,18 @@ foreach ($userids as $i => $userid) {
     ) {
         $verifycode = '';
     }
+    // This page shows the student of today. After a change of name the code belongs to a paper with the
+    // old one, and a new paper needs a code of its own.
+    if ($verifycode !== '') {
+        $docname = $DB->get_field('local_meetinghouse_transcript_issues', 'docname', ['verifycode' => $verifycode]);
+        $now = \local_meetinghouse_transcript\transcript_pdf::issue_details((int) $userid, 'screen', $fields);
+        if ($docname !== null && $docname !== $now['docname']) {
+            $verifycode = '';
+        }
+    }
 
     $has = fn($key) => empty($fields) || in_array($key, $fields);
+    $orna = fn($score) => \local_meetinghouse_transcript\transcript_pdf::score_or_na((string) $score);
     $hub = $data['hub'] ?? null;
 
     $ctx = [
@@ -143,11 +153,11 @@ foreach ($userids as $i => $userid) {
                 'show_gse'          => $has('placement_gse'),
                 'gse'               => $p->gse_computed ?? $p->gselevel ?? '-',
                 'show_ielts'        => $has('placement_ielts'),
-                'ielts'             => $p->ielts ?? '-',
+                'ielts'             => $orna($p->ielts ?? '-'),
                 'show_toefl'        => $has('placement_toefl'),
-                'toefl'             => $p->toefl ?? '-',
+                'toefl'             => $orna($p->toefl ?? '-'),
                 'show_toefl_legacy' => $has('placement_toefl_legacy'),
-                'toefl_legacy'      => $p->toefl_legacy ?? '-',
+                'toefl_legacy'      => $orna($p->toefl_legacy ?? '-'),
             ];
         }
         $ctx['has_placements'] = !empty($ctx['placements']);
@@ -212,6 +222,8 @@ foreach ($userids as $i => $userid) {
         $ctx['end_cefr'] = $current ? ($current->cefr_computed ?? $current->cefrlevel ?? '-') : '-';
         $ctx['show_end_gse'] = $has('end_level_gse');
         $ctx['end_gse'] = $current ? ($current->gse_computed ?? $current->gselevel ?? '-') : '-';
+        $ctx['end_valid_until'] = $current
+            ? \local_meetinghouse_transcript\transcript_pdf::valid_until((int) $current->timecreated) : '';
     }
 
     echo $OUTPUT->render_from_template('local_meetinghouse_transcript/transcript_view', $ctx);

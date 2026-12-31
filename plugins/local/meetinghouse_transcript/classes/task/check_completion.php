@@ -140,7 +140,7 @@ class check_completion extends \core\task\scheduled_task {
                 $fs->create_file_from_string($filerecord, $content);
 
                 // Record the issue.
-                $DB->insert_record('local_meetinghouse_transcript_issues', (object) [
+                $DB->insert_record('local_meetinghouse_transcript_issues', (object) ([
                     'studentid' => $student->id,
                     'userid' => $student->id,
                     'groupid' => null,
@@ -149,7 +149,7 @@ class check_completion extends \core\task\scheduled_task {
                     'fieldsjson' => json_encode($fields),
                     'generatedby' => 0, // System-generated.
                     'timecreated' => $now,
-                ]);
+                ] + transcript_pdf::issue_details((int) $student->id, 'pdf', $fields)));
 
                 $generated++;
                 // The id, not the name: the cron log is kept outside Moodle's privacy tools.

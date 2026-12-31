@@ -59,6 +59,9 @@ class transcript_pdf extends \pdf {
     /** @var array Transcript data from data_collector. */
     private array $data = [];
 
+    /** @var bool The layout that puts a usual transcript on one page. */
+    private bool $compact = false;
+
     /** @var array Active field keys. */
     private array $fields = [];
 
@@ -85,8 +88,9 @@ class transcript_pdf extends \pdf {
         $this->SetCreator(get_string('pluginname', 'local_meetinghouse_transcript'));
         $this->SetAuthor($this->institution);
         $this->SetTitle(get_string('transcript', 'local_meetinghouse_transcript'));
-        $this->SetMargins(15, 45, 15);
-        $this->SetAutoPageBreak(true, 25);
+        $this->compact = (bool) get_config('local_meetinghouse_transcript', 'onepage');
+        $this->SetMargins(15, $this->compact ? 30 : 45, 15);
+        $this->SetAutoPageBreak(true, $this->compact ? 21 : 25);
         $this->setHeaderMargin(5);
         $this->setFooterMargin(10);
     }
@@ -99,22 +103,27 @@ class transcript_pdf extends \pdf {
 
         // Header bar background.
         $this->SetFillColor($rgb[0], $rgb[1], $rgb[2]);
-        $this->Rect(0, 0, 210, 38, 'F');
+        $this->Rect(0, 0, 210, $this->compact ? 26 : 38, 'F');
 
         // Logo.
         if ($this->logopath && file_exists($this->logopath)) {
-            $this->Image($this->logopath, 15, 5, 28, 0, '', '', '', true, 300, '', false, false, 0);
+            // Not resized: TCPDF's resizing loses the transparency of a logo.
+            if ($this->compact) {
+                $this->Image($this->logopath, 15, 3, 30, 20, '', '', '', false, 300, '', false, false, 0, 'LM');
+            } else {
+                $this->Image($this->logopath, 15, 5, 28, 0, '', '', '', false, 300, '', false, false, 0);
+            }
         }
 
         // Institution name.
         $this->SetTextColor(255, 255, 255);
         $this->SetFont('helvetica', 'B', 16);
-        $this->SetXY(50, 8);
+        $this->SetXY(50, $this->compact ? 4 : 8);
         $this->Cell(145, 10, $this->institution, 0, 1, 'L');
 
         // The "Academic Transcript" subtitle.
         $this->SetFont('helvetica', '', 11);
-        $this->SetXY(50, 19);
+        $this->SetXY(50, $this->compact ? 13 : 19);
         $this->Cell(145, 8, get_string('academic_transcript', 'local_meetinghouse_transcript'), 0, 1, 'L');
 
         // Reset text color.
@@ -190,15 +199,21 @@ class transcript_pdf extends \pdf {
         $this->render_external_exams();
 
         // Attendance and behavior from the hub (transcript) course.
-        $this->render_hub_section();
+        if (!$this->compact) {
+            $this->render_hub_section();
+        }
 
         // Academic courses  -  each with their grade tables.
         foreach ($this->data['academic_courses'] ?? [] as $course) {
             $this->render_academic_course($course);
         }
 
-        $this->render_overall_summary();
-        $this->render_end_levels();
+        if ($this->compact) {
+            $this->render_results();
+        } else {
+            $this->render_overall_summary();
+            $this->render_end_levels();
+        }
         $this->render_issue_info();
     }
 
@@ -238,7 +253,7 @@ class transcript_pdf extends \pdf {
             $info[] = [get_string('id_number', 'local_meetinghouse_transcript'), $student->id_number];
         }
 
-        $this->render_info_table($info);
+        $this->render_strip($info);
     }
 
     /**
@@ -269,12 +284,19 @@ class transcript_pdf extends \pdf {
             }
         }
 
+        if ($this->compact) {
+            $this->render_strip($info);
+            $info = [];
+        }
+
         if ($this->has_field('class_names') && !empty($this->data['courses'])) {
             $names = array_map(fn($c) => format_string($c->course->fullname), $this->data['courses']);
             $info[] = [get_string('courses_enrolled', 'local_meetinghouse_transcript'), implode(', ', $names)];
         }
 
-        $this->render_info_table($info);
+        if ($info) {
+            $this->render_info_table($info);
+        }
     }
 
     /**
@@ -292,6 +314,7 @@ class transcript_pdf extends \pdf {
 
         $this->section_heading(get_string('placement_results', 'local_meetinghouse_transcript'));
 
+        $table = [];
         foreach ($placements as $p) {
             $info = [];
             $info[] = [get_string('test_name', 'local_meetinghouse_transcript'), $p->quizname ?? '-'];
@@ -311,7 +334,7 @@ class transcript_pdf extends \pdf {
                       'placement_toefl_legacy' => 'toefl_legacy'] as $field => $prop
             ) {
                 if ($this->has_field($field) && !empty($p->$prop)) {
-                    $info[] = [get_string($field, 'local_meetinghouse_transcript'), $p->$prop];
+                    $info[] = [get_string($field, 'local_meetinghouse_transcript'), self::score_or_na((string) $p->$prop)];
                 }
             }
             if ($this->has_field('placement_theta')) {
@@ -319,8 +342,18 @@ class transcript_pdf extends \pdf {
                 $info[] = [get_string('standard_error', 'local_meetinghouse_transcript'), round($p->currentse, 2)];
             }
 
+            if ($this->compact) {
+                $table[] = array_column($info, 1, 0);
+                continue;
+            }
             $this->render_info_table($info);
             $this->Ln(2);
+        }
+        if ($table) {
+            // One line for each test. A test without some score leaves its place empty.
+            $headers = array_keys(array_merge(...$table));
+            $lines = array_map(fn($line) => array_map(fn($h) => (string) ($line[$h] ?? '-'), $headers), $table);
+            $this->render_data_table($headers, $lines, true);
         }
     }
 
@@ -612,32 +645,93 @@ class transcript_pdf extends \pdf {
     }
 
     /**
+     * How the program ended, in one line: one figure each for attendance, grade, and level.
+     */
+    private function render_results(): void {
+        $component = 'local_meetinghouse_transcript';
+        $info = [];
+
+        $attendance = $this->data['hub']->attendance ?? null;
+        if ($this->has_field('attendance') && $attendance && $attendance->total_sessions > 0) {
+            $info[] = [get_string('final_attendance', $component), format_float($attendance->attendance_pct, 1, true, true) . '%'];
+        }
+        $grade = $this->has_field('final_grade') ? $this->final_grade() : null;
+        if ($grade !== null) {
+            $info[] = [get_string('final_grade', $component), format_float($grade, 1, true, true) . '%'];
+        }
+        $info = array_merge($info, $this->end_levels());
+
+        if ($info) {
+            $this->check_page_break(34);
+            $this->section_heading(get_string('final_results', $component));
+            $this->render_strip($info, 14);
+            // The final grade is then lower than the course grade above it. Say why, and no more than that.
+            if ($grade !== null && ($this->data['hub']->behavior->total_deduction ?? 0) > 0) {
+                $this->SetFont('helvetica', 'I', 8);
+                $this->SetTextColor(95, 100, 115);
+                $this->Cell(0, 4, get_string('final_grade_conduct', $component), 0, 1, 'L');
+                $this->SetTextColor(0, 0, 0);
+            }
+        }
+    }
+
+    /**
+     * The final program grade: the released exam scheme's total, or the average of the courses, less
+     * the deduction for behavior. The same choice as the overall summary and the certificate.
+     *
+     * @return float|null Null when there is no grade
+     */
+    private function final_grade(): ?float {
+        $scheme = $this->data['exam_scheme_total'] ?? null;
+        $grade = $scheme->total ?? null;
+        if ($grade === null) {
+            $totals = [];
+            foreach ($this->data['academic_courses'] ?? [] as $course) {
+                if (isset($course->grades->course_total->pct)) {
+                    $totals[] = $course->grades->course_total->pct;
+                }
+            }
+            $grade = $totals ? array_sum($totals) / count($totals) : null;
+        }
+        if ($grade === null) {
+            return null;
+        }
+        return max(0, round(round((float) $grade, 1) - ($this->data['hub']->behavior->total_deduction ?? 0), 1));
+    }
+
+    /**
+     * The level at the end, and the date until which it counts.
+     *
+     * @return array Label and value pairs, empty without a placement result
+     */
+    private function end_levels(): array {
+        $component = 'local_meetinghouse_transcript';
+        $current = data_collector::get_current_placement((int) ($this->data['student']->userid ?? 0));
+        $info = [];
+        if ($current && $this->has_field('end_level_cefr')) {
+            $info[] = [get_string($this->compact ? 'final_level' : 'cefr_level', $component),
+                $current->cefr_computed ?? $current->cefrlevel ?? '-'];
+        }
+        if ($current && $this->has_field('end_level_gse')) {
+            $info[] = [get_string('gse_score', $component), $current->gse_computed ?? $current->gselevel ?? '-'];
+        }
+        $until = $info ? self::valid_until((int) $current->timecreated) : '';
+        if ($until !== '') {
+            $info[] = [get_string($this->compact ? 'level_valid_until' : 'valid_until', $component), $until];
+        }
+        return $info;
+    }
+
+    /**
      * Render end-of-program CEFR/GSE levels.
      */
     private function render_end_levels(): void {
-        if (!$this->has_field('end_level_cefr') && !$this->has_field('end_level_gse')) {
+        $info = $this->end_levels();
+        if (!$info) {
             return;
         }
-
-        $student = $this->data['student'];
-        $current = data_collector::get_current_placement($student->userid);
-        if (!$current) {
-            return;
-        }
-
         $this->check_page_break(25);
         $this->section_heading(get_string('end_of_program', 'local_meetinghouse_transcript'));
-
-        $info = [];
-        if ($this->has_field('end_level_cefr')) {
-            $info[] = [get_string('cefr_level', 'local_meetinghouse_transcript'),
-                $current->cefr_computed ?? $current->cefrlevel ?? '-'];
-        }
-        if ($this->has_field('end_level_gse')) {
-            $info[] = [get_string('gse_score', 'local_meetinghouse_transcript'),
-                $current->gse_computed ?? $current->gselevel ?? '-'];
-        }
-
         $this->render_info_table($info, 55);
     }
 
@@ -649,9 +743,20 @@ class transcript_pdf extends \pdf {
             return;
         }
 
-        $this->Ln(10);
+        $qr = $this->has_field('verify_code') && self::anyone_can_verify();
+        $this->Ln($this->compact ? 3 : 10);
+        if ($qr && $this->GetY() + 30 > $this->getPageHeight() - $this->getBreakMargin()) {
+            $this->AddPage();
+        }
         $this->SetFont('helvetica', 'I', 8);
         $this->SetTextColor(120, 120, 120);
+        if ($qr) {
+            $left = $this->getMargins()['left'];
+            $top = $this->GetY();
+            self::draw_qr($this, $this->verifycode, $left, $top, 26);
+            $this->SetLeftMargin($left + 31);
+            $this->SetXY($left + 31, $top + 2);
+        }
 
         if ($this->has_field('issue_date')) {
             $this->Cell(
@@ -675,18 +780,18 @@ class transcript_pdf extends \pdf {
                 'L'
             );
 
-            $verifyurl = get_config('local_meetinghouse_transcript', 'verifyurl');
-            if (!$verifyurl) {
-                $verifyurl = (new \moodle_url('/local/meetinghouse_transcript/verify.php'))->out(false);
-            }
             $this->Cell(
                 0,
                 5,
-                get_string('verify_at', 'local_meetinghouse_transcript') . ': ' . $verifyurl,
+                get_string('verify_at', 'local_meetinghouse_transcript') . ': ' . self::verify_url()->out(false),
                 0,
                 1,
                 'L'
             );
+            if ($qr) {
+                $this->Cell(0, 5, get_string('verify_scan', 'local_meetinghouse_transcript'), 0, 1, 'L');
+                $this->SetLeftMargin($left);
+            }
         }
 
         $this->SetTextColor(0, 0, 0);
@@ -700,14 +805,14 @@ class transcript_pdf extends \pdf {
      * @param string $text
      */
     private function section_heading(string $text): void {
-        $this->Ln(4);
+        $this->Ln($this->compact ? 2 : 4);
         $rgb = self::hex_to_rgb($this->headercolor);
         $this->SetDrawColor($rgb[0], $rgb[1], $rgb[2]);
         $this->SetFont('helvetica', 'B', 12);
         $this->SetTextColor($rgb[0], $rgb[1], $rgb[2]);
-        $this->Cell(0, 8, $text, 'B', 1, 'L');
+        $this->Cell(0, $this->compact ? 6 : 8, $text, 'B', 1, 'L');
         $this->SetTextColor(0, 0, 0);
-        $this->Ln(2);
+        $this->Ln($this->compact ? 1.5 : 2);
     }
 
     /**
@@ -729,6 +834,10 @@ class transcript_pdf extends \pdf {
      * @param int $labelwidth
      */
     private function render_info_table(array $rows, int $labelwidth = 45): void {
+        if ($this->compact) {
+            $this->render_info_pairs($rows);
+            return;
+        }
         $this->SetFont('helvetica', '', 9);
         foreach ($rows as [$label, $value]) {
             $this->check_page_break(8);
@@ -741,13 +850,105 @@ class transcript_pdf extends \pdf {
     }
 
     /**
+     * The same label and value pairs, two to a line where both fit.
+     *
+     * @param array $rows
+     */
+    private function render_info_pairs(array $rows): void {
+        $half = 90;
+        $label = 38;
+        $column = 0;
+        foreach ($rows as [$name, $value]) {
+            $this->SetFont('helvetica', '', 9);
+            $wide = $this->GetStringWidth((string) $value) > $half - $label - 4;
+            if ($column === 1 && $wide) {
+                $this->Ln(5);
+                $column = 0;
+            }
+            if ($column === 0) {
+                $this->check_page_break(6);
+            }
+            $this->SetFont('helvetica', 'B', 9);
+            $this->Cell($label, 5, $name . ':', 0, 0, 'L', false, '', 1);
+            $this->SetFont('helvetica', '', 9);
+            if ($wide) {
+                $this->MultiCell(0, 5, (string) $value, 0, 'L', false, 1);
+                continue;
+            }
+            $this->Cell($half - $label, 5, (string) $value, 0, $column, 'L');
+            $column = 1 - $column;
+        }
+        if ($column === 1) {
+            $this->Ln(5);
+        }
+        $this->Ln(1);
+    }
+
+    /**
+     * Facts in one line of cells with dividers between them; a plain list outside the one-page layout.
+     *
+     * @param array $rows Label and value pairs
+     * @param int $size Font size of the values
+     */
+    private function render_strip(array $rows, int $size = 10): void {
+        if (!$this->compact || !$rows) {
+            $this->render_info_table($rows);
+            return;
+        }
+        $rows = array_values($rows);
+        $widths = [];
+        foreach ($rows as [$label, $value]) {
+            $widths[] = max(
+                $this->GetStringWidth((string) $value, 'helvetica', 'B', $size),
+                $this->GetStringWidth($label, 'helvetica', '', 7.5)
+            ) + 5;
+        }
+        $spare = 180 - array_sum($widths);
+        if ($spare < 0) {
+            // Too much for one line, such as the names of several cohorts.
+            $this->render_info_pairs($rows);
+            return;
+        }
+        // Equal cells where everything fits in them; otherwise each has what it needs and a share of the rest.
+        $equal = 180 / count($rows);
+        $widths = array_map(fn($width) => max($widths) <= $equal ? $equal : $width + $spare / count($rows), $widths);
+        $height = $size > 10 ? 17 : 12;
+        $this->check_page_break($height + 2);
+        $left = $this->GetX();
+        $top = $this->GetY();
+        $rgb = self::hex_to_rgb($this->headercolor);
+        $this->SetDrawColor(190, 196, 212);
+        $x = $left;
+        foreach ($rows as $i => [$label, $value]) {
+            $width = $widths[$i];
+            $this->Rect($x, $top, $width, $height);
+            $this->SetXY($x, $top + 1);
+            $this->SetFont('helvetica', '', 7.5);
+            $this->SetTextColor(95, 100, 115);
+            $this->Cell($width, 4, $label, 0, 0, 'C', false, '', 1);
+            $this->SetXY($x, $top + 5);
+            $this->SetFont('helvetica', 'B', $size);
+            $this->SetTextColor($rgb[0], $rgb[1], $rgb[2]);
+            $this->Cell($width, $height - 6, (string) $value, 0, 0, 'C', false, '', 1);
+            $x += $width;
+        }
+        $this->SetTextColor(0, 0, 0);
+        $this->SetXY($left, $top + $height);
+        $this->Ln(2);
+    }
+
+    /**
      * Render a full data table with headers and rows.
      *
      * @param array $headers
      * @param array $rows
+     * @param bool $even Give every column the same width
      */
-    private function render_data_table(array $headers, array $rows): void {
-        $widths = $this->calculate_column_widths(count($headers));
+    private function render_data_table(array $headers, array $rows, bool $even = false): void {
+        $widths = $even ? array_fill(0, count($headers), 180 / count($headers)) : $this->calculate_column_widths(count($headers));
+        // In the one-page layout, text that is too long for its cell is set narrower.
+        $stretch = $this->compact ? 1 : 0;
+        $lineheight = $this->compact ? 5 : 6;
 
         // Header row.
         $rgb = self::hex_to_rgb($this->headercolor);
@@ -756,8 +957,8 @@ class transcript_pdf extends \pdf {
         $this->SetFont('helvetica', 'B', 8);
 
         for ($i = 0; $i < count($headers); $i++) {
-            $align = ($i === 0) ? 'L' : 'C';
-            $this->Cell($widths[$i], 7, $headers[$i], 1, 0, $align, true);
+            $align = ($i === 0 && !$even) ? 'L' : 'C';
+            $this->Cell($widths[$i], $lineheight + 1, $headers[$i], 1, 0, $align, true, '', $stretch);
         }
         $this->Ln();
 
@@ -776,13 +977,13 @@ class transcript_pdf extends \pdf {
             }
 
             for ($i = 0; $i < count($row); $i++) {
-                $align = ($i === 0) ? 'L' : 'C';
-                $this->Cell($widths[$i], 6, $row[$i], 'B', 0, $align, true);
+                $align = ($i === 0 && !$even) ? 'L' : 'C';
+                $this->Cell($widths[$i], $lineheight, $row[$i], 'B', 0, $align, true, '', $stretch);
             }
             $this->Ln();
             $fill = !$fill;
         }
-        $this->Ln(3);
+        $this->Ln($this->compact ? 1 : 3);
     }
 
     /**
@@ -840,13 +1041,15 @@ class transcript_pdf extends \pdf {
 
     /**
      * The branding a student's documents carry: their school's name, colours and footer
-     * when they belong to one, the site settings otherwise.
+     * when they belong to one, the site settings otherwise. With the setting samebranding every
+     * document has the site's own, and none says which client a student came from.
      *
      * @param int $userid
      * @return \stdClass institution, headercolor, accentcolor, footertext
      */
     public static function branding_for(int $userid): \stdClass {
-        $school = $userid > 0 ? tenant_manager::get_user_school($userid) : null;
+        $same = (bool) get_config('local_meetinghouse_transcript', 'samebranding');
+        $school = $userid > 0 && !$same ? tenant_manager::get_user_school($userid) : null;
         $setting = fn(string $name) => (string) (get_config('local_meetinghouse_transcript', $name) ?: '');
 
         $branding = new \stdClass();
@@ -859,25 +1062,167 @@ class transcript_pdf extends \pdf {
     }
 
     /**
-     * Get the stored logo file path.
+     * A logo from the settings, as a file on the disk.
+     *
+     * @param string $area logo, or certlogo for the certificate, which is white paper
+     * @return string|null Null when none is set
      */
-    public static function get_logo_path(): ?string {
+    public static function get_logo_path(string $area = 'logo'): ?string {
         $fs = get_file_storage();
         $context = \context_system::instance();
-        $files = $fs->get_area_files($context->id, 'local_meetinghouse_transcript', 'logo', 0, 'filename', false);
+        $files = $fs->get_area_files($context->id, 'local_meetinghouse_transcript', $area, 0, 'filename', false);
 
         if (empty($files)) {
-            return null;
+            return $area === 'logo' ? null : self::get_logo_path();
         }
 
+        // Named by its content, so a new logo with the old file name is not taken for the old one.
         $file = reset($files);
-        $tmppath = make_temp_directory('local_meetinghouse_transcript') . '/' . $file->get_filename();
+        $extension = strtolower(pathinfo($file->get_filename(), PATHINFO_EXTENSION));
+        $tmppath = make_temp_directory('local_meetinghouse_transcript') . '/' . $file->get_contenthash() . '.' . $extension;
 
         if (!file_exists($tmppath)) {
             $file->copy_content_to($tmppath);
         }
 
-        return $tmppath;
+        return self::smaller_logo($tmppath);
+    }
+
+    /**
+     * A copy of a large logo at the size that print needs, with its transparency. TCPDF embeds the whole
+     * picture, and it reads a transparent one point by point.
+     *
+     * @param string $path
+     * @return string The path of the copy, or the same path when none is needed or possible
+     */
+    private static function smaller_logo(string $path): string {
+        $most = 600;
+        $small = $path . '-' . $most . '.png';
+        if (file_exists($small)) {
+            return $small;
+        }
+        $size = @getimagesize($path);
+        if (!$size || max($size[0], $size[1]) <= $most || !function_exists('imagecreatetruecolor')) {
+            return $path;
+        }
+        $from = @imagecreatefromstring(file_get_contents($path));
+        if (!$from) {
+            return $path;
+        }
+        $scale = $most / max($size[0], $size[1]);
+        $width = max(1, (int) round($size[0] * $scale));
+        $height = max(1, (int) round($size[1] * $scale));
+        $to = imagecreatetruecolor($width, $height);
+        imagealphablending($to, false);
+        imagesavealpha($to, true);
+        imagecopyresampled($to, $from, 0, 0, 0, 0, $width, $height, $size[0], $size[1]);
+        // Written beside its place and then moved there, so that nobody reads half a picture.
+        $draft = $small . '.' . random_string(8);
+        if (imagepng($to, $draft) && @rename($draft, $small)) {
+            return $small;
+        }
+        @unlink($draft);
+        return $path;
+    }
+
+    /**
+     * The date until which the result of a level test counts. It may have passed: a document that is
+     * made again years later says so.
+     *
+     * @param int $tested When the test was taken
+     * @return string Empty when the site sets no limit
+     */
+    public static function valid_until(int $tested): string {
+        $years = (int) get_config('local_meetinghouse_transcript', 'validyears');
+        if ($years < 1 || !$tested) {
+            return '';
+        }
+        return userdate(strtotime("+{$years} years", $tested), get_string('strftimedate', 'langconfig'));
+    }
+
+    /**
+     * A score in another test's terms. A level that the other test does not measure is not a poor
+     * result, so a document says that the comparison does not apply.
+     *
+     * @param string $score
+     * @return string
+     */
+    public static function score_or_na(string $score): string {
+        foreach (['ielts_below_range', 'toefl_below_range', 'toefl_below_range_scaled'] as $below) {
+            if ($score === get_string($below, 'local_meetinghouse_core')) {
+                return get_string('score_na', 'local_meetinghouse_transcript');
+            }
+        }
+        return $score;
+    }
+
+    /**
+     * What a document says about itself, kept with its code: names and schools change, and a true
+     * document must not look false afterwards.
+     *
+     * @param int $userid
+     * @param string $format
+     * @param array $fields Active field keys, empty for all of them
+     * @return array docname (empty when the document has no name on it) and docissuer
+     */
+    public static function issue_details(int $userid, string $format, array $fields): array {
+        global $CFG;
+        require_once($CFG->dirroot . '/user/profile/lib.php');
+
+        $user = \core_user::get_user($userid);
+        $name = '';
+        if ($user && ($format === 'certificate' || !$fields || in_array('name_en', $fields, true))) {
+            $name = fullname($user);
+        } else if ($user && in_array('native_name', $fields, true)) {
+            $name = (string) (profile_user_record($userid, false)->native_name ?? '');
+        }
+        return [
+            'docname' => \core_text::substr($name, 0, 255),
+            'docissuer' => \core_text::substr(self::branding_for($userid)->institution, 0, 255),
+        ];
+    }
+
+    /**
+     * The page where a document is checked.
+     *
+     * @param string $code Verification code, empty for the page itself
+     * @return \moodle_url
+     */
+    public static function verify_url(string $code = ''): \moodle_url {
+        $url = trim((string) get_config('local_meetinghouse_transcript', 'verifyurl'));
+        // The setting takes an address without https, which a phone would read from the QR code as plain text.
+        if ($url !== '' && $url[0] !== '/' && !preg_match('~^https?://~i', $url)) {
+            $url = 'https://' . $url;
+        }
+        return new \moodle_url(
+            $url !== '' ? $url : '/local/meetinghouse_transcript/verify.php',
+            $code !== '' ? ['code' => $code] : []
+        );
+    }
+
+    /**
+     * Whether somebody outside the school can check a document. A QR code that ends at a login page helps nobody.
+     *
+     * @return bool
+     */
+    public static function anyone_can_verify(): bool {
+        // An address of the school's own is taken to be open; this plugin's page only is when the setting says so.
+        return get_config('local_meetinghouse_transcript', 'publicverify')
+            || !str_contains(self::verify_url()->get_path(), '/local/meetinghouse_transcript/verify.php');
+    }
+
+    /**
+     * Draw the QR code that opens the check of one document.
+     *
+     * @param \pdf $pdf
+     * @param string $code Verification code
+     * @param float $x
+     * @param float $y
+     * @param float $size Width and height in mm
+     */
+    public static function draw_qr(\pdf $pdf, string $code, float $x, float $y, float $size): void {
+        $style = ['border' => 0, 'padding' => 0, 'fgcolor' => [0, 0, 0], 'bgcolor' => false];
+        $pdf->write2DBarcode(self::verify_url($code)->out(false), 'QRCODE,M', $x, $y, $size, $size, $style, 'N');
     }
 
     /**

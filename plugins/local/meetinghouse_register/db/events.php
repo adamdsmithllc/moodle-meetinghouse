@@ -33,4 +33,8 @@ $observers = [
         'eventname' => '\\core\\event\\course_deleted',
         'callback'  => '\\local_meetinghouse_register\\observer::course_deleted',
     ],
+    [
+        'eventname' => '\\core\\event\\user_loggedin',
+        'callback'  => '\\local_meetinghouse_register\\observer::user_loggedin',
+    ],
 ];

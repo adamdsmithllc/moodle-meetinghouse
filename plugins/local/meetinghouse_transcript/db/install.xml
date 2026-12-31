@@ -16,6 +16,8 @@
         <FIELD NAME="fieldsjson" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="generatedby" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="docname" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="The name on the document; empty when it has none, null before 2026122801."/>
+        <FIELD NAME="docissuer" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="The institution on the document; null before 2026122801."/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>

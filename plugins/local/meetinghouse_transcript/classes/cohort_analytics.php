@@ -443,7 +443,9 @@ class cohort_analytics {
         // Collect per-student data once (keyed by userid).
         $studentdata = [];
         foreach ($members as $userid) {
-            $data = data_collector::collect_student_data($userid, array_map('intval', $courseids));
+            // The student's own courses, the finished ones too, since each one has its row. With the whole
+            // cohort's courses, attendance was read from the first of them, which may be another class's.
+            $data = data_collector::collect_student_data($userid, data_collector::get_enrolled_course_ids($userid));
             if (!empty($data['student'])) {
                 $studentdata[$userid] = $data;
             }
@@ -600,8 +602,14 @@ class cohort_analytics {
             return $row;
         }
 
-        // Attendance & behavior from hub data.
+        // Attendance & behavior from hub data; the row of a course with a register shows that course's own.
         $hub = $sdata['hub'] ?? null;
+        if ($hub && $type === 'hub' && (int) $hub->course->id !== $courseid) {
+            $hub = (object) [
+                'attendance' => data_collector::get_course_attendance($courseid, $userid),
+                'behavior' => data_collector::get_course_behavior($courseid, $userid),
+            ];
+        }
         if ($hub) {
             if (isset($hub->attendance) && $hub->attendance->total_sessions > 0) {
                 $row['attendance_pct'] = $hub->attendance->attendance_pct;

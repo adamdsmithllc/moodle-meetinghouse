@@ -4,7 +4,7 @@ Part of Meetinghouse, a suite of twelve free plugins that runs a language school
 
 Public registration lets the office create a registration link for an intake, a client or a partner. A person who follows the link fills in a short form, and their account is created in the right cohort.
 
-The plugin obeys the site's own self-registration setting: when self-registration is off on the site, the links are closed. Email confirmation follows the site setting as well.
+The plugin obeys the site's own self-registration setting: when self-registration is off on the site, the links are closed, unless you open them alone in the plugin's settings. New accounts confirm their email address first, which is a setting too.
 
 ## Privacy
 

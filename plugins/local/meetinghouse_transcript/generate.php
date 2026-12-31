@@ -392,14 +392,15 @@ function local_meetinghouse_transcript_generate_csv(array $userids, array $cours
         if (in_array('placement_gse', $fields)) {
             $row[] = $initial ? ($initial->gse_computed ?? $initial->gselevel ?? '') : '';
         }
+        $orna = fn($score) => \local_meetinghouse_transcript\transcript_pdf::score_or_na((string) $score);
         if (in_array('placement_ielts', $fields)) {
-            $row[] = $initial ? ($initial->ielts ?? '') : '';
+            $row[] = $orna($initial->ielts ?? '');
         }
         if (in_array('placement_toefl', $fields)) {
-            $row[] = $initial ? ($initial->toefl ?? '') : '';
+            $row[] = $orna($initial->toefl ?? '');
         }
         if (in_array('placement_toefl_legacy', $fields)) {
-            $row[] = $initial ? ($initial->toefl_legacy ?? '') : '';
+            $row[] = $orna($initial->toefl_legacy ?? '');
         }
 
         $overallatt = \local_meetinghouse_transcript\data_collector::get_overall_attendance($userid, $courseids);
@@ -452,7 +453,7 @@ function local_meetinghouse_transcript_generate_csv(array $userids, array $cours
 function local_meetinghouse_transcript_record_issue(int $userid, string $verifycode, string $format, array $fields): void {
     global $DB, $USER;
 
-    $DB->insert_record('local_meetinghouse_transcript_issues', (object) [
+    $DB->insert_record('local_meetinghouse_transcript_issues', (object) ([
         'studentid'   => $userid, // Now stores Moodle user ID directly.
         'userid'      => $userid,
         'groupid'     => null,
@@ -461,7 +462,7 @@ function local_meetinghouse_transcript_record_issue(int $userid, string $verifyc
         'fieldsjson'  => json_encode($fields),
         'generatedby' => $USER->id,
         'timecreated' => time(),
-    ]);
+    ] + \local_meetinghouse_transcript\transcript_pdf::issue_details($userid, $format, $fields)));
 }
 
 /**

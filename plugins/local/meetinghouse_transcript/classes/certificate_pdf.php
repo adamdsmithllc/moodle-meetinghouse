@@ -67,7 +67,7 @@ class certificate_pdf extends \pdf {
         $this->institution = $branding->institution;
         $this->headercolor = $branding->headercolor;
         $this->accentcolor = $branding->accentcolor;
-        $this->logopath = transcript_pdf::get_logo_path();
+        $this->logopath = transcript_pdf::get_logo_path('certlogo');
 
         $this->SetCreator(get_string('pluginname', 'local_meetinghouse_transcript'));
         $this->SetAuthor($this->institution);
@@ -108,7 +108,8 @@ class certificate_pdf extends \pdf {
 
         // Logo.
         if ($this->logopath && file_exists($this->logopath)) {
-            $this->Image($this->logopath, $centerx - 12, 18, 24, 0, '', '', '', true, 300, '', false, false, 0);
+            // Not resized: TCPDF's resizing loses the transparency of a logo.
+            $this->Image($this->logopath, $centerx - 12, 18, 24, 0, '', '', '', false, 300, '', false, false, 0);
         }
 
         // Institution name.
@@ -170,7 +171,7 @@ class certificate_pdf extends \pdf {
         // Attendance.
         if ($hub && isset($hub->attendance) && $hub->attendance->total_sessions > 0) {
             $metrics[] = [get_string('attendance_rate', 'local_meetinghouse_transcript'),
-                $hub->attendance->attendance_pct . '%'];
+                format_float($hub->attendance->attendance_pct, 1, true, true) . '%'];
         }
 
         // Behavior.
@@ -244,6 +245,15 @@ class certificate_pdf extends \pdf {
             $this->Cell($pagew, 6, $datestr, 0, 1, 'C');
         }
 
+        $until = $current ? transcript_pdf::valid_until((int) $current->timecreated) : '';
+        if ($until !== '') {
+            $this->SetFont('helvetica', '', 9);
+            $this->SetTextColor(80, 80, 80);
+            $this->SetXY(0, $metricsy + 40);
+            $line = get_string('level_valid_until', 'local_meetinghouse_transcript') . ' ' . $until;
+            $this->Cell($pagew, 6, $line, 0, 1, 'C');
+        }
+
         // Signature line.
         $sigy = 165;
         $this->SetDrawColor(0, 0, 0);
@@ -265,6 +275,9 @@ class certificate_pdf extends \pdf {
         $this->SetXY($pagew - 120, $pageh - 22);
         $this->Cell(100, 4, get_string('verification_code', 'local_meetinghouse_transcript') . ': ' .
             $this->verifycode, 0, 0, 'R');
+        if (transcript_pdf::anyone_can_verify()) {
+            transcript_pdf::draw_qr($this, $this->verifycode, $pagew - 42, $pageh - 46, 22);
+        }
 
         return $this->Output('', 'S');
     }

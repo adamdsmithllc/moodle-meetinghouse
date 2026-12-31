@@ -133,8 +133,10 @@ if ($action && confirm_sesskey()) {
         }
         // A link made before the course check existed is not switched back on
         // by a school member while it points into another school's course.
-        if ($link && $courseforeign((int) $link->courseid)) {
-            $refuse();
+        foreach ($link ? link_manager::course_ids($link) : [] as $courseid) {
+            if ($courseforeign($courseid)) {
+                $refuse();
+            }
         }
         link_manager::set_enabled($id, true);
     } else if ($action === 'delete') {
@@ -156,17 +158,20 @@ $mform = new link_form($PAGE->url->out(false), ['cohorts' => $pickable, 'schools
 if ($data = $mform->get_data()) {
     // The course is checked before anything is created: 0 is the site
     // default, anything else must be a real course other than the front page.
-    $courseid = (int) ($data->courseid ?? 0);
-    if ($courseid && ($courseid == SITEID || !$DB->record_exists('course', ['id' => $courseid]))) {
-        redirect(
-            $PAGE->url,
-            get_string('link_course_invalid', 'local_meetinghouse_register'),
-            null,
-            \core\output\notification::NOTIFY_ERROR
-        );
-    }
-    if ($courseforeign($courseid)) {
-        $refuse();
+    $chosen = array_merge([$data->courseid ?? 0], (array) ($data->extracourses ?? []));
+    $courseids = array_values(array_unique(array_filter(array_map('intval', $chosen))));
+    foreach ($courseids as $courseid) {
+        if ($courseid == SITEID || !$DB->record_exists('course', ['id' => $courseid])) {
+            redirect(
+                $PAGE->url,
+                get_string('link_course_invalid', 'local_meetinghouse_register'),
+                null,
+                \core\output\notification::NOTIFY_ERROR
+            );
+        }
+        if ($courseforeign($courseid)) {
+            $refuse();
+        }
     }
     // The raw parameter, not the cleaned one: a cohort outside the viewer's
     // picker fails the form's own check and would otherwise fall through to
@@ -202,7 +207,14 @@ if ($data = $mform->get_data()) {
             }
         }
     }
-    link_manager::create($data->name, $courseid, $cohortid);
+    link_manager::create(
+        $data->name,
+        $courseids[0] ?? 0,
+        $cohortid,
+        array_slice($courseids, 1),
+        !empty($data->leadform),
+        !empty($data->leadform) ? trim((string) ($data->intro ?? '')) : ''
+    );
     redirect($PAGE->url, get_string('link_created', 'local_meetinghouse_register'), 2);
 }
 
@@ -240,12 +252,16 @@ if (empty($links)) {
     ];
     $table->attributes['class'] = 'generaltable mhreg-linktable';
     foreach ($links as $l) {
-        $url = link_manager::public_url($l->token)->out(false);
+        $url = link_manager::public_url($l->token, !empty($l->leadform))->out(false);
         $coursename = $l->courseid
             ? format_string($DB->get_field('course', 'fullname', ['id' => $l->courseid]))
             : get_string('link_defaultcourse', 'local_meetinghouse_register');
         if ($l->courseid && !$DB->record_exists('course', ['id' => $l->courseid])) {
             $coursename = get_string('link_course_deleted', 'local_meetinghouse_register');
+        }
+        $more = count(link_manager::course_ids($l)) - 1;
+        if ($more > 0) {
+            $coursename .= ' ' . get_string('link_morecourses', 'local_meetinghouse_register', $more);
         }
 
         $urlcell = html_writer::tag('input', '', [

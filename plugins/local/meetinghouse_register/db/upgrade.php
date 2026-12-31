@@ -57,5 +57,39 @@ function xmldb_local_meetinghouse_register_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026111301, 'local', 'meetinghouse_register');
     }
 
+    if ($oldversion < 2026122800) {
+        // A link may enrol into several courses, and may open the short form for leads.
+        $dbman = $DB->get_manager();
+        $table = new xmldb_table('local_meetinghouse_register_links');
+        $fields = [
+            new xmldb_field('extracourses', XMLDB_TYPE_TEXT, null, null, null, null, null, 'cohortid'),
+            new xmldb_field('leadform', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'extracourses'),
+            new xmldb_field('intro', XMLDB_TYPE_TEXT, null, null, null, null, null, 'leadform'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026122800, 'local', 'meetinghouse_register');
+    }
+
+    if ($oldversion < 2026122802) {
+        $dbman = $DB->get_manager();
+        $table = new xmldb_table('local_meetinghouse_register_signups');
+        $field = new xmldb_field('completed', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'timecreated');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        // Until now a registration was counted, and its owner told, at once.
+        $DB->set_field('local_meetinghouse_register_signups', 'completed', 1);
+        // Accounts still waiting for their address: this plugin's page confirms manual accounts.
+        $DB->execute("UPDATE {user}
+                         SET auth = 'manual'
+                       WHERE confirmed = 0 AND deleted = 0 AND auth = 'email'
+                             AND id IN (SELECT userid FROM {local_meetinghouse_register_signups})");
+        upgrade_plugin_savepoint(true, 2026122802, 'local', 'meetinghouse_register');
+    }
+
     return true;
 }

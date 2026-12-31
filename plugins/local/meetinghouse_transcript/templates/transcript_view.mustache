@@ -94,6 +94,7 @@
         "end_cefr": "B2",
         "show_end_gse": true,
         "end_gse": "60",
+        "end_valid_until": "13 November 2028",
         "show_issue_date": true,
         "issue_date": "13 November 2026",
         "verifycode": "ABCD-1234"
@@ -296,6 +297,10 @@
             <div class="col-sm-4 fw-bold">{{#str}}gse_score, local_meetinghouse_transcript{{/str}}:</div>
             <div class="col-sm-8">{{end_gse}}</div>
             {{/show_end_gse}}
+            {{#end_valid_until}}
+            <div class="col-sm-4 fw-bold">{{#str}}valid_until, local_meetinghouse_transcript{{/str}}:</div>
+            <div class="col-sm-8">{{end_valid_until}}</div>
+            {{/end_valid_until}}
         </div>
     </div>
     {{/show_end_level}}

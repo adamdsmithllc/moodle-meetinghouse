@@ -1,0 +1,72 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_register/mail
+
+    The look of the mails about a registration. Mail programs read tables and inline styles only.
+
+    Context variables required for this template:
+    * color - Color of the band and the button
+    * logourl - Address of the logo, empty for the name of the site in text
+    * direction - ltr or rtl, for the language of the mail
+    * align - left or right, to go with it
+    * sitename - Name of the site
+    * siteurl - Address of the site
+    * blocks - The paragraphs: html, or a button with url and label
+
+    Example context (json):
+    {
+        "color": "#0f6cbf",
+        "logourl": "",
+        "direction": "ltr",
+        "align": "left",
+        "sitename": "Example School",
+        "siteurl": "https://example.com",
+        "blocks": [
+            {"html": "Hello Sara,"},
+            {
+                "button": {
+                    "url": "https://example.com/confirm",
+                    "label": "Confirm my email and start"
+                }
+            }
+        ]
+    }
+}}
+<table role="presentation" dir="{{direction}}" style="width:100%;border-collapse:collapse;background-color:#f1f3f7;">
+<tr><td style="padding:28px 12px;text-align:center;">
+<table role="presentation" style="width:100%;max-width:600px;margin:0 auto;border-collapse:collapse;table-layout:fixed;background-color:#ffffff;border:1px solid #dfe3ec;">
+<tr><td style="background-color:{{color}};padding:24px 32px;text-align:center;color:#ffffff;font:bold 22px/1.3 Georgia,'Times New Roman',serif;">
+{{#logourl}}<img src="{{logourl}}" alt="{{sitename}}" style="display:inline-block;max-height:112px;height:auto;width:auto;max-width:100%;border:0;color:#ffffff;">{{/logourl}}
+{{^logourl}}{{sitename}}{{/logourl}}
+</td></tr>
+<tr><td style="padding:30px 28px 14px;text-align:{{align}};word-break:break-word;color:#1f2330;font:16px/1.6 Arial,Helvetica,sans-serif;">
+{{#blocks}}
+{{#html}}<p style="margin:0 0 18px;">{{{html}}}</p>{{/html}}
+{{#button}}
+<table role="presentation" style="margin:6px auto 26px;border-collapse:separate;">
+<tr><td style="background-color:{{color}};border-radius:6px;text-align:center;">
+<a href="{{url}}" style="display:inline-block;padding:14px 18px;color:#ffffff;font:bold 17px/1.2 Arial,Helvetica,sans-serif;text-decoration:none;">{{label}}</a>
+</td></tr></table>
+{{/button}}
+{{/blocks}}
+</td></tr>
+<tr><td style="padding:16px 32px 20px;text-align:center;border-top:1px solid #dfe3ec;color:#5a6075;font:13px/1.5 Arial,Helvetica,sans-serif;">
+{{sitename}}<br><a href="{{siteurl}}" style="color:#5a6075;">{{siteurl}}</a>
+</td></tr>
+</table>
+</td></tr></table>

@@ -60,6 +60,14 @@ class link_form extends \moodleform {
             $mform->setDefault('courseid', $default);
         }
 
+        $mform->addElement(
+            'course',
+            'extracourses',
+            get_string('link_extracourses', 'local_meetinghouse_register'),
+            ['multiple' => true]
+        );
+        $mform->addHelpButton('extracourses', 'link_extracourses', 'local_meetinghouse_register');
+
         // Existing cohorts, or create a fresh one named after the partner.
         // The page passes the cohorts the viewer's school may use; the
         // whole list is only for a caller that has not partitioned them.
@@ -88,6 +96,35 @@ class link_form extends \moodleform {
             $mform->addHelpButton('tenantid', 'link_school', 'local_meetinghouse_register');
         }
 
+        $mform->addElement('advcheckbox', 'leadform', get_string('link_leadform', 'local_meetinghouse_register'));
+        $mform->addHelpButton('leadform', 'link_leadform', 'local_meetinghouse_register');
+        $mform->addElement(
+            'textarea',
+            'intro',
+            get_string('link_intro', 'local_meetinghouse_register'),
+            ['rows' => 4, 'cols' => 60]
+        );
+        $mform->setType('intro', PARAM_TEXT);
+        $mform->addHelpButton('intro', 'link_intro', 'local_meetinghouse_register');
+        $mform->hideIf('intro', 'leadform', 'eq', 0);
+
         $this->add_action_buttons(true, get_string('link_create', 'local_meetinghouse_register'));
+    }
+
+    /**
+     * A link for leads, and a link into more courses, name the course to start in:
+     * the site default is the course of the open registration, often a placement test.
+     *
+     * @param array $data
+     * @param array $files
+     * @return array Errors by field name
+     */
+    public function validation($data, $files) {
+        $errors = parent::validation($data, $files);
+        $more = array_filter((array) ($data['extracourses'] ?? []));
+        if (empty($data['courseid']) && (!empty($data['leadform']) || $more)) {
+            $errors['courseid'] = get_string('link_needcourse', 'local_meetinghouse_register');
+        }
+        return $errors;
     }
 }

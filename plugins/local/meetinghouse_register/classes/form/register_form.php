@@ -82,7 +82,12 @@ class register_form extends \moodleform {
         $mform->setType('email', PARAM_RAW_TRIMMED);
         $mform->addRule('email', get_string('required'), 'required', null, 'client');
 
-        $mform->addElement('text', 'phone', $this->str('field_phone'), ['maxlength' => 30]);
+        if (!empty($this->_customdata['leadform'])) {
+            $this->add_lead_fields($mform);
+            return;
+        }
+
+        $mform->addElement('text', 'phone', $this->str('field_phone'), ['maxlength' => 20]);
         $mform->setType('phone', PARAM_TEXT);
         $mform->addRule('phone', get_string('required'), 'required', null, 'client');
 
@@ -134,25 +139,86 @@ class register_form extends \moodleform {
             $this->add_exam_question($mform);
         }
 
-        // The site's own choice for self-registration: a captcha when the
-        // registration method asks for one and the keys are set.
+        $this->add_captcha($mform);
+        $this->add_action_buttons(false, $this->str('submit_register'));
+    }
+
+    /**
+     * The rest of the short form: somebody who only wants to look at the courses
+     * says who they are and where they work, and is not asked what a student is.
+     *
+     * @param \MoodleQuickForm $mform
+     * @return void
+     */
+    private function add_lead_fields(\MoodleQuickForm $mform): void {
+        global $CFG;
+
+        $mform->removeElement('middlename');
+
+        // A lead chooses the password here, so that coming back needs no reset mail.
+        $mform->addElement('password', 'password', $this->str('field_choosepassword'), [
+            'maxlength' => MAX_PASSWORD_CHARACTERS,
+            'autocomplete' => 'new-password',
+        ]);
+        $mform->setType('password', \core_user::get_property_type('password'));
+        $mform->addRule('password', get_string('missingpassword'), 'required', null, 'client');
+        if (!empty($CFG->passwordpolicy)) {
+            $mform->addElement('static', 'passwordpolicyinfo', '', print_password_policy());
+        }
+
+        $mform->addElement('text', 'organization', $this->str('field_organization'), ['maxlength' => 255]);
+        $mform->setType('organization', PARAM_TEXT);
+
+        $countries = ['' => $this->str('field_choose')] + get_string_manager()->get_list_of_countries(true);
+        $mform->addElement('select', 'country', get_string('country'), $countries);
+        $mform->addRule('country', get_string('required'), 'required', null, 'client');
+
+        $mform->addElement('text', 'phone', $this->str('field_phone'), ['maxlength' => 20]);
+        $mform->setType('phone', PARAM_TEXT);
+        $mform->addRule('phone', get_string('required'), 'required', null, 'client');
+
+        // Without a date of birth, the visitor says that the site's minimum age is met,
+        // or its age of digital consent where that is higher.
+        $minage = (int) (get_config('local_meetinghouse_register', 'minage') ?: 16);
+        while ($minage < 21 && $this->below_digital_consent($minage)) {
+            $minage++;
+        }
+        $mform->addElement('checkbox', 'oldenough', '', $this->str('field_oldenough', $minage));
+        $mform->addRule('oldenough', get_string('required'), 'required', null, 'client');
+
+        $this->add_captcha($mform);
+        $this->add_action_buttons(false, $this->str('submit_lead'));
+    }
+
+    /**
+     * The site's own choice for self-registration: a captcha when the
+     * registration method asks for one and the keys are set.
+     *
+     * @param \MoodleQuickForm $mform
+     * @return void
+     */
+    private function add_captcha(\MoodleQuickForm $mform): void {
         if (self::captcha_enabled()) {
             $mform->addElement('recaptcha', 'recaptcha_element', get_string('security_question', 'auth'));
             $mform->addHelpButton('recaptcha_element', 'recaptcha', 'auth');
             $mform->closeHeaderBefore('recaptcha_element');
         }
-
-        $this->add_action_buttons(false, $this->str('submit_register'));
     }
 
     /**
-     * Whether the site asks self-registering visitors for a captcha.
+     * Whether the site asks self-registering visitors for a captcha. Where these links
+     * are open alone, no signup method can say so, and the site's keys decide.
+     *
+     * @return bool
      */
     private static function captcha_enabled(): bool {
         global $CFG;
         require_once($CFG->libdir . '/authlib.php');
 
-        return signup_is_enabled() !== false && signup_captcha_enabled();
+        if (signup_is_enabled() !== false) {
+            return signup_captcha_enabled();
+        }
+        return !empty($CFG->recaptchapublickey) && !empty($CFG->recaptchaprivatekey);
     }
 
     /**
@@ -293,6 +359,44 @@ class register_form extends \moodleform {
             $notallowed = email_is_not_allowed($email);
             if ($notallowed) {
                 $errors['email'] = $notallowed;
+            }
+        }
+
+        if (!empty($this->_customdata['leadform'])) {
+            $message = '';
+            $password = (string) ($data['password'] ?? '');
+            // The person who will own the account, as core's own sign-up does it: without one, core
+            // checks the current session, and it asks nothing of a guest.
+            $owner = (object) [
+                'id' => 0,
+                'username' => \core_text::strtolower($email),
+                'firstname' => $data['firstname'] ?? '',
+                'lastname' => $data['lastname'] ?? '',
+                'email' => $email,
+            ];
+            if (strlen($password) > MAX_PASSWORD_CHARACTERS) {
+                // Counted in bytes, as core does before it stores one.
+                $errors['password'] = get_string('maximumchars', '', MAX_PASSWORD_CHARACTERS);
+            } else if (!check_password_policy($password, $message, $owner)) {
+                $errors['password'] = $message;
+            }
+            // A rule that asks for a value lets dashes pass. Digits of every script count.
+            if (preg_match_all('/\p{Nd}/u', (string) ($data['phone'] ?? '')) < 5) {
+                $errors['phone'] = $this->str('error_phone');
+            }
+        }
+
+        // These go into mails under the school's name, where a mail program makes a link of any address.
+        foreach (['firstname', 'middlename', 'lastname', 'organization'] as $field) {
+            if (preg_match('~://|www\.|\w\.[a-z]{2,}/~i', (string) ($data[$field] ?? ''))) {
+                $errors[$field] = $this->str('error_weblink');
+            }
+        }
+
+        // The columns of the user table; the browser's own limit is easy to pass by.
+        foreach (['phone' => 20, 'organization' => 255] as $field => $max) {
+            if (\core_text::strlen($data[$field] ?? '') > $max) {
+                $errors[$field] = get_string('maximumchars', '', $max);
             }
         }
 

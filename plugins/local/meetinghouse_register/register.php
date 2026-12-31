@@ -32,7 +32,6 @@ use local_meetinghouse_register\local\registrar;
 $lang = optional_param('lang', 'en', PARAM_ALPHANUMEXT);
 $btoken = optional_param('b', '', PARAM_ALPHANUMEXT);
 
-$config = get_config('local_meetinghouse_register');
 \local_meetinghouse_register\local\registrar::require_open();
 
 // Validate the chosen language; fall back to English.
@@ -40,7 +39,7 @@ if (!languages::get($lang)) {
     $lang = 'en';
 }
 $langdef = languages::get($lang);
-$link = link_manager::get_by_token($btoken);
+$link = link_manager::require_by_token($btoken);
 
 // Every plugin string in the language the visitor picked; a language whose
 // pack is not installed on the site reads in English.
@@ -57,13 +56,14 @@ if ($btoken !== '') {
 $PAGE->set_url(new moodle_url('/local/meetinghouse_register/register.php', $urlparams));
 $PAGE->set_context(context_system::instance());
 $PAGE->set_pagelayout('base');
-$PAGE->set_title($s('form_title'));
+$PAGE->set_title($link && !empty($link->leadform) ? format_string($link->name) : $s('form_title'));
 $PAGE->set_heading('');
 $PAGE->add_body_class('mhreg-page');
 
 $backurl = new moodle_url('/local/meetinghouse_register/index.php', $btoken !== '' ? ['b' => $btoken] : []);
 
-$mform = new register_form($PAGE->url->out(false), ['lang' => $lang, 'btoken' => $btoken]);
+$lead = $link && !empty($link->leadform);
+$mform = new register_form($PAGE->url->out(false), ['lang' => $lang, 'btoken' => $btoken, 'leadform' => $lead]);
 
 if ($mform->is_cancelled()) {
     redirect($backurl);
@@ -83,45 +83,34 @@ if ($data = $mform->get_data()) {
 
     $user = registrar::register($data, $link);
 
-    $courseid = ($link && $link->courseid > 0)
-        ? $link->courseid
-        : (int) ($config->defaultcourseid ?? 0);
-
-    if (empty($user->confirmed) || !empty($config->requireconfirmation)) {
-        // No auto-login: ask them to check email. An unconfirmed account
-        // cannot log in before the mailed link is opened, so the login
-        // button is only for the confirmed one.
+    if (empty($user->confirmed)) {
+        // No auto-login: the account opens with the mailed link.
         echo $OUTPUT->header();
         echo $OUTPUT->notification(
-            $s('success_checkemail', s($user->email)),
+            $s('checkemail', s($user->email)),
             \core\output\notification::NOTIFY_SUCCESS
         );
-        if (!empty($user->confirmed)) {
-            echo html_writer::link(
-                new moodle_url('/login/index.php'),
-                $s('go_to_login'),
-                ['class' => 'btn btn-primary']
-            );
-        }
         echo $OUTPUT->footer();
         die();
     }
 
     // Default path: auto-login and drop them straight into the course.
     complete_user_login($user);
-    $dest = $courseid
-        ? new moodle_url('/course/view.php', ['id' => $courseid])
-        : new moodle_url('/');
-    redirect($dest, $s('success_enrolled'), 2);
+    redirect(registrar::start_url((int) $user->id), $s('success_enrolled'), 2);
 }
 
 echo $OUTPUT->header();
 echo html_writer::start_div('mhreg-form', ['dir' => $langdef['rtl'] ? 'rtl' : 'ltr', 'lang' => $lang]);
-echo html_writer::tag('h1', $s('form_heading'), ['class' => 'mhreg-heading']);
-if ($link) {
-    echo html_writer::div($s('picker_partner', format_string($link->name)), 'mhreg-partner');
+if ($lead) {
+    echo html_writer::tag('h1', format_string($link->name), ['class' => 'mhreg-heading']);
+    echo html_writer::div(format_text((string) $link->intro, FORMAT_PLAIN), 'mhreg-intro');
+} else {
+    echo html_writer::tag('h1', $s('form_heading'), ['class' => 'mhreg-heading']);
+    if ($link) {
+        echo html_writer::div($s('picker_partner', format_string($link->name)), 'mhreg-partner');
+    }
+    echo html_writer::link($backurl, $s('change_language'), ['class' => 'mhreg-changelang']);
 }
-echo html_writer::link($backurl, $s('change_language'), ['class' => 'mhreg-changelang']);
 $mform->display();
 echo html_writer::end_div();
 echo $OUTPUT->footer();

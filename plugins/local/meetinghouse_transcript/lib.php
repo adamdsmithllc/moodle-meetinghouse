@@ -163,7 +163,7 @@ function local_meetinghouse_transcript_pluginfile($course, $cm, $context, $filea
     if ($context->contextlevel != CONTEXT_SYSTEM) {
         return false;
     }
-    if (!in_array($filearea, ['logo', 'generated', 'certificates', 'absence_documentation', 'extexam_report'], true)) {
+    if (!in_array($filearea, ['logo', 'certlogo', 'generated', 'certificates', 'absence_documentation', 'extexam_report'], true)) {
         return false;
     }
 

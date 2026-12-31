@@ -31,7 +31,10 @@ $btoken = optional_param('b', '', PARAM_ALPHANUMEXT);
 
 \local_meetinghouse_register\local\registrar::require_open();
 
-$link = link_manager::get_by_token($btoken);
+$link = link_manager::require_by_token($btoken);
+if ($link && !empty($link->leadform)) {
+    redirect(link_manager::public_url($btoken, true));
+}
 $partner = $link ? format_string($link->name) : '';
 
 $urlparams = $btoken !== '' ? ['b' => $btoken] : [];
