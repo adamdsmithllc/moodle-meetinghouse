@@ -234,6 +234,19 @@ class block_meetinghouse_leadteacher extends block_base {
                 'bg-warning text-dark'
             );
         }
+        // Class progress asks for both rights and belongs to the admin block.
+        if (
+            $canviewall
+            && class_exists('\\block_meetinghouse_admin\\output\\class_progress_page')
+            && has_capability('local/meetinghouse_transcript:releaseexamgrades', $syscontext, null, false)
+        ) {
+            $grades .= $this->link(
+                \block_meetinghouse_admin\output\class_progress_page::URL,
+                [],
+                'i/report',
+                get_string('classprogress', 'block_meetinghouse_admin')
+            );
+        }
         if ($canviewall) {
             $grades .= $this->link(
                 '/local/meetinghouse_transcript/coordinator_exam_cohort_report.php',

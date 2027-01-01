@@ -363,13 +363,11 @@ class class_move_engine {
             return self::refusal('promote_destgroup_mismatch');
         }
 
-        $enrolplugin = enrol_get_plugin('manual');
         $manualinstance = self::manual_instance($destcourse);
         if (!$manualinstance) {
             return self::refusal('promote_no_manual_enrol');
         }
 
-        $studentroleid = (int) $DB->get_field('role', 'id', ['shortname' => 'student']);
         $source = self::prepare_source($sourceaction, $sourcecourseid);
         if ($source === null) {
             return self::refusal('promote_no_completed_role');
@@ -405,9 +403,7 @@ class class_move_engine {
             }
 
             // 1. Enrol in destination course (idempotent).
-            if (!is_enrolled($destctx, $user)) {
-                $enrolplugin->enrol_user($manualinstance, $user->id, $studentroleid);
-            } else if (promotion_engine::restore_student_role((int) $user->id, $destctx)) {
+            if (promotion_engine::enrol_in_force($manualinstance, (int) $user->id, $destctx)->returned) {
                 $returned[] = (int) $user->id;
             }
 

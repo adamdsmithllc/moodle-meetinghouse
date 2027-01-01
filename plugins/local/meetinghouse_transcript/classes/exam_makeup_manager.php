@@ -427,7 +427,8 @@ class exam_makeup_manager {
 
     /**
      * Drop the makeups of exams or classes that are being deleted, each with
-     * its override.
+     * its override. Call it while the exam and its scheme are still there:
+     * the student and the invigilator of one still to come are told it is off.
      *
      * @param string $select
      * @param array $params
@@ -436,6 +437,11 @@ class exam_makeup_manager {
         global $DB;
 
         foreach ($DB->get_records_select(self::TABLE, $select, $params) as $row) {
+            [$open, $close] = self::window($row);
+            // With the quiz gone first, as when a course is deleted, nobody
+            // can say whether a makeup that has begun was sat.
+            $unknown = $open <= time() && $row->mode === exam_schedule_engine::MODE_COMPUTER && !self::quiz_module((int)$row->cmid);
+            $tell = $row->status === self::SCHEDULED && $close > time() && !$unknown && !self::is_taken($row);
             try {
                 self::take_back($row);
             } catch (moodle_exception $e) {
@@ -444,6 +450,11 @@ class exam_makeup_manager {
                 debugging('local_meetinghouse_transcript makeup ' . $row->id . ': ' . $e->getMessage(), DEBUG_DEVELOPER);
             }
             $DB->delete_records(self::TABLE, ['id' => $row->id]);
+            if ($tell) {
+                $off = clone $row;
+                $off->status = self::CANCELLED;
+                notify::makeup_safe($row, $off);
+            }
         }
     }
 

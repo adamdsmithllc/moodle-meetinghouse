@@ -241,6 +241,18 @@ class block_meetinghouse_coordinator extends block_base {
                 . ' ' . get_string('attendance_summary', 'block_meetinghouse_coordinator') . '</a>';
         }
 
+        // Class progress - the page asks for both rights; a client holds only the first.
+        if (
+            class_exists('\\block_meetinghouse_admin\\output\\class_progress_page')
+            && has_capability('local/meetinghouse_transcript:viewall', $syscontext, $targetuserid, false)
+            && has_capability('local/meetinghouse_transcript:releaseexamgrades', $syscontext, $targetuserid, false)
+        ) {
+            $html .= '<a href="' . (new moodle_url(\block_meetinghouse_admin\output\class_progress_page::URL))->out(false)
+                . '" class="small d-block py-1 text-decoration-none">'
+                . $OUTPUT->pix_icon('i/report', '', 'moodle', ['class' => 'icon', 'style' => 'width:14px'])
+                . ' ' . get_string('classprogress', 'block_meetinghouse_admin') . '</a>';
+        }
+
         // Exam grade release - draft-pending count badge.
         if (has_capability('local/meetinghouse_transcript:releaseexamgrades', $syscontext, null, false)) {
             $dbman = $DB->get_manager();
@@ -354,6 +366,17 @@ class block_meetinghouse_coordinator extends block_base {
                 . '" class="small d-block py-1 text-decoration-none">'
                 . $OUTPUT->pix_icon('i/grades', '', 'moodle', ['class' => 'icon', 'style' => 'width:14px'])
                 . ' ' . get_string('grade_distribution', 'block_meetinghouse_coordinator') . '</a>';
+        }
+
+        // Makeup exams - shown by the page's own test.
+        if (
+            class_exists('\\local_meetinghouse_transcript\\exam_makeup_manager')
+            && \local_meetinghouse_transcript\exam_makeup_manager::can_open($targetuserid)
+        ) {
+            $html .= '<a href="' . (new moodle_url('/local/meetinghouse_transcript/exam_makeups.php'))->out(false)
+                . '" class="small d-block py-1 text-decoration-none">'
+                . $OUTPUT->pix_icon('i/calendar', '', 'moodle', ['class' => 'icon', 'style' => 'width:14px'])
+                . ' ' . get_string('makeups', 'local_meetinghouse_transcript') . '</a>';
         }
 
         // Unified overdue attendance audit - coordinator-level visibility.

@@ -584,7 +584,7 @@ class current_courses {
             if ($refusal !== '') {
                 return self::refused($refusal);
             }
-            $result = class_move_engine::promote(
+            return class_move_engine::promote(
                 $userids,
                 $class->groupid,
                 $to->courseid,
@@ -593,20 +593,6 @@ class current_courses {
                 $to->sourceaction,
                 (int) $USER->id
             );
-            // Someone who once left the destination course keeps the former-student
-            // role there, and no roster lists them until it is changed back.
-            $former = student_status::former_in_course($to->courseid, $userids);
-            if ($result->promoted && $former) {
-                $result->message .= ' ' . get_string('cc_still_former', 'block_meetinghouse_admin', (object) [
-                    'names' => s(implode(', ', array_map(
-                        fn($student) => $student->fullname,
-                        array_intersect_key($class->students, $former)
-                    ))),
-                    'course' => $this->destination_courses($class->courseid)[$to->courseid] ?? '',
-                ]);
-                $result->type = \core\output\notification::NOTIFY_WARNING;
-            }
-            return $result;
         });
     }
 

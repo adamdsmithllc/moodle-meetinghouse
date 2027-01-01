@@ -444,13 +444,14 @@ function block_meetinghouse_admin_intake_is_staff(int $userid): bool {
 }
 
 /**
- * The role intake enrols with: the suite's pm_student once Role setup has
- * made it, else the stock student role.
+ * The role intake enrols with: the stock student role, as placement and
+ * promotion do. pm_student carries the suite's own rights and none of
+ * Moodle's, so a student with it alone cannot take a quiz.
  */
 function block_meetinghouse_admin_intake_student_roleid(): int {
     global $DB;
-    $id = $DB->get_field('role', 'id', ['shortname' => 'pm_student']);
-    return (int) ($id ?: $DB->get_field('role', 'id', ['shortname' => 'student']));
+    $id = $DB->get_field('role', 'id', ['shortname' => 'student']);
+    return (int) ($id ?: $DB->get_field('role', 'id', ['shortname' => 'pm_student']));
 }
 
 /**

@@ -16,6 +16,7 @@
 
 namespace block_meetinghouse_admin\local;
 
+use local_meetinghouse_transcript\promotion_engine;
 use stdClass;
 use moodle_exception;
 
@@ -179,6 +180,7 @@ class bulk_enrol_engine {
 
         // Per-member enrolment + group membership status.
         $coursectx = \context_course::instance($courseid);
+        $closed = [];
         foreach ($members as $u) {
             $alreadyenrolled = is_enrolled($coursectx, $u, '', false);
             $alreadyingroup  = false;
@@ -216,6 +218,10 @@ class bulk_enrol_engine {
             $row->already_in_group = $alreadyingroup;
             $r->users[] = $row;
 
+            if ($alreadyenrolled && promotion_engine::is_suspended((int) $u->id, $courseid)) {
+                $closed[] = s($row->fullname);
+            }
+
             if ($u->suspended) {
                 $r->warnings[] = get_string(
                     'be_warn_user_suspended',
@@ -223,6 +229,16 @@ class bulk_enrol_engine {
                     s($row->fullname)
                 );
             }
+        }
+
+        // The page takes the whole cohort, and a suspended enrollment may be a
+        // student somebody set to Former: they are named, not let back in.
+        if ($closed) {
+            $r->warnings[] = get_string(
+                'be_warn_enrolment_suspended',
+                'block_meetinghouse_admin',
+                implode(', ', $closed)
+            );
         }
 
         $r->ok = empty($r->errors);

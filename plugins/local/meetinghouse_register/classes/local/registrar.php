@@ -182,7 +182,7 @@ class registrar {
 
         // Enrol into the target courses as a student.
         foreach ($courseids as $i => $id) {
-            self::enrol_student($id, $userid, $lead, $lead || $i > 0);
+            self::enrol_student($id, $userid, $lead || $i > 0);
         }
 
         // Report absence and Update my information check the student's
@@ -345,11 +345,10 @@ class registrar {
      *
      * @param int $courseid
      * @param int $userid
-     * @param bool $lead A lead takes Moodle's student role: the suite's own is for the school's students
      * @param bool $quiet Leave out the course's own welcome mail: a link into many courses would send one for each
      * @return void
      */
-    protected static function enrol_student($courseid, $userid, $lead = false, $quiet = false) {
+    protected static function enrol_student($courseid, $userid, $quiet = false) {
         global $DB;
         $course = $DB->get_record('course', ['id' => $courseid]);
         if (!$course) {
@@ -374,9 +373,10 @@ class registrar {
             $instance = clone $instance;
             $instance->customint1 = ENROL_DO_NOT_SEND_EMAIL;
         }
-        // The suite's own student role once Role setup has made it.
-        $roleid = (int) ((!$lead ? $DB->get_field('role', 'id', ['shortname' => 'pm_student']) : 0)
-            ?: $DB->get_field('role', 'id', ['shortname' => 'student']));
+        // Moodle's student role: pm_student carries the suite's own rights
+        // and none of Moodle's, so alone it cannot take a quiz.
+        $roleid = (int) ($DB->get_field('role', 'id', ['shortname' => 'student'])
+            ?: $DB->get_field('role', 'id', ['shortname' => 'pm_student']));
         $plugin->enrol_user($instance, $userid, $roleid);
     }
 

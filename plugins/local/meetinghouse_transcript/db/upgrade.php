@@ -1159,5 +1159,12 @@ function xmldb_local_meetinghouse_transcript_upgrade($oldversion): bool {
         upgrade_plugin_savepoint(true, 2026122801, 'local', 'meetinghouse_transcript');
     }
 
+    if ($oldversion < 2026123100) {
+        // Intake and public registration enrolled students with pm_student
+        // alone, which cannot take a quiz: they get the stock role instead.
+        local_meetinghouse_transcript_stock_student_role();
+        upgrade_plugin_savepoint(true, 2026123100, 'local', 'meetinghouse_transcript');
+    }
+
     return true;
 }

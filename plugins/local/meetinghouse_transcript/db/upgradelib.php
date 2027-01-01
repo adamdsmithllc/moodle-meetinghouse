@@ -432,3 +432,30 @@ function local_meetinghouse_transcript_extexam_retire_profile_fields(): void {
         $DB->update_record('user_info_field', $field);
     }
 }
+
+/**
+ * Replace pm_student with Moodle's student role wherever it is somebody's
+ * role in a course. Only assignments made by hand or through manual
+ * enrollment: one that another enrollment method keeps is that method's.
+ * pm_student at site level stays: its rights are read there.
+ */
+function local_meetinghouse_transcript_stock_student_role(): void {
+    global $DB;
+    $stock = (int) $DB->get_field('role', 'id', ['shortname' => 'student']);
+    $suite = (int) $DB->get_field('role', 'id', ['shortname' => 'pm_student']);
+    if (!$stock || !$suite) {
+        return;
+    }
+    $rows = $DB->get_records_sql(
+        "SELECT ra.id, ra.userid, ra.contextid
+           FROM {role_assignments} ra
+           JOIN {context} ctx ON ctx.id = ra.contextid AND ctx.contextlevel = :level
+           JOIN {user} u ON u.id = ra.userid AND u.deleted = 0
+          WHERE ra.roleid = :suite AND ra.component = ''",
+        ['level' => CONTEXT_COURSE, 'suite' => $suite]
+    );
+    foreach ($rows as $row) {
+        role_assign($stock, (int) $row->userid, (int) $row->contextid);
+        role_unassign($suite, (int) $row->userid, (int) $row->contextid);
+    }
+}

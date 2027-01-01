@@ -670,6 +670,17 @@ if ($action === 'assign' && confirm_sesskey()) {
                 }
                 $placeids[] = $uid;
             }
+            // Someone dismissed from this cohort may stand in the list still.
+            // They come back on Bring a student back, not with the others here.
+            $dismissed = \local_meetinghouse_transcript\student_status::dismissed($placeids, $cohortid);
+            foreach (array_keys($dismissed) as $uid) {
+                $assignerrors[] = get_string(
+                    'placement_dismissed',
+                    'block_meetinghouse_admin',
+                    fullname(core_user::get_user($uid))
+                );
+            }
+            $placeids = array_diff($placeids, array_keys($dismissed));
             if (!$placeids) {
                 continue;
             }
@@ -696,20 +707,19 @@ if ($action === 'assign' && confirm_sesskey()) {
                 $groupid = $group->id;
             }
 
+            $ctx = context_course::instance($tcourse);
+            $closed = fn($uid) => \local_meetinghouse_transcript\promotion_engine::is_suspended($uid, $tcourse);
+            $manual = ['courseid' => $tcourse, 'enrol' => 'manual', 'status' => ENROL_INSTANCE_ENABLED];
+            if (array_filter($placeids, $closed) && !$DB->record_exists('enrol', $manual)) {
+                enrol_get_plugin('manual')->add_default_instance(get_course($tcourse));
+            }
+            $instance = $DB->get_record('enrol', $manual, '*', IGNORE_MULTIPLE) ?: null;
+
             foreach ($placeids as $uid) {
                 try {
-                    $ctx = context_course::instance($tcourse);
-                    if (!is_enrolled($ctx, $uid)) {
-                        $enrol = enrol_get_plugin('manual');
-                        $instance = $DB->get_record('enrol', [
-                            'courseid' => $tcourse, 'enrol' => 'manual', 'status' => 0,
-                        ]);
-                        if (!$instance) {
-                            $iid = $enrol->add_default_instance(get_course($tcourse));
-                            $instance = $DB->get_record('enrol', ['id' => $iid]);
-                        }
-                        $studentrole = $DB->get_record('role', ['shortname' => 'student']);
-                        $enrol->enrol_user($instance, $uid, $studentrole->id);
+                    \local_meetinghouse_transcript\promotion_engine::enrol_in_force($instance, $uid, $ctx);
+                    if ($closed($uid)) {
+                        throw new moodle_exception('promote_no_manual_enrol', 'local_meetinghouse_transcript');
                     }
                     if (!groups_is_member($groupid, $uid)) {
                         groups_add_member($groupid, $uid);

@@ -173,6 +173,67 @@ class promotion_engine {
     }
 
     /**
+     * Make someone a student of a course a class of theirs moves into:
+     * enrolled, not left suspended by an earlier program, and without the
+     * former-student role. An enrollment that is not suspended keeps its
+     * dates; of a suspended one only an end that has passed goes.
+     *
+     * @param \stdClass|null $instance Manual enrollment instance; null leaves enrollments as they are
+     * @param int $userid
+     * @param \context_course $context
+     * @param bool $reopen Open a suspended enrollment again
+     * @return \stdClass enrolled (bool, new or opened again) and returned (bool, held a former-student role)
+     */
+    public static function enrol_in_force(
+        ?\stdClass $instance,
+        int $userid,
+        \context_course $context,
+        bool $reopen = true
+    ): \stdClass {
+        global $DB;
+
+        $manual = enrol_get_plugin('manual');
+        if (!is_enrolled($context, $userid)) {
+            if ($instance) {
+                $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'student']);
+                $manual->enrol_user($instance, $userid, $roleid);
+            }
+            return (object) ['enrolled' => (bool) $instance, 'returned' => false];
+        }
+
+        $opened = false;
+        if ($instance && $reopen && self::is_suspended($userid, (int) $context->instanceid)) {
+            $own = $DB->get_record('user_enrolments', ['enrolid' => $instance->id, 'userid' => $userid]);
+            if ($own) {
+                $past = $own->timeend && $own->timeend < time();
+                $manual->update_user_enrol($instance, $userid, ENROL_USER_ACTIVE, null, $past ? 0 : null);
+            } else {
+                $manual->enrol_user($instance, $userid);
+            }
+            $opened = true;
+        }
+        return (object) ['enrolled' => $opened, 'returned' => self::restore_student_role($userid, $context, $opened)];
+    }
+
+    /**
+     * Whether someone has no enrollment in force in a course: each one is suspended, or there is none.
+     *
+     * @param int $userid
+     * @param int $courseid
+     * @return bool
+     */
+    public static function is_suspended(int $userid, int $courseid): bool {
+        global $DB;
+        return !$DB->record_exists_sql(
+            "SELECT 1
+               FROM {user_enrolments} ue
+               JOIN {enrol} e ON e.id = ue.enrolid
+              WHERE e.courseid = :course AND ue.userid = :userid AND ue.status = :active",
+            ['course' => $courseid, 'userid' => $userid, 'active' => ENROL_USER_ACTIVE]
+        );
+    }
+
+    /**
      * Swap a user's student roles in one course for the former-student role.
      *
      * @param int             $userid

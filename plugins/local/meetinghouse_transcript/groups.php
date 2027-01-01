@@ -186,16 +186,6 @@ if (data_submitted() && confirm_sesskey()) {
             );
         }
 
-        // Get or create target group.
-        if (!empty(trim($newgroupname))) {
-            $groupdata = new stdClass();
-            $groupdata->courseid = $targetcourseid;
-            $groupdata->name = trim($newgroupname);
-            $groupdata->timecreated = time();
-            $groupdata->timemodified = time();
-            $targetgroupid = groups_create_group($groupdata);
-        }
-
         // Ensure manual enrolment is enabled for target course.
         $enrol = enrol_get_plugin('manual');
         $instances = enrol_get_instances($targetcourseid, true);
@@ -218,18 +208,46 @@ if (data_submitted() && confirm_sesskey()) {
             }
         }
 
-        $studentroleid = $DB->get_field('role', 'id', ['shortname' => 'student']);
+        $coursecontext = context_course::instance($targetcourseid);
+        if (!$manualinstance && array_filter($members, fn($user) => !is_enrolled($coursecontext, $user->id))) {
+            redirect(
+                $PAGE->url,
+                get_string('promote_no_manual_enrol', 'local_meetinghouse_transcript'),
+                null,
+                \core\output\notification::NOTIFY_ERROR
+            );
+        }
+
+        // Get or create target group.
+        if (!empty(trim($newgroupname))) {
+            $groupdata = new stdClass();
+            $groupdata->courseid = $targetcourseid;
+            $groupdata->name = trim($newgroupname);
+            $groupdata->timecreated = time();
+            $groupdata->timemodified = time();
+            $targetgroupid = groups_create_group($groupdata);
+        }
+
         $enrolled = 0;
         $grouped = 0;
+        // This tab takes the whole group and asks about nobody: a student who
+        // has left the source class stays suspended in the target course.
+        $left = \local_meetinghouse_transcript\student_status::inactive_in_course(
+            (int) $sourcecourseid,
+            array_map('intval', array_column($members, 'id'))
+        );
 
         foreach ($members as $user) {
             // Enroll in target course.
-            $coursecontext = context_course::instance($targetcourseid);
-            if (!is_enrolled($coursecontext, $user->id)) {
-                $enrol->enrol_user($manualinstance, $user->id, $studentroleid);
+            if (
+                \local_meetinghouse_transcript\promotion_engine::enrol_in_force(
+                    $manualinstance,
+                    (int) $user->id,
+                    $coursecontext,
+                    !isset($left[(int) $user->id])
+                )->enrolled
+            ) {
                 $enrolled++;
-            } else {
-                \local_meetinghouse_transcript\promotion_engine::restore_student_role((int) $user->id, $coursecontext);
             }
 
             // Add to target group if specified.
