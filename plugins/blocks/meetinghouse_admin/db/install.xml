@@ -115,16 +115,18 @@
       </INDEXES>
     </TABLE>
 
-    <TABLE NAME="block_meetinghouse_admin_holidays" COMMENT="Cohort vacations, holidays, and canceled-class batches">
+    <TABLE NAME="block_meetinghouse_admin_holidays" COMMENT="Holidays, breaks and canceled days of a school, a program or a class">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="cohortid" TYPE="int" LENGTH="10" NOTNULL="true" COMMENT="Target cohort"/>
+        <FIELD NAME="cohortid" TYPE="int" LENGTH="10" NOTNULL="true" COMMENT="Target program; for one class, its program; 0 for a school"/>
         <FIELD NAME="type" TYPE="char" LENGTH="20" NOTNULL="true" COMMENT="holiday|vacation|canceled"/>
         <FIELD NAME="name" TYPE="char" LENGTH="200" NOTNULL="false" COMMENT="Optional descriptive name"/>
         <FIELD NAME="timestart" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="Midnight of first day"/>
         <FIELD NAME="timeduration" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="Seconds covered"/>
         <FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="tenantid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="Target school, 0 for a program or class"/>
+        <FIELD NAME="classgroupid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="Target class by its group, 0 for a program or school"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>

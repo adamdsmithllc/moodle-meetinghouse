@@ -169,13 +169,20 @@ class online_classes {
         $out = [];
         foreach ($classes as $cl) {
             $register = $cl->attendanceid ? $DB->get_record('mhattendance', ['id' => $cl->attendanceid]) : null;
+            if ($register && \mod_mhattendance\shared_register::is_shared((int) $register->id)) {
+                // On a program's shared register each day asks for the class; its own register holds the days before.
+                $register = $DB->get_record(
+                    'mhattendance',
+                    ['course' => $cl->courseid, 'groupid' => $cl->groupid],
+                    '*',
+                    IGNORE_MULTIPLE
+                ) ?: (object) ['id' => 0, 'course' => $cl->courseid, 'groupid' => $cl->groupid, 'days_of_week' => '',
+                    'startdate' => 1, 'enddate' => 1];
+            }
             if (!$register) {
                 continue;
             }
-            $sessions = $DB->get_records('mhattendance_sessions', ['instanceid' => $register->id], 'sessionnumber ASC');
-            if (!$sessions) {
-                continue;
-            }
+            $ownsessions = \mod_mhattendance\api::get_sessions((int) $register->id);
             $slotnames = $DB->get_records_menu(
                 'local_meetinghouse_hub_timeslots',
                 ['shiftid' => $cl->shiftid],
@@ -196,12 +203,21 @@ class online_classes {
             foreach ($days as $day) {
                 $daystart = $day->getTimestamp();
                 $daykey = $day->format('Y-m-d');
-                if (
+                $place = \mod_mhattendance\shared_register::place((int) $cl->groupid, $daystart);
+                if ($place) {
+                    $info = \mod_mhattendance\shared_register::day_of_class($place->instanceid, $place->groupid, $daystart);
+                    $sessions = $info->active && !$info->holiday
+                        ? \mod_mhattendance\shared_register::sessions($place->row) : [];
+                } else if (
                     !in_array((int) $day->format('w'), $activedays, true)
                         || !self::within($daykey, (int) $register->startdate, (int) $register->enddate, $tz)
-                        || !self::within($daykey, (int) $cl->startdate, (int) $cl->enddate, $tz)
                         || isset($holidays[usergetmidnight($daystart + 12 * HOURSECS)])
                 ) {
+                    continue;
+                } else {
+                    $sessions = $ownsessions;
+                }
+                if (!self::within($daykey, (int) $cl->startdate, (int) $cl->enddate, $tz)) {
                     continue;
                 }
                 foreach ($sessions as $sess) {

@@ -1,6 +1,6 @@
 # Lead teacher panel (block_meetinghouse_leadteacher)
 
-Part of Meetinghouse, a suite of twelve free plugins that runs a language school or an intensive language program inside Moodle.
+Part of Meetinghouse, a suite of thirteen free plugins that runs a language school or an intensive language program inside Moodle.
 
 The Lead teacher panel is a dashboard block. It gives a lead teacher one view of the classes and teachers they oversee: class assignments, a check of every register, teachers' requests waiting for review, absences, the exam schedule, grade entry and the reports for their classes.
 

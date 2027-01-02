@@ -1,0 +1,213 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/class_rating_requests
+
+    The open class rating requests, and the form that asks for more.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "action": "https://example.com/local/meetinghouse_transcript/class_rating_requests.php",
+        "sesskey": "abc123",
+        "labelsurl": "#",
+        "reporturl": "#",
+        "hasrequests": true,
+        "requests": [{"id": 4, "class": "Level 1 Morning", "course": "L1", "url": "#", "asked": "2 January 2027",
+            "due": "12 January 2027", "overdue": false,
+            "teachers": [{"name": "Casey Sample", "finished": false, "state": "3 of 12 rated"}]}],
+        "hascohorts": true,
+        "hasrunning": true,
+        "running": [{"id": 3, "name": "Autumn program", "under": "Example client - Example portfolio", "checked": true}],
+        "hasended": false,
+        "chosen": true,
+        "cohortids": [3],
+        "hasclasses": true,
+        "classes": [{"id": 9, "name": "Level 1 Morning", "course": "L1", "program": "Autumn program", "checked": true,
+            "disabled": false, "nostudents": false, "over": false, "asking": true,
+            "teachers": [{"name": "Casey Sample", "finished": false, "state": "3 of 12 rated"}]}],
+        "due": "",
+        "note": "",
+        "filterrequests": false,
+        "filterprograms": true,
+        "filterclasses": false
+    }
+}}
+<div class="local-meetinghouse-transcript-class-rating-requests">
+    <p>{{#str}} crate_requestsintro, local_meetinghouse_transcript {{/str}}</p>
+    <p class="small text-muted">{{#str}} crate_notfeedback, local_meetinghouse_transcript {{/str}}</p>
+    <p class="d-flex flex-wrap gap-3">
+        <a href="{{labelsurl}}">{{#str}} crate_labels, local_meetinghouse_transcript {{/str}}</a>
+        {{#reporturl}}<a href="{{reporturl}}">{{#str}} cr_client_report, local_meetinghouse_transcript {{/str}}</a>{{/reporturl}}
+    </p>
+
+    <h3>{{#str}} crate_openrequests, local_meetinghouse_transcript {{/str}}</h3>
+    {{^hasrequests}}<p>{{#str}} crate_norequests, local_meetinghouse_transcript {{/str}}</p>{{/hasrequests}}
+    {{#hasrequests}}
+    {{#filterrequests}}
+    <input type="text" class="form-control w-auto mb-2" data-mh-filter=".mh-crate-requests tbody tr"
+        placeholder="{{#str}} filter, local_meetinghouse_transcript {{/str}}"
+        aria-label="{{#str}} filter, local_meetinghouse_transcript {{/str}}: {{#str}} crate_openrequests, local_meetinghouse_transcript {{/str}}">
+    {{/filterrequests}}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mh-crate-requests">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} crate_class, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} crate_teachers, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} crate_askedon, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} crate_due, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} actions, core {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#requests}}
+                <tr>
+                    <td><a href="{{url}}">{{{class}}}</a> <span class="small text-muted">{{{course}}}</span></td>
+                    <td>
+                        {{#teachers}}<div>{{name}} <span class="small {{#finished}}text-success{{/finished}}{{^finished}}text-muted{{/finished}}">{{state}}</span></div>{{/teachers}}
+                        {{^teachers}}<span class="small text-danger">{{#str}} crate_noteacher, local_meetinghouse_transcript {{/str}}</span>{{/teachers}}
+                    </td>
+                    <td>{{asked}}</td>
+                    <td>{{due}}{{#overdue}} <span class="badge text-bg-danger">{{#str}} crate_overdue, local_meetinghouse_transcript {{/str}}</span>{{/overdue}}</td>
+                    <td>
+                        <form method="post" action="{{action}}" class="d-flex flex-wrap gap-1">
+                            <input type="hidden" name="sesskey" value="{{sesskey}}">
+                            <input type="hidden" name="id" value="{{id}}">
+                            <button type="submit" name="action" value="remind" class="btn btn-sm btn-outline-secondary">{{#str}} crate_remind, local_meetinghouse_transcript {{/str}}<span class="visually-hidden">: {{{class}}}</span></button>
+                            <button type="submit" name="action" value="close" class="btn btn-sm btn-outline-secondary">{{#str}} crate_close, local_meetinghouse_transcript {{/str}}<span class="visually-hidden">: {{{class}}}</span></button>
+                        </form>
+                    </td>
+                </tr>
+                {{/requests}}
+            </tbody>
+        </table>
+    </div>
+    {{/hasrequests}}
+
+    <h3 class="mt-4">{{#str}} crate_ask, local_meetinghouse_transcript {{/str}}</h3>
+    {{^hascohorts}}<div class="alert alert-info">{{#str}} crate_nocohorts, local_meetinghouse_transcript {{/str}}</div>{{/hascohorts}}
+    {{#hascohorts}}
+    <form method="get" action="{{action}}" class="mb-4">
+        <fieldset>
+            <legend class="h6">{{#str}} crate_programs, local_meetinghouse_transcript {{/str}}</legend>
+            {{#filterprograms}}
+            <input type="text" class="form-control w-auto mb-2" data-mh-filter=".mh-crate-programs tbody tr"
+                placeholder="{{#str}} filter, local_meetinghouse_transcript {{/str}}"
+                aria-label="{{#str}} filter, local_meetinghouse_transcript {{/str}}: {{#str}} crate_programs, local_meetinghouse_transcript {{/str}}">
+            {{/filterprograms}}
+            <div class="border rounded p-3 mh-crate-programs">
+                {{#hasrunning}}
+                <table class="table table-sm table-borderless mb-0">
+                    <tbody>
+                        {{#running}}
+                        <tr>
+                            <td>
+                                <div class="form-check">
+                                    <input type="checkbox" class="form-check-input" name="cohortids[]" value="{{id}}" id="mh-crate-co-{{id}}"{{#checked}} checked{{/checked}}>
+                                    <label class="form-check-label" for="mh-crate-co-{{id}}">{{{name}}} <span class="small text-muted">{{{under}}}</span></label>
+                                </div>
+                            </td>
+                        </tr>
+                        {{/running}}
+                    </tbody>
+                </table>
+                {{/hasrunning}}
+                {{#hasended}}
+                <details class="mt-2"{{#endedopen}} open{{/endedopen}}>
+                    <summary>{{#str}} crate_notrunning, local_meetinghouse_transcript {{/str}}</summary>
+                    <table class="table table-sm table-borderless mb-0">
+                        <tbody>
+                            {{#ended}}
+                            <tr>
+                                <td>
+                                    <div class="form-check">
+                                        <input type="checkbox" class="form-check-input" name="cohortids[]" value="{{id}}" id="mh-crate-co-{{id}}"{{#checked}} checked{{/checked}}>
+                                        <label class="form-check-label" for="mh-crate-co-{{id}}">{{{name}}} <span class="small text-muted">{{{under}}}</span></label>
+                                    </div>
+                                </td>
+                            </tr>
+                            {{/ended}}
+                        </tbody>
+                    </table>
+                </details>
+                {{/hasended}}
+            </div>
+        </fieldset>
+        <button type="submit" class="btn btn-secondary mt-2">{{#str}} crate_showclasses, local_meetinghouse_transcript {{/str}}</button>
+    </form>
+    {{/hascohorts}}
+
+    {{#chosen}}
+    {{^hasclasses}}<div class="alert alert-info">{{#str}} crate_noreportclasses, local_meetinghouse_transcript {{/str}}</div>{{/hasclasses}}
+    {{#hasclasses}}
+    <form method="post" action="{{action}}">
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <input type="hidden" name="action" value="ask">
+        {{#cohortids}}<input type="hidden" name="cohortids[]" value="{{.}}">{{/cohortids}}
+        <p>{{#str}} crate_pickclasses, local_meetinghouse_transcript {{/str}}</p>
+        {{#filterclasses}}
+        <input type="text" class="form-control w-auto mb-2" data-mh-filter=".mh-crate-classes tbody tr"
+            placeholder="{{#str}} filter, local_meetinghouse_transcript {{/str}}"
+            aria-label="{{#str}} filter, local_meetinghouse_transcript {{/str}}: {{#str}} crate_class, local_meetinghouse_transcript {{/str}}">
+        {{/filterclasses}}
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mh-crate-classes">
+                <thead>
+                    <tr>
+                        <th scope="col">{{#str}} crate_class, local_meetinghouse_transcript {{/str}}</th>
+                        <th scope="col">{{#str}} crate_program, local_meetinghouse_transcript {{/str}}</th>
+                        <th scope="col">{{#str}} crate_teachers, local_meetinghouse_transcript {{/str}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#classes}}
+                    <tr>
+                        <td>
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" name="groupids[]" value="{{id}}" id="mh-crate-cl-{{id}}"{{#checked}} checked{{/checked}}{{#disabled}} disabled{{/disabled}}>
+                                <label class="form-check-label" for="mh-crate-cl-{{id}}">{{{name}}} <span class="small text-muted">{{{course}}}</span></label>
+                            </div>
+                            {{#nostudents}}<div class="small text-danger">{{#str}} crate_nostudents, local_meetinghouse_transcript {{/str}}</div>{{/nostudents}}
+                            {{#over}}<div class="small text-muted">{{#str}} crate_over, local_meetinghouse_transcript {{/str}}</div>{{/over}}
+                            {{#asking}}<div class="small text-muted">{{#str}} crate_asking, local_meetinghouse_transcript {{/str}}</div>{{/asking}}
+                        </td>
+                        <td>{{{program}}}</td>
+                        <td>
+                            {{#teachers}}<div>{{name}} <span class="small text-muted">{{state}}</span></div>{{/teachers}}
+                            {{^teachers}}<span class="small text-danger">{{#str}} crate_noteacher, local_meetinghouse_transcript {{/str}}</span>{{/teachers}}
+                        </td>
+                    </tr>
+                    {{/classes}}
+                </tbody>
+            </table>
+        </div>
+        <div class="my-3">
+            <label class="form-label" for="mh-crate-due">{{#str}} crate_due, local_meetinghouse_transcript {{/str}}</label>
+            <input type="date" class="form-control w-auto" name="due" id="mh-crate-due" value="{{due}}">
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="mh-crate-note">{{#str}} crate_requestnote, local_meetinghouse_transcript {{/str}}</label>
+            <textarea class="form-control" name="note" id="mh-crate-note" rows="2">{{note}}</textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">{{#str}} crate_send, local_meetinghouse_transcript {{/str}}</button>
+    </form>
+    {{/hasclasses}}
+    {{/chosen}}
+</div>

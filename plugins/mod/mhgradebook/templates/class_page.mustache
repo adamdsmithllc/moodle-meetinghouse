@@ -1,0 +1,128 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_mhgradebook/class_page
+
+    The whole class on every exam, one table for each exam scheme. Course names are formatted already.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "nav": {"class": "Class A", "tabs": [{"name": "Whole class", "url": "#", "current": true}, {"name": "Exam 1", "url": "#"}]},
+        "summary": "2 students, 1 exam.",
+        "ids": false,
+        "csvurl": "#",
+        "schemes": [
+            {
+                "id": 1,
+                "courses": "English A2",
+                "released": true,
+                "show": true,
+                "twolines": true,
+                "heads": [
+                    {
+                        "name": "Exam 1",
+                        "url": "#",
+                        "weight": "40% of the total",
+                        "parts": 1,
+                        "opened": true,
+                        "span": 2,
+                        "toggleurl": "#"
+                    }
+                ],
+                "subheads": [{"name": "Reading", "detail": "out of 50, 100%"}, {"name": "Result", "detail": ""}],
+                "rows": [
+                    {
+                        "name": "Jordan Example",
+                        "url": "#",
+                        "cells": [{"value": "40", "words": ["Quiz"]}, {"value": "80%", "words": ["from its parts"]}],
+                        "total": {"value": "32%"}
+                    }
+                ]
+            }
+        ]
+    }
+}}
+<div class="mod-mhgradebook">
+    {{#nav}}{{> mod_mhgradebook/nav }}{{/nav}}
+    {{> mod_mhgradebook/notices }}
+    {{#nav}}
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <span>{{summary}}</span>
+        {{#csvurl}}<a class="btn btn-outline-secondary btn-sm" href="{{csvurl}}">
+            {{#str}} download, mhgradebook {{/str}}</a>{{/csvurl}}
+        {{#sync}}{{> mod_mhgradebook/sync }}{{/sync}}
+    </div>
+    {{/nav}}
+    {{#filter}}{{> mod_mhgradebook/filter }}{{/filter}}
+    {{#schemes}}
+    <details id="scheme{{id}}" class="mb-3"{{#show}} open{{/show}}>
+        <summary class="h5">
+            {{{courses}}}
+            {{#released}}<span class="badge text-bg-success">{{#str}} released, mhgradebook {{/str}}</span>{{/released}}
+            {{^released}}<span class="badge text-bg-secondary">{{#str}} draft, mhgradebook {{/str}}</span>{{/released}}
+        </summary>
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered mod-mhgradebook-table">
+                <caption class="visually-hidden">{{{courses}}}</caption>
+                <thead>
+                    <tr>
+                        <th scope="col" class="mod-mhgradebook-name"{{#twolines}} rowspan="2"{{/twolines}}>
+                            {{#str}} student, mhgradebook {{/str}}</th>
+                        {{#ids}}<th scope="col"{{#twolines}} rowspan="2"{{/twolines}}>{{#str}} idnumber {{/str}}</th>{{/ids}}
+                        {{#heads}}
+                        <th {{#opened}}scope="colgroup" colspan="{{span}}"{{/opened}}{{^opened}}scope="col"{{#twolines}}
+                            rowspan="2"{{/twolines}}{{/opened}}>
+                            <a href="{{url}}">{{name}}</a>
+                            <div class="small fw-normal text-muted">{{weight}}</div>
+                            {{#notready}}<div class="small fw-normal">{{#str}} notready, mhgradebook {{/str}}</div>{{/notready}}
+                            {{#parts}}
+                            <a class="small fw-normal text-nowrap" href="{{toggleurl}}">
+                                {{#opened}}{{#str}} hideparts, mhgradebook {{/str}}{{/opened}}
+                                    {{^opened}}{{#str}} showparts, mhgradebook, {{parts}} {{/str}}{{/opened}}
+                                <span class="visually-hidden">, {{name}}</span>
+                            </a>
+                            {{/parts}}
+                        </th>
+                        {{/heads}}
+                        <th scope="col"{{#twolines}} rowspan="2"{{/twolines}}>{{#str}} total, mhgradebook {{/str}}</th>
+                    </tr>
+                    {{#twolines}}
+                    <tr>
+                        {{#subheads}}
+                        <th scope="col">{{name}}<div class="small fw-normal text-muted">{{detail}}</div></th>
+                        {{/subheads}}
+                    </tr>
+                    {{/twolines}}
+                </thead>
+                <tbody>
+                    {{#rows}}
+                    <tr>
+                        <th scope="row" class="mod-mhgradebook-name"><a href="{{url}}">{{name}}</a></th>
+                        {{#ids}}<td>{{idnumber}}</td>{{/ids}}
+                        {{#cells}}<td>{{> mod_mhgradebook/mark }}</td>{{/cells}}
+                        {{#total}}<td class="fw-bold">{{> mod_mhgradebook/mark }}</td>{{/total}}
+                    </tr>
+                    {{/rows}}
+                </tbody>
+            </table>
+        </div>
+    </details>
+    {{/schemes}}
+</div>

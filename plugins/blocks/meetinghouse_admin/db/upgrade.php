@@ -29,6 +29,9 @@
  * @return bool
  */
 function xmldb_block_meetinghouse_admin_upgrade($oldversion) {
+    global $DB;
+    $dbman = $DB->get_manager();
+
     // 1.0.0 (2026111300) is the oldest version an upgrade can start from. The
     // steps before it carried one early site's data forward and were taken out
     // before the first release.
@@ -36,6 +39,18 @@ function xmldb_block_meetinghouse_admin_upgrade($oldversion) {
     $oldest = 2026111300;
     if ($oldversion < $oldest) {
         throw new \moodle_exception('upgradetooold', 'local_meetinghouse_core', '', '1.0.0');
+    }
+
+    if ($oldversion < 2027010260) {
+        // A holiday can be for a school or for one class, not only for a program.
+        $table = new xmldb_table('block_meetinghouse_admin_holidays');
+        foreach (['tenantid' => 'timecreated', 'classgroupid' => 'tenantid'] as $name => $after) {
+            $field = new xmldb_field($name, XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', $after);
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+        upgrade_block_savepoint(true, 2027010260, 'meetinghouse_admin');
     }
 
     return true;

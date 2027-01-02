@@ -1,0 +1,98 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/transcript_course_plan
+
+    What a program's transcript course has and lacks, by name.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "intro": "Autumn transcript is the transcript course of this program.",
+        "courseurl": "https://example.com/course/view.php?id=4",
+        "changes": 5,
+        "hasitems": true,
+        "items": [{"text": "The attendance register of the program"}],
+        "hasclasses": true,
+        "classes": [{"name": "Morning", "courses": "LEVEL-1, LEVEL-2", "add": [{"text": "Group"}, {"text": "Section"}],
+            "people": [{"heading": "2 students in", "names": "Ana Sample, Ben Sample"}]}],
+        "people": [{"heading": "1 student marked as former", "names": "Cai Sample"}],
+        "hasleftout": true,
+        "leftout": [{"why": "In no class of the program yet", "names": [{"name": "Dee Sample"}]}]
+    }
+}}
+<div class="local-meetinghouse-transcript-course">
+    <p>{{{intro}}}
+        {{#courseurl}}<a href="{{courseurl}}">{{#str}} tcourse_open, local_meetinghouse_transcript {{/str}}</a>{{/courseurl}}</p>
+    {{^changes}}
+    <div class="alert alert-success">{{#str}} tcourse_uptodate, local_meetinghouse_transcript {{/str}}</div>
+    {{/changes}}
+    {{#hasitems}}
+    <h3 class="h5 mt-4">{{#str}} tcourse_toadd, local_meetinghouse_transcript {{/str}}</h3>
+    <ul>
+        {{#items}}<li>{{text}}</li>{{/items}}
+    </ul>
+    {{/hasitems}}
+    <h3 class="h5 mt-4">{{#str}} tcourse_classes, local_meetinghouse_transcript {{/str}}</h3>
+    {{#hasclasses}}
+    <div class="table-responsive">
+        <table class="table table-sm align-top">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} tcourse_col_class, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} tcourse_col_studies, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} tcourse_toadd, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} tcourse_col_people, local_meetinghouse_transcript {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#classes}}
+                <tr>
+                    <th scope="row">{{{name}}}</th>
+                    <td>{{{courses}}}</td>
+                    <td>
+                        {{#add}}<div>{{{text}}}</div>{{/add}}
+                        {{^add}}<span class="text-muted">{{#str}} tcourse_nothing, local_meetinghouse_transcript {{/str}}</span>{{/add}}
+                    </td>
+                    <td>
+                        {{#people}}<div><strong>{{heading}}</strong> {{names}}</div>{{/people}}
+                        {{^people}}<span class="text-muted">{{#str}} tcourse_nothing, local_meetinghouse_transcript {{/str}}</span>{{/people}}
+                    </td>
+                </tr>
+                {{/classes}}
+            </tbody>
+        </table>
+    </div>
+    {{/hasclasses}}
+    {{^hasclasses}}
+    <p class="text-muted">{{#str}} tcourse_noclasses, local_meetinghouse_transcript {{/str}}</p>
+    {{/hasclasses}}
+    {{#people}}
+    <p><strong>{{heading}}</strong> {{names}}</p>
+    {{/people}}
+    {{#hasleftout}}
+    <h3 class="h5 mt-4">{{#str}} tcourse_leftout, local_meetinghouse_transcript {{/str}}</h3>
+    <dl>
+        {{#leftout}}
+        <dt>{{why}}</dt>
+        <dd>{{#names}}<div>{{{name}}}</div>{{/names}}</dd>
+        {{/leftout}}
+    </dl>
+    {{/hasleftout}}
+</div>

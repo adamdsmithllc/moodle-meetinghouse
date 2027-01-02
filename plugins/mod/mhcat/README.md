@@ -1,6 +1,6 @@
 # CAT Quiz (mod_mhcat)
 
-Part of Meetinghouse, a suite of twelve free plugins that runs a language school or an intensive language program inside Moodle.
+Part of Meetinghouse, a suite of thirteen free plugins that runs a language school or an intensive language program inside Moodle.
 
 CAT Quiz is an activity module for computer adaptive testing using a 3-parameter logistic (3PL) IRT model, reporting each result on the Global Scale of English (GSE) with its CEFR level and IELTS and TOEFL iBT equivalents.
 

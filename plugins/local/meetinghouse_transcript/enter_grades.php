@@ -35,6 +35,8 @@
 
 require_once(__DIR__ . '/../../config.php');
 
+use local_meetinghouse_transcript\exam_integrity;
+use local_meetinghouse_transcript\exam_parts;
 use local_meetinghouse_transcript\exam_scheme_engine;
 use local_meetinghouse_transcript\school_scope;
 
@@ -100,6 +102,7 @@ $caps = (object) [
     'unlock'  => has_capability('local/meetinghouse_transcript:unlockexamgrades', $syscontext),
     'release' => has_capability('local/meetinghouse_transcript:releaseexamgrades', $syscontext),
     'manage'  => has_capability('local/meetinghouse_transcript:manageexamschemes', $syscontext),
+    'flag'    => exam_integrity::can_flag(),
 ];
 
 // POST: bulk save grades, or unlock single cell.
@@ -198,6 +201,17 @@ echo '<div class="small text-muted mt-1">'
 echo '</div>';
 echo '</div>';
 
+// The scale to mark speaking and writing by, at the level of the exams where they share one.
+// In a new window, because scores typed here are not saved yet.
+$levels = array_unique(array_column($exams, 'level'));
+$level = count($levels) === 1 ? (string) reset($levels) : '';
+echo '<p>' . html_writer::link(
+    \local_meetinghouse_transcript\rating_scales::reading_url((int) $scheme->cohortid, $level),
+    get_string('rscales', 'local_meetinghouse_transcript')
+        . html_writer::span(' (' . get_string('opensinnewwindow') . ')', 'visually-hidden'),
+    ['target' => '_blank', 'rel' => 'noopener']
+) . '</p>';
+
 if (!$valid) {
     echo $OUTPUT->notification(
         get_string(
@@ -294,6 +308,8 @@ echo '<th class="text-center">'
     . get_string('es_eg_col_running_total', 'local_meetinghouse_transcript') . '</th>';
 echo '</tr></thead>';
 
+// An exam with parts is marked part by part in the Exam gradebook of the class.
+$partsurls = exam_parts::entry_urls(array_map('intval', array_keys($populationbygroup)), array_column($exams, 'id'));
 // One <tbody> per visible group, with a section header row above it.
 $colspan = 2 + count($exams); // Student column, exam columns and the running total.
 foreach ($populationbygroup as $gid => $userids) {
@@ -306,6 +322,16 @@ foreach ($populationbygroup as $gid => $userids) {
         . s($gname);
     echo ' <span class="text-muted small fw-normal">('
         . count($userids) . ')</span>';
+    $links = [];
+    foreach ($exams as $e) {
+        if (isset($partsurls[$gid][$e->id])) {
+            $links[] = html_writer::link($partsurls[$gid][$e->id], s($e->name));
+        }
+    }
+    if ($links) {
+        echo '<div class="small fw-normal">' . get_string('es_eg_byparts', 'local_meetinghouse_transcript') . ' '
+            . implode(', ', $links) . '</div>';
+    }
     echo '</th>';
     echo '</tr>';
 
@@ -386,7 +412,10 @@ echo $OUTPUT->footer();
 // Helpers.
 
 /**
- * Render a single grade cell. Four states:
+ * Render a single grade cell. A score under an integrity flag is evidence
+ * and shows as text, struck through. A score worked out from the exam's parts
+ * shows as text too, so that the form never posts an old one back over a newer
+ * one; it becomes a field when somebody with the unlock right opens it. Otherwise four states:
  *  1. No grade yet, scheme draft:  empty input, editable, no icon.
  *  2. Locked, same teacher within grace:  editable input, muted
  *     unlock icon as a "you can still edit this" indicator.
@@ -415,6 +444,21 @@ function local_meetinghouse_transcript_eg_grade_cell(
     int $currentuserid,
     moodle_url $baseurl
 ): string {
+    global $OUTPUT;
+
+    $flaglink = '';
+    if ($row && $caps->flag) {
+        $tip = (int) $row->flagged === 1 ? 'es_int_celllift' : 'es_int_cellflag';
+        $flaglink = ' ' . html_writer::link(
+            exam_integrity::url((int) $exam->id, (int) $user->id),
+            $OUTPUT->pix_icon('i/flagged', get_string($tip, 'local_meetinghouse_transcript')),
+            ['class' => (int) $row->flagged === 1 ? 'link-danger' : 'link-secondary']
+        );
+    }
+    if ($row && (int) $row->flagged === 1) {
+        return exam_integrity::score_html($row) . $flaglink;
+    }
+
     // Flat name: the save handler reads grade[<examid>_<userid>].
     $name = "grade[{$exam->id}_{$user->id}]";
     $current = $row ? round((float) $row->score, 2) : '';
@@ -476,6 +520,15 @@ function local_meetinghouse_transcript_eg_grade_cell(
         }
     }
 
+    $origin = '';
+    if ($row && $row->source !== exam_scheme_engine::SOURCE_TYPED) {
+        $origin = '<div class="small text-muted">'
+            . get_string('es_eg_source_' . $row->source, 'local_meetinghouse_transcript') . '</div>';
+    }
+    if ($readonly && $row->source === exam_scheme_engine::SOURCE_PARTS) {
+        return s((string) $current) . $unlocklink . $flaglink . $origin;
+    }
+
     $html = '<input type="number" name="' . s($name) . '" '
         . 'value="' . s((string) $current) . '" '
         . 'step="0.01" min="0" max="' . round((float) $exam->maxscore, 2) . '" '
@@ -486,7 +539,7 @@ function local_meetinghouse_transcript_eg_grade_cell(
             . 'style="width:75px;display:inline-block;background:#f8f9fa"';
     }
     $html .= '>';
-    $html .= $unlocklink;
+    $html .= $unlocklink . $flaglink . $origin;
     return $html;
 }
 
@@ -676,12 +729,19 @@ function local_meetinghouse_transcript_eg_check_access(stdClass $scheme): void {
  */
 function local_meetinghouse_transcript_eg_back_links(int $schemeid, stdClass $caps): string {
     $html = '';
+    if ($caps->flag) {
+        $html .= html_writer::link(
+            exam_integrity::url(),
+            get_string('es_int_all', 'local_meetinghouse_transcript'),
+            ['class' => 'btn btn-outline-secondary']
+        );
+    }
     if ($caps->manage) {
         $url = new moodle_url(
             '/local/meetinghouse_transcript/exam_schemes.php',
             ['id' => $schemeid]
         );
-        $html .= html_writer::link(
+        $html .= ' ' . html_writer::link(
             $url,
             get_string('es_eg_back_to_scheme', 'local_meetinghouse_transcript'),
             ['class' => 'btn btn-secondary']

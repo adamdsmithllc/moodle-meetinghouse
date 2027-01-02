@@ -322,6 +322,15 @@ if ($hassiteconfig) {
         0
     ));
 
+    $previewlock = new admin_setting_configcheckbox(
+        'local_meetinghouse_transcript/exampreviewlock',
+        get_string('previewlock', 'local_meetinghouse_transcript'),
+        get_string('previewlock_desc', 'local_meetinghouse_transcript'),
+        0
+    );
+    $previewlock->set_updatedcallback('\local_meetinghouse_transcript\exam_preview_lock::reconcile');
+    $settings->add($previewlock);
+
     $settings->add(new \local_meetinghouse_transcript\admin\setting_examtimetable(
         'local_meetinghouse_transcript/examtimetable',
         get_string('sched_setting_timetable', 'local_meetinghouse_transcript'),
@@ -380,6 +389,14 @@ if ($hassiteconfig) {
         'local/meetinghouse_transcript:viewclientreport'
     ));
 
+    // Asking teachers for their ratings of a class, for the client report.
+    $ADMIN->add('reports', new admin_externalpage(
+        'local_meetinghouse_transcript_class_rating_requests',
+        get_string('crate_requests', 'local_meetinghouse_transcript'),
+        new moodle_url('/local/meetinghouse_transcript/class_rating_requests.php'),
+        'local/meetinghouse_transcript:manageclassratings'
+    ));
+
     // Student dismissals - coordinators / managers.
     $ADMIN->add('reports', new admin_externalpage(
         'local_meetinghouse_transcript_dismissals',
@@ -402,5 +419,12 @@ if ($hassiteconfig) {
         get_string('extexam_register', 'local_meetinghouse_transcript'),
         new moodle_url('/local/meetinghouse_transcript/extexams.php'),
         'local/meetinghouse_transcript:viewextexams'
+    ));
+
+    $ADMIN->add('reports', new admin_externalpage(
+        'local_meetinghouse_transcript_scales',
+        get_string('rscale_manage', 'local_meetinghouse_transcript'),
+        new moodle_url('/local/meetinghouse_transcript/scales_manage.php'),
+        'local/meetinghouse_transcript:manageexamschemes'
     ));
 }

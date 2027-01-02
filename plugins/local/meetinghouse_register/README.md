@@ -1,6 +1,6 @@
 # Meetinghouse public registration (local_meetinghouse_register)
 
-Part of Meetinghouse, a suite of twelve free plugins that runs a language school or an intensive language program inside Moodle.
+Part of Meetinghouse, a suite of thirteen free plugins that runs a language school or an intensive language program inside Moodle.
 
 Public registration lets the office create a registration link for an intake, a client or a partner. A person who follows the link fills in a short form, and their account is created in the right cohort.
 

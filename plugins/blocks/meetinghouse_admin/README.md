@@ -1,6 +1,6 @@
 # Program Manager (block_meetinghouse_admin)
 
-Part of Meetinghouse, a suite of twelve free plugins that runs a language school or an intensive language program inside Moodle.
+Part of Meetinghouse, a suite of thirteen free plugins that runs a language school or an intensive language program inside Moodle.
 
 Program Manager is the dashboard block office staff work from. Its content follows the viewer's role.
 

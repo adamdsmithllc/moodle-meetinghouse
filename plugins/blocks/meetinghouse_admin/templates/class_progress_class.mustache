@@ -34,7 +34,7 @@
         "students": [{
             "name": "Ana Example", "url": "#", "status": "",
             "recommended": {"label": "A2", "style": "background:#8C9FC6;color:#1A1F2E;"},
-            "placed": "L1", "match": "1 level below", "now": "L2", "results": [{"value": "72", "low": false}],
+            "placed": "L1", "match": "1 level below", "now": "L2", "results": [{"value": "72", "low": false, "flagged": false}],
             "total": "28.8", "average": "72.00", "vsstart": "+3.1", "vsstartsub": "1 exam"
         }],
         "refrows": [{"label": "Class mean", "cells": [{"none": false, "few": false, "value": "71.4", "range": "", "n": 12}]}],
@@ -102,7 +102,10 @@
                         <td>{{{placed}}}{{#match}}<span class="mh-cp-sub">{{match}}</span>{{/match}}</td>
                         <td>{{{now}}}</td>
                         {{#results}}
-                            <td class="mh-cp-num"><span {{#low}}class="text-danger fw-bold"{{/low}}>{{value}}</span></td>
+                            <td class="mh-cp-num">
+                                <span {{#low}}class="text-danger fw-bold"{{/low}}>{{value}}</span>
+                                {{#flagged}}<span class="mh-cp-sub">{{#str}}es_int_countszero, local_meetinghouse_transcript{{/str}}</span>{{/flagged}}
+                            </td>
                         {{/results}}
                         {{#hasexams}}
                             <td class="mh-cp-num">{{total}}</td>

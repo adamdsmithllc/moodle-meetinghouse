@@ -1,0 +1,108 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/exam_integrity
+
+    Academic integrity flags on exam scores: those in force, and those that were lifted.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "filter": true,
+        "hasinforce": true,
+        "inforce": [{"student": "Jordan Example", "program": "Autumn program", "exam": "A2 Midterm", "score": "78", "max": "100",
+            "finding": "Notes under the desk.", "files": 2, "by": "Casey Sample", "when": "12/11/26, 10:30", "url": "#"}],
+        "haslifted": true,
+        "lifted": [{"student": "Robin Example", "program": "Autumn program", "exam": "A2 Final", "score": "66", "max": "100",
+            "finding": "Same answers as a neighbor.", "why": "The seating plan was wrong.", "by": "Casey Sample",
+            "when": "14/11/26, 09:00", "url": "#"}]
+    }
+}}
+<div class="local-meetinghouse-transcript-integrity">
+    <p>{{#str}} es_int_intro, local_meetinghouse_transcript {{/str}}</p>
+    {{#filter}}
+    <input type="text" class="form-control w-auto mb-3" data-mh-filter=".local-meetinghouse-transcript-integrity tbody tr"
+        placeholder="{{#str}} es_int_filter, local_meetinghouse_transcript {{/str}}"
+        aria-label="{{#str}} es_int_filter, local_meetinghouse_transcript {{/str}}">
+    {{/filter}}
+    <h3 class="h5">{{#str}} es_int_inforce, local_meetinghouse_transcript {{/str}}</h3>
+    {{#hasinforce}}
+    <div class="table-responsive">
+        <table class="table table-sm">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} es_eg_col_student, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} cohort, cohort {{/str}}</th>
+                    <th scope="col">{{#str}} exam_name, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} es_int_earned, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} es_int_finding, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} es_int_evidence, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} es_int_flaggedby, local_meetinghouse_transcript {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#inforce}}
+                <tr>
+                    <td><a href="{{url}}">{{student}}</a></td>
+                    <td>{{program}}</td>
+                    <td>{{exam}}</td>
+                    <td class="text-nowrap">{{score}} / {{max}}</td>
+                    <td>{{finding}}</td>
+                    <td>{{files}}</td>
+                    <td>{{by}}<div class="small text-muted">{{when}}</div></td>
+                </tr>
+                {{/inforce}}
+            </tbody>
+        </table>
+    </div>
+    {{/hasinforce}}
+    {{^hasinforce}}<p class="text-muted">{{#str}} es_int_noneinforce, local_meetinghouse_transcript {{/str}}</p>{{/hasinforce}}
+    <h3 class="h5 mt-4">{{#str}} es_int_liftedlist, local_meetinghouse_transcript {{/str}}</h3>
+    {{#haslifted}}
+    <div class="table-responsive">
+        <table class="table table-sm">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} es_eg_col_student, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} cohort, cohort {{/str}}</th>
+                    <th scope="col">{{#str}} exam_name, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} es_int_earned, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} es_int_finding, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} es_int_liftnote, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} es_int_liftedby, local_meetinghouse_transcript {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#lifted}}
+                <tr>
+                    <td><a href="{{url}}">{{student}}</a></td>
+                    <td>{{program}}</td>
+                    <td>{{exam}}</td>
+                    <td class="text-nowrap">{{score}} / {{max}}</td>
+                    <td>{{finding}}</td>
+                    <td>{{why}}</td>
+                    <td>{{by}}<div class="small text-muted">{{when}}</div></td>
+                </tr>
+                {{/lifted}}
+            </tbody>
+        </table>
+    </div>
+    {{/haslifted}}
+    {{^haslifted}}<p class="text-muted">{{#str}} es_int_nonelifted, local_meetinghouse_transcript {{/str}}</p>{{/haslifted}}
+</div>

@@ -24,6 +24,7 @@
 
 require_once(__DIR__ . '/../../config.php');
 
+use local_meetinghouse_transcript\issued_documents;
 use local_meetinghouse_transcript\school_scope;
 require_login();
 
@@ -71,7 +72,7 @@ if (data_submitted() && confirm_sesskey()) {
             $members = array_diff($members, array_keys(
                 \local_meetinghouse_transcript\student_status::dismissed($members, $cohortid)
                 + \local_meetinghouse_transcript\student_status::suspended($members)
-            ));
+            ), \local_meetinghouse_transcript\program_classes::still_studying($cohortid));
             $fields = \local_meetinghouse_transcript\field_manager::get_default_fields();
             $generated = 0;
 
@@ -83,36 +84,24 @@ if (data_submitted() && confirm_sesskey()) {
 
                 $verifycode = \local_meetinghouse_transcript\transcript_pdf::generate_verify_code();
 
-                // Store in file area.
-                $pdf = new \local_meetinghouse_transcript\transcript_pdf($data, $fields, $verifycode);
+                $schoolid = issued_documents::issuing_school((int) $userid, $cohortid);
+                $pdf = new \local_meetinghouse_transcript\transcript_pdf($data, $fields, $verifycode, $schoolid);
                 $content = $pdf->render();
 
-                $fs = get_file_storage();
-                $filename = clean_filename($data['student']->name_en . '_transcript.pdf');
-                $filerecord = [
-                    'contextid' => $context->id, 'component' => 'local_meetinghouse_transcript',
-                    'filearea' => 'generated', 'itemid' => $userid,
-                    'filepath' => '/', 'filename' => $filename,
-                ];
-                $existing = $fs->get_file(
-                    $context->id,
-                    'local_meetinghouse_transcript',
-                    'generated',
-                    $userid,
-                    '/',
-                    $filename
+                issued_documents::record(
+                    (int) $userid,
+                    $verifycode,
+                    'pdf',
+                    $fields,
+                    $content,
+                    ['schoolid' => $schoolid]
                 );
-                if ($existing) {
-                    $existing->delete();
-                }
-                $fs->create_file_from_string($filerecord, $content);
-
-                $DB->insert_record('local_meetinghouse_transcript_issues', (object) ([
-                    'studentid' => $userid, 'userid' => $userid, 'groupid' => null,
-                    'verifycode' => $verifycode, 'format' => 'pdf',
-                    'fieldsjson' => json_encode($fields), 'generatedby' => $USER->id,
-                    'timecreated' => time(),
-                ] + \local_meetinghouse_transcript\transcript_pdf::issue_details((int) $userid, 'pdf', $fields)));
+                issued_documents::file_for_student(
+                    (int) $userid,
+                    'pdf',
+                    $data['student']->name_en . '_transcript.pdf',
+                    $content
+                );
                 $generated++;
             }
 
@@ -135,7 +124,7 @@ if (data_submitted() && confirm_sesskey()) {
             $members = array_diff($members, array_keys(
                 \local_meetinghouse_transcript\student_status::dismissed($members, $cohortid)
                 + \local_meetinghouse_transcript\student_status::suspended($members)
-            ));
+            ), \local_meetinghouse_transcript\program_classes::still_studying($cohortid));
             $generated = 0;
 
             foreach ($members as $userid) {
@@ -146,35 +135,24 @@ if (data_submitted() && confirm_sesskey()) {
 
                 $verifycode = \local_meetinghouse_transcript\transcript_pdf::generate_verify_code();
 
-                $pdf = new \local_meetinghouse_transcript\certificate_pdf($data, $verifycode);
+                $schoolid = issued_documents::issuing_school((int) $userid, $cohortid);
+                $pdf = new \local_meetinghouse_transcript\certificate_pdf($data, $verifycode, $schoolid);
                 $content = $pdf->render();
 
-                $fs = get_file_storage();
-                $filename = clean_filename($data['student']->name_en . '_certificate.pdf');
-                $filerecord = [
-                    'contextid' => $context->id, 'component' => 'local_meetinghouse_transcript',
-                    'filearea' => 'certificates', 'itemid' => $userid,
-                    'filepath' => '/', 'filename' => $filename,
-                ];
-                $existing = $fs->get_file(
-                    $context->id,
-                    'local_meetinghouse_transcript',
-                    'certificates',
-                    $userid,
-                    '/',
-                    $filename
+                issued_documents::record(
+                    (int) $userid,
+                    $verifycode,
+                    'certificate',
+                    [],
+                    $content,
+                    ['schoolid' => $schoolid]
                 );
-                if ($existing) {
-                    $existing->delete();
-                }
-                $fs->create_file_from_string($filerecord, $content);
-
-                $DB->insert_record('local_meetinghouse_transcript_issues', (object) ([
-                    'studentid' => $userid, 'userid' => $userid, 'groupid' => null,
-                    'verifycode' => $verifycode, 'format' => 'certificate',
-                    'fieldsjson' => '[]', 'generatedby' => $USER->id,
-                    'timecreated' => time(),
-                ] + \local_meetinghouse_transcript\transcript_pdf::issue_details((int) $userid, 'certificate', [])));
+                issued_documents::file_for_student(
+                    (int) $userid,
+                    'certificate',
+                    $data['student']->name_en . '_certificate.pdf',
+                    $content
+                );
                 $generated++;
             }
 
@@ -229,6 +207,15 @@ echo html_writer::start_tag('form', [
     ))->out(false),
 ]);
 echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
+
+// A document that closes a program is not for somebody whose class goes on.
+$studying = in_array($step, [2, 3]) ? \local_meetinghouse_transcript\program_classes::still_studying($cohortid) : [];
+if ($studying) {
+    echo $OUTPUT->notification(
+        get_string('closeout_still_studying', 'local_meetinghouse_transcript', count($studying)),
+        \core\output\notification::NOTIFY_WARNING
+    );
+}
 
 switch ($step) {
     case 1: // Attendance audit.
@@ -288,7 +275,7 @@ switch ($step) {
     case 2: // Generate transcripts.
         echo $OUTPUT->heading(get_string('step_transcripts', 'local_meetinghouse_transcript'), 3);
 
-        $membercount = $DB->count_records('cohort_members', ['cohortid' => $cohortid]);
+        $membercount = $DB->count_records('cohort_members', ['cohortid' => $cohortid]) - count($studying);
         $existingcount = $DB->count_records_sql(
             "SELECT COUNT(DISTINCT ti.userid)
                FROM {local_meetinghouse_transcript_issues} ti
@@ -311,7 +298,7 @@ switch ($step) {
     case 3: // Generate certificates.
         echo $OUTPUT->heading(get_string('step_certificates', 'local_meetinghouse_transcript'), 3);
 
-        $membercount = $DB->count_records('cohort_members', ['cohortid' => $cohortid]);
+        $membercount = $DB->count_records('cohort_members', ['cohortid' => $cohortid]) - count($studying);
 
         echo html_writer::tag('p', get_string(
             'certificates_to_generate',

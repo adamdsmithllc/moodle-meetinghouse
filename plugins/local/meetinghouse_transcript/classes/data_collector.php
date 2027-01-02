@@ -89,15 +89,22 @@ class data_collector {
         $data['hub'] = null;
         if (!empty($hubcourseids) && (self::want($fields, 'attendance') || self::want($fields, 'behavior'))) {
             $hub = new \stdClass();
-            $hubid = reset($hubcourseids); // Primary hub course.
+            // A program with a transcript course is read as a whole, from its register and those of its classes:
+            // the program they are in now, else the last one. Without one it is the first course with a register.
+            $programs = transcript_course::cohorts_for_courses($hubcourseids);
+            $now = array_filter(array_keys($programs), static fn($cid) => !student_status::former_in_course($cid, [$userid]));
+            $hubid = reset($now) ?: array_key_first($programs) ?? reset($hubcourseids);
+            $programid = $programs[$hubid] ?? 0;
             $hub->course = $DB->get_record('course', ['id' => $hubid]);
 
             if (self::want($fields, 'attendance')) {
-                $hub->attendance = self::get_course_attendance($hubid, $userid);
+                $hub->attendance = $programid ? program_attendance::of_program($programid, $userid)
+                    : self::get_course_attendance($hubid, $userid);
             }
 
             if (self::want($fields, 'behavior')) {
-                $hub->behavior = self::get_course_behavior($hubid, $userid);
+                $hub->behavior = $programid ? program_attendance::behavior_of_program($programid, $userid)
+                    : self::get_course_behavior($hubid, $userid);
             }
 
             // The hub course may also have grade items (attendance grade, manual items).
@@ -193,6 +200,7 @@ class data_collector {
      *   - cohortid (int)
      *   - total    (float|null)  Percentage 0-100, null if no grades
      *   - releasedat (int)
+     *   - integrity (array) Exams that count as zero for an academic integrity breach, from exam_integrity::of_student()
      */
     private static function get_exam_scheme_total(int $userid): ?\stdClass {
         global $DB;
@@ -235,6 +243,7 @@ class data_collector {
             'cohortid'   => (int) $row->cohortid,
             'total'      => $total,
             'releasedat' => (int) $row->releasedat,
+            'integrity'  => exam_integrity::of_student((int) $row->id, $userid),
         ];
     }
 
@@ -438,8 +447,7 @@ class data_collector {
             return self::empty_attendance();
         }
 
-        $instances = att_api::get_instances_in_course($courseid);
-        if (empty($instances)) {
+        if (!att_api::get_instances_in_course($courseid) && !\mod_mhattendance\shared_register::serving_course($courseid)) {
             return self::empty_attendance();
         }
 
@@ -447,7 +455,8 @@ class data_collector {
     }
 
     /**
-     * Get overall attendance across multiple courses.
+     * Get overall attendance across multiple courses. A level course that the program's own course in the list
+     * already counts is not added a second time.
      *
      * @param int $userid
      * @param array $courseids
@@ -456,6 +465,9 @@ class data_collector {
     public static function get_overall_attendance(int $userid, array $courseids = []): \stdClass {
         if (empty($courseids)) {
             $courseids = self::get_enrolled_course_ids($userid);
+        }
+        if (class_exists('\mod_mhattendance\shared_register')) {
+            $courseids = \mod_mhattendance\shared_register::without_counted_courses($courseids, $userid);
         }
 
         $totals = ['total_sessions' => 0, 'present' => 0, 'absent' => 0,
@@ -492,8 +504,16 @@ class data_collector {
             return self::empty_behavior();
         }
 
-        $instances = att_api::get_instances_in_course($courseid);
-        if (empty($instances)) {
+        $registers = [];
+        foreach (array_keys(att_api::get_instances_in_course($courseid)) as $instanceid) {
+            $registers[$instanceid] = att_api::get_behavior_incidents((int) $instanceid, $userid);
+        }
+        if ($shared = \mod_mhattendance\shared_register::in_course($courseid)) {
+            $registers = \mod_mhattendance\shared_register::incidents($shared, $userid) + $registers;
+        } else if ($shared = \mod_mhattendance\shared_register::serving_course($courseid)) {
+            $registers += \mod_mhattendance\shared_register::incidents($shared, $userid, $courseid);
+        }
+        if (!$registers) {
             return self::empty_behavior();
         }
 
@@ -501,11 +521,10 @@ class data_collector {
         $totalincidents = 0;
         $allincidents = [];
 
-        foreach ($instances as $inst) {
-            $summary = att_api::get_behavior_summary($inst->id, $userid);
-            $totaldeduction += $summary->total_deduction;
-            $totalincidents += $summary->incident_count;
-            $allincidents = array_merge($allincidents, $summary->incidents);
+        foreach ($registers as $incidents) {
+            $totaldeduction += att_api::deduction_from_incidents($incidents);
+            $totalincidents += count($incidents);
+            $allincidents = array_merge($allincidents, $incidents);
         }
 
         $result = new \stdClass();

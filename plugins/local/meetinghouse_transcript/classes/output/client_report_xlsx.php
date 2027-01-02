@@ -37,6 +37,7 @@ use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Color;
 use PhpOffice\PhpSpreadsheet\Style\Conditional;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 
 /**
  * Client report Excel renderer. One sheet: Dashboard. Then one sheet per class.
@@ -208,7 +209,7 @@ class client_report_xlsx {
         $classes = $this->data->classes;
 
         // Program identifier from cohort names if all share a stem.
-        $progname = $this->program_stem();
+        $progname = $this->program_stem((array) $this->data->cohorts);
 
         // Title.
         $ws->setCellValue('B2', self::str('crx_title_formative', $client->name));
@@ -423,7 +424,7 @@ class client_report_xlsx {
 
         $client = $this->data->client;
         $classes = $this->data->classes;
-        $progname = $this->program_stem();
+        $progname = $this->program_stem((array) $this->data->cohorts);
 
         // Title.
         $ws->setCellValue('B2', self::str('crx_title_summative', $client->name));
@@ -636,7 +637,7 @@ class client_report_xlsx {
      * @param \stdClass $course
      * @return array
      */
-    protected function class_aggregate_summative(\stdClass $course): array {
+    public static function class_aggregate_summative(\stdClass $course): array {
         $total = $active = $red = $dis = $passed = $failed = 0;
         $attsum = $behsum = $finsum = 0.0;
         $attn = $behn = $finn = 0;
@@ -689,6 +690,57 @@ class client_report_xlsx {
         ];
     }
 
+    // Who is on which list of the dashboard, for this workbook and for the PDF.
+
+    /**
+     * Two exams failed in a row or four in total, and not yet on the list to dismiss.
+     *
+     * @param \stdClass $st
+     * @return bool
+     */
+    public static function is_at_risk(\stdClass $st): bool {
+        return ((int) ($st->fail_streak ?? 0) >= 2 || (int) ($st->fail_total ?? 0) >= 4) && !self::is_to_dismiss($st);
+    }
+
+    /**
+     * As many failed exams as the dismissal settings allow, in a row or in total.
+     *
+     * @param \stdClass $st
+     * @return bool
+     */
+    public static function is_to_dismiss(\stdClass $st): bool {
+        return \local_meetinghouse_transcript\dismissal_engine::meets_fail_rule(
+            (int) ($st->fail_streak ?? 0),
+            (int) ($st->fail_total ?? 0)
+        );
+    }
+
+    /**
+     * The absence groups, worst first.
+     *
+     * @return array[] label, min and max of each; min is outside the group, max inside
+     */
+    public static function absence_bands(): array {
+        return [
+            ['label' => self::str('crx_absence_over', 7), 'min' => 7.0, 'max' => 100.0],
+            ['label' => self::str('crx_absence_between', (object) ['min' => 5, 'max' => 7]), 'min' => 5.0, 'max' => 7.0],
+            ['label' => self::str('crx_absence_between', (object) ['min' => 2, 'max' => 5]), 'min' => 2.0, 'max' => 5.0],
+        ];
+    }
+
+    /**
+     * Whether a student's absence falls in one of absence_bands().
+     *
+     * @param \stdClass $st
+     * @param array $band
+     * @return bool
+     */
+    public static function in_absence_band(\stdClass $st, array $band): bool {
+        $attendance = $st->attbeh->attendance ?? null;
+        $absence = 100.0 - (float) $attendance;
+        return $attendance !== null && $absence > $band['min'] && $absence <= $band['max'];
+    }
+
     // Dashboard sections.
 
     /**
@@ -719,15 +771,7 @@ class client_report_xlsx {
                 self::student_headers(),
                 [self::str('crx_col_fails_total'), self::str('crx_col_fails_in_row')]
             ),
-            function ($st) {
-                $inrow   = (int)($st->fail_streak ?? 0);
-                $total   = (int)($st->fail_total ?? 0);
-                $atrisk  = ($inrow >= 2 || $total >= 4);
-                // Exclude those who already meet the dismissal rule -
-                // they appear in 'Students to Dismiss' instead.
-                $todismiss = \local_meetinghouse_transcript\dismissal_engine::meets_fail_rule($inrow, $total);
-                return $atrisk && !$todismiss;
-            },
+            fn($st) => self::is_at_risk($st),
             function ($st, $course) {
                 return [
                     $this->short_class_label($course),
@@ -762,14 +806,7 @@ class client_report_xlsx {
             ->getColor()->setRGB(self::COLOR_SLATE);
         $row += 2;
 
-        $thresholds = [
-            ['label' => self::str('crx_absence_over', 7), 'min' => 7.0, 'max' => 100.0],
-            ['label' => self::str('crx_absence_between', (object) ['min' => 5, 'max' => 7]),
-                'min' => 5.0, 'max' => 7.0],
-            ['label' => self::str('crx_absence_between', (object) ['min' => 2, 'max' => 5]),
-                'min' => 2.0, 'max' => 5.0],
-        ];
-        foreach ($thresholds as $t) {
+        foreach (self::absence_bands() as $t) {
             $ws->setCellValue('B' . $row, $t['label']);
             $ws->mergeCells('B' . $row . ':J' . $row);
             $ws->getStyle('B' . $row)->getFont()->setBold(true)->setSize(11);
@@ -781,14 +818,7 @@ class client_report_xlsx {
                     self::student_headers(),
                     [self::str('crx_col_attendance'), self::str('crx_col_absence')]
                 ),
-                function ($st) use ($t) {
-                    $att = $st->attbeh->attendance ?? null;
-                    if ($att === null) {
-                        return false;
-                    }
-                    $abs = 100.0 - (float)$att;
-                    return $abs > $t['min'] && $abs <= $t['max'];
-                },
+                fn($st) => self::in_absence_band($st, $t),
                 function ($st, $course) {
                     $att = (float)($st->attbeh->attendance ?? 100);
                     return [
@@ -837,11 +867,7 @@ class client_report_xlsx {
                 self::student_headers(),
                 [self::str('crx_col_fails_total'), self::str('crx_col_fails_in_row')]
             ),
-            function ($st) {
-                $inrow = (int)($st->fail_streak ?? 0);
-                $total = (int)($st->fail_total ?? 0);
-                return \local_meetinghouse_transcript\dismissal_engine::meets_fail_rule($inrow, $total);
-            },
+            fn($st) => self::is_to_dismiss($st),
             function ($st, $course) {
                 return [
                     $this->short_class_label($course),
@@ -936,7 +962,8 @@ class client_report_xlsx {
 
     /**
      * Section: Class Notes.
-     * One row per class with a blank cell for admin commentary.
+     * The office's note on attendance for each program that has one, then one
+     * row per class with the office's note, blank for one by hand.
      *
      * @param \PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $ws
      * @param int $row
@@ -966,9 +993,18 @@ class client_report_xlsx {
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_LEFT,
                             'indent' => 1],
         ]);
+        $lines = [];
+        foreach ($this->data->attendancenotes as $cohortid => $note) {
+            $program = $this->data->cohorts[$cohortid]->name ?? '';
+            $lines[] = [self::str('crx_notes_attendance', format_string($program, true, ['escape' => false])), $note];
+        }
         foreach ($this->data->classes as $course) {
+            $lines[] = [$this->short_class_label($course), $course->officenote];
+        }
+        foreach ($lines as [$label, $note]) {
             $row++;
-            $ws->setCellValue('B' . $row, $this->short_class_label($course));
+            $ws->setCellValueExplicit('B' . $row, $label, DataType::TYPE_STRING);
+            $ws->setCellValueExplicit('C' . $row, $note, DataType::TYPE_STRING);
             $ws->getStyle('B' . $row)->getFont()->setBold(true);
             $ws->mergeCells('C' . $row . ':J' . $row);
             // Borders must cover the full unmerged range, not just the
@@ -978,12 +1014,29 @@ class client_report_xlsx {
                 ->getAllBorders()
                 ->setBorderStyle(Border::BORDER_THIN)
                 ->getColor()->setRGB('CCCCCC');
-            $ws->getStyle('C' . $row)->getAlignment()
+            $ws->getStyle('B' . $row . ':C' . $row)->getAlignment()
                 ->setWrapText(true)
                 ->setVertical(Alignment::VERTICAL_TOP);
-            $ws->getRowDimension($row)->setRowHeight(40);
+            // Excel never fits a merged row to its text: about 90 characters go on a line of the
+            // narrower dashboard, and about 10 of whole words in the label's column.
+            $fit = self::text_lines($note, 90);
+            $ws->getRowDimension($row)->setRowHeight(max(40, 15 * max($fit, self::text_lines($label, 10))));
         }
         return $row;
+    }
+
+    /**
+     * How many lines a text takes in a wrapped cell.
+     *
+     * @param string $text
+     * @param int $width Characters that go on a line
+     * @return int
+     */
+    private static function text_lines(string $text, int $width): int {
+        return array_sum(array_map(
+            static fn($line) => max(1, (int) ceil(\core_text::strlen($line) / $width)),
+            explode("\n", $text)
+        ));
     }
 
     /**
@@ -1344,8 +1397,63 @@ class client_report_xlsx {
             $ws->getColumnDimension($this->column_letter($pfcol))->setWidth(12);
         }
 
+        $this->render_ratings(
+            $ws,
+            $course,
+            array_merge($active, $deployed, $dismissed),
+            $hdrrow,
+            $lastcol + 1
+        );
+
         $ws->freezePane('B' . ($hdrrow + 1));
         $ws->setShowGridlines(false);
+    }
+
+    /**
+     * The teachers' ratings beside the figures of a class: two columns for each
+     * teacher who rated, the words on their color and the note.
+     *
+     * @param \PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $ws
+     * @param \stdClass $course
+     * @param \stdClass[] $students In the order of their rows
+     * @param int $hdrrow The header row; the students follow it
+     * @param int $col The first free column
+     */
+    protected function render_ratings($ws, \stdClass $course, array $students, int $hdrrow, int $col): void {
+        foreach ($course->raters as $teacherid => $name) {
+            $rating = $this->column_letter($col++);
+            $notes = $this->column_letter($col++);
+            $ws->setCellValueExplicit($rating . $hdrrow, $name, DataType::TYPE_STRING);
+            $ws->setCellValueExplicit($notes . $hdrrow, self::str('crx_rating_note', $name), DataType::TYPE_STRING);
+            $ws->getStyle($rating . $hdrrow . ':' . $notes . $hdrrow)->applyFromArray([
+                'font' => ['bold' => true, 'color' => ['rgb' => self::COLOR_BONE]],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::COLOR_NAVY]],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER,
+                    'wrapText' => true],
+            ]);
+            $row = $hdrrow;
+            foreach ($students as $st) {
+                $row++;
+                $entry = $st->ratings[$teacherid] ?? null;
+                if (!$entry) {
+                    continue;
+                }
+                // Typed as text: a note that begins with an equals sign must never run as a formula.
+                $ws->setCellValueExplicit($rating . $row, $entry->label, DataType::TYPE_STRING);
+                $ws->setCellValueExplicit($notes . $row, $entry->note, DataType::TYPE_STRING);
+                if ($entry->color !== null) {
+                    $style = $ws->getStyle($rating . $row);
+                    $style->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($entry->color);
+                    $style->getFont()->getColor()->setRGB($entry->ink);
+                }
+            }
+            $cells = $ws->getStyle($rating . ($hdrrow + 1) . ':' . $notes . $row);
+            $cells->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_TOP);
+            $ws->getStyle($rating . $hdrrow . ':' . $notes . $row)->getBorders()->getAllBorders()
+                ->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('CCCCCC');
+            $ws->getColumnDimension($rating)->setWidth(24);
+            $ws->getColumnDimension($notes)->setWidth(44);
+        }
     }
 
     /**
@@ -1388,6 +1496,9 @@ class client_report_xlsx {
             $c = $this->column_letter($examcolstart + $i);
             if (isset($exams[$i]) && $exams[$i]->percent !== null) {
                 $ws->setCellValue($c . $row, round($exams[$i]->percent));
+                if (!empty($exams[$i]->flagged)) {
+                    $ws->getComment($c . $row)->getText()->createTextRun(self::str('crx_flagged'));
+                }
             }
         }
 
@@ -1585,7 +1696,7 @@ class client_report_xlsx {
      * @param \stdClass $course
      * @return array
      */
-    protected function class_aggregate(\stdClass $course): array {
+    public static function class_aggregate(\stdClass $course): array {
         $active = $red = $dis = 0;
         $attsum = $behsum = 0.0;
         $attn = $behn = 0;
@@ -1681,7 +1792,7 @@ class client_report_xlsx {
      * @param \stdClass $course
      * @return string
      */
-    protected function short_class_label(\stdClass $course): string {
+    public static function short_class_label(\stdClass $course): string {
         // The "course" object here is actually a scheme-bound group;
         // its name field already holds the desired class label
         // (e.g. "L1-O"). Fall back to host course shortname.
@@ -1691,11 +1802,12 @@ class client_report_xlsx {
     /**
      * The name prefix the report's cohorts share.
      *
+     * @param array $cohorts
      * @return string
      */
-    protected function program_stem(): string {
+    public static function program_stem(array $cohorts): string {
         $names = [];
-        foreach ($this->data->cohorts as $c) {
+        foreach ($cohorts as $c) {
             $names[] = $c->name;
         }
         if (empty($names)) {

@@ -212,7 +212,7 @@ class current_courses_page implements \renderable, \templatable {
         };
         if ($class->registercmid && has_capability('mod/mhattendance:view', \context_module::instance($class->registercmid))) {
             $add('cc_link_attendance', '/mod/mhattendance/view.php', [
-                'id' => $class->registercmid, 'groupid' => $class->groupid]);
+                'id' => $class->registercmid, 'groupid' => $class->registergroupid]);
         }
         if ($this->can['grades']) {
             foreach ($class->schemeids as $schemeid) {

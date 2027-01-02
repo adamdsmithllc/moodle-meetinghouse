@@ -37,6 +37,10 @@ class restore_mhattendance_activity_structure_step extends restore_activity_stru
         $paths = [];
         $paths[] = new restore_path_element('mhattendance', '/activity/mhattendance');
         $paths[] = new restore_path_element(
+            'mhattendance_class',
+            '/activity/mhattendance/classes/class'
+        );
+        $paths[] = new restore_path_element(
             'mhattendance_session',
             '/activity/mhattendance/sessions/session'
         );
@@ -52,7 +56,8 @@ class restore_mhattendance_activity_structure_step extends restore_activity_stru
             );
         }
 
-        return $paths;
+        // Adds the element that maps the activity's context; without it no course with a register restores.
+        return $this->prepare_activity_structure($paths);
     }
 
     /**
@@ -95,6 +100,24 @@ class restore_mhattendance_activity_structure_step extends restore_activity_stru
     }
 
     /**
+     * Restores one class of a shared register.
+     *
+     * @param array $data
+     */
+    protected function process_mhattendance_class($data): void {
+        global $DB;
+        $data = (object) $data;
+        $oldid = $data->id;
+        $data->instanceid = $this->get_new_parentid('mhattendance');
+        $data->groupid = (int) $this->get_mappingid('group', $data->groupid);
+        if (!$data->groupid) {
+            // Without its group there is no class to show; its marks come back without one.
+            return;
+        }
+        $this->set_mapping('mhattendance_class', $oldid, $DB->insert_record('mhattendance_classes', $data));
+    }
+
+    /**
      * Restores one session time row.
      *
      * @param array $data
@@ -103,6 +126,12 @@ class restore_mhattendance_activity_structure_step extends restore_activity_stru
         global $DB;
         $data = (object) $data;
         $data->instanceid = $this->get_new_parentid('mhattendance');
+        if (!empty($data->regclassid)) {
+            $data->regclassid = (int) $this->get_mappingid('mhattendance_class', $data->regclassid);
+            if (!$data->regclassid) {
+                return;
+            }
+        }
         $DB->insert_record('mhattendance_sessions', $data);
     }
 
@@ -121,6 +150,7 @@ class restore_mhattendance_activity_structure_step extends restore_activity_stru
             return;
         }
         $data->takenby = (int) $this->get_mappingid('user', $data->takenby);
+        $data->groupid = empty($data->groupid) ? 0 : (int) $this->get_mappingid('group', $data->groupid);
 
         // Backups made before these fields were included held final marks only.
         if (!isset($data->finalized)) {

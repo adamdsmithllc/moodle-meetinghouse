@@ -1,6 +1,6 @@
 # Coordinator portal (block_meetinghouse_coordinator)
 
-Part of Meetinghouse, a suite of twelve free plugins that runs a language school or an intensive language program inside Moodle.
+Part of Meetinghouse, a suite of thirteen free plugins that runs a language school or an intensive language program inside Moodle.
 
 The Coordinator portal is a dashboard block. It shows a coordinator the cohorts they are responsible for and what is waiting on them: absence excuses to review, students at risk, warnings, grades to release, and the cohort, attendance and exam reports. Each item links to the page where the work is done.
 

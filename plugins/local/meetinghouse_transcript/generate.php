@@ -148,7 +148,7 @@ if ($data = $form->get_data()) {
             $codes = [];
             foreach ($userids as $userid) {
                 $codes[] = \local_meetinghouse_transcript\transcript_pdf::generate_verify_code();
-                local_meetinghouse_transcript_record_issue((int) $userid, end($codes), 'screen', $activefields);
+                local_meetinghouse_transcript_record_issue((int) $userid, end($codes), 'screen', $activefields, $courseids);
             }
             $params = [
                 'users' => implode(',', $userids),
@@ -187,10 +187,10 @@ function local_meetinghouse_transcript_generate_pdf(array $userids, array $cours
         $userid = reset($userids);
         $data = \local_meetinghouse_transcript\data_collector::collect_student_data($userid, $courseids, $fields);
         $verifycode = \local_meetinghouse_transcript\transcript_pdf::generate_verify_code();
-        local_meetinghouse_transcript_record_issue($userid, $verifycode, 'pdf', $fields);
-
-        $pdf = new \local_meetinghouse_transcript\transcript_pdf($data, $fields, $verifycode);
+        $schoolid = \local_meetinghouse_transcript\issued_documents::issuing_school((int) $userid);
+        $pdf = new \local_meetinghouse_transcript\transcript_pdf($data, $fields, $verifycode, $schoolid);
         $content = $pdf->render();
+        local_meetinghouse_transcript_record_issue($userid, $verifycode, 'pdf', $fields, $courseids, $content, $schoolid);
 
         $filename = clean_filename('transcript_' . ($data['student']->name_en ?? 'student') . '.pdf');
         local_meetinghouse_transcript_send_pdf($content, $filename);
@@ -203,10 +203,13 @@ function local_meetinghouse_transcript_generate_pdf(array $userids, array $cours
                 continue;
             }
             $verifycode = \local_meetinghouse_transcript\transcript_pdf::generate_verify_code();
-            local_meetinghouse_transcript_record_issue($userid, $verifycode, 'pdf', $fields);
+            $schoolid = \local_meetinghouse_transcript\issued_documents::issuing_school((int) $userid);
+            // One file for them all, and one of each student's own to keep.
+            $own = new \local_meetinghouse_transcript\transcript_pdf($data, $fields, $verifycode, $schoolid);
+            local_meetinghouse_transcript_record_issue($userid, $verifycode, 'pdf', $fields, $courseids, $own->render(), $schoolid);
 
-            $pdf ??= new \local_meetinghouse_transcript\transcript_pdf($data, $fields, $verifycode);
-            $pdf->add_student($data, $verifycode);
+            $pdf ??= new \local_meetinghouse_transcript\transcript_pdf($data, $fields, $verifycode, $schoolid);
+            $pdf->add_student($data, $verifycode, $schoolid);
         }
         if (!$pdf) {
             redirect(
@@ -227,10 +230,10 @@ function local_meetinghouse_transcript_generate_pdf(array $userids, array $cours
                 continue;
             }
             $verifycode = \local_meetinghouse_transcript\transcript_pdf::generate_verify_code();
-            local_meetinghouse_transcript_record_issue($userid, $verifycode, 'pdf', $fields);
-
-            $pdf = new \local_meetinghouse_transcript\transcript_pdf($data, $fields, $verifycode);
+            $schoolid = \local_meetinghouse_transcript\issued_documents::issuing_school((int) $userid);
+            $pdf = new \local_meetinghouse_transcript\transcript_pdf($data, $fields, $verifycode, $schoolid);
             $content = $pdf->render();
+            local_meetinghouse_transcript_record_issue($userid, $verifycode, 'pdf', $fields, $courseids, $content, $schoolid);
 
             $filename = local_meetinghouse_transcript_batch_filename(
                 $tmpdir,
@@ -258,10 +261,10 @@ function local_meetinghouse_transcript_generate_certificates(array $userids, arr
         $userid = reset($userids);
         $data = \local_meetinghouse_transcript\data_collector::collect_student_data($userid, $courseids, $fields);
         $verifycode = \local_meetinghouse_transcript\transcript_pdf::generate_verify_code();
-        local_meetinghouse_transcript_record_issue($userid, $verifycode, 'certificate', $fields);
-
-        $pdf = new \local_meetinghouse_transcript\certificate_pdf($data, $verifycode);
+        $schoolid = \local_meetinghouse_transcript\issued_documents::issuing_school((int) $userid);
+        $pdf = new \local_meetinghouse_transcript\certificate_pdf($data, $verifycode, $schoolid);
         $content = $pdf->render();
+        local_meetinghouse_transcript_record_issue($userid, $verifycode, 'certificate', $fields, $courseids, $content, $schoolid);
 
         $filename = clean_filename('certificate_' . ($data['student']->name_en ?? 'student') . '.pdf');
         local_meetinghouse_transcript_send_pdf($content, $filename);
@@ -275,10 +278,18 @@ function local_meetinghouse_transcript_generate_certificates(array $userids, arr
             }
 
             $verifycode = \local_meetinghouse_transcript\transcript_pdf::generate_verify_code();
-            local_meetinghouse_transcript_record_issue($userid, $verifycode, 'certificate', $fields);
-
-            $pdf = new \local_meetinghouse_transcript\certificate_pdf($data, $verifycode);
+            $schoolid = \local_meetinghouse_transcript\issued_documents::issuing_school((int) $userid);
+            $pdf = new \local_meetinghouse_transcript\certificate_pdf($data, $verifycode, $schoolid);
             $content = $pdf->render();
+            local_meetinghouse_transcript_record_issue(
+                $userid,
+                $verifycode,
+                'certificate',
+                $fields,
+                $courseids,
+                $content,
+                $schoolid
+            );
 
             $filename = local_meetinghouse_transcript_batch_filename(
                 $tmpdir,
@@ -433,7 +444,8 @@ function local_meetinghouse_transcript_generate_csv(array $userids, array $cours
             $userid,
             \local_meetinghouse_transcript\transcript_pdf::generate_verify_code(),
             'csv',
-            $fields
+            $fields,
+            $courseids
         );
     }
 
@@ -448,21 +460,28 @@ function local_meetinghouse_transcript_generate_csv(array $userids, array $cours
  * @param string $verifycode Verify code
  * @param string $format Output format
  * @param array $fields Active field keys
+ * @param array $courseids Course ids it was limited to
+ * @param string $content The PDF, when it is one
+ * @param int|null $schoolid The school whose name is on it, when it is on paper
  * @return void
  */
-function local_meetinghouse_transcript_record_issue(int $userid, string $verifycode, string $format, array $fields): void {
-    global $DB, $USER;
-
-    $DB->insert_record('local_meetinghouse_transcript_issues', (object) ([
-        'studentid'   => $userid, // Now stores Moodle user ID directly.
-        'userid'      => $userid,
-        'groupid'     => null,
-        'verifycode'  => $verifycode,
-        'format'      => $format,
-        'fieldsjson'  => json_encode($fields),
-        'generatedby' => $USER->id,
-        'timecreated' => time(),
-    ] + \local_meetinghouse_transcript\transcript_pdf::issue_details($userid, $format, $fields)));
+function local_meetinghouse_transcript_record_issue(
+    int $userid,
+    string $verifycode,
+    string $format,
+    array $fields,
+    array $courseids,
+    string $content = '',
+    ?int $schoolid = null
+): void {
+    \local_meetinghouse_transcript\issued_documents::record(
+        $userid,
+        $verifycode,
+        $format,
+        $fields,
+        $content,
+        ['courseids' => $courseids, 'schoolid' => $schoolid]
+    );
 }
 
 /**

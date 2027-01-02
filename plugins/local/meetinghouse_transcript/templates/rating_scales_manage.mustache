@@ -1,0 +1,278 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/rating_scales_manage
+
+    A school's rating scales: in use, drafts, out of use, a new one, and from and to a file.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "action": "https://example.com/local/meetinghouse_transcript/scales_manage.php",
+        "sesskey": "abc",
+        "hasschools": true,
+        "schools": [{"value": 1, "label": "Sample School", "selected": true}],
+        "school": 1,
+        "schoolname": "Sample School",
+        "readurl": "#",
+        "readyexport": "#",
+        "exporturl": "#",
+        "useready": true,
+        "hasproblems": true,
+        "problems": ["Scale 1 (writing B1): Overall score is empty."],
+        "hasdrafts": true,
+        "severaldrafts": true,
+        "publishallattributes": "",
+        "drafts": [{"id": 9, "name": "Writing, B1", "url": "#", "readurl": "#", "changed": "2/01/27, 10:00", "problems": 1,
+            "publishattributes": "", "deleteattributes": ""}],
+        "hasinuse": true,
+        "hasfilter": false,
+        "inuse": [{"id": 8, "name": "Speaking, B1", "readymade": true, "line": "Version 1, in use since 2 January 2027",
+            "readurl": "#", "exporturl": "#", "hasdraft": false, "withdrawattributes": ""}],
+        "hasended": true,
+        "ended": [{"id": 7, "name": "Writing, A1", "readurl": "#", "line": "Version 1, in use from 1 May 2026 to 2 January 2027"}],
+        "skills": [{"value": "writing", "label": "Writing"}],
+        "levels": ["A1", "B1"],
+        "sources": [{"value": 8, "label": "Speaking, B1 (Ready-made set)"}],
+        "importform": "<form></form>",
+        "format": "<p>The file is a JSON file.</p>"
+    }
+}}
+<div class="local-meetinghouse-transcript-rscale">
+    {{#hasschools}}
+    <form method="get" action="{{action}}" class="d-flex flex-wrap gap-2 align-items-end mb-3">
+        <div>
+            <label class="form-label" for="mh-rscale-school">{{#str}} rscale_school, local_meetinghouse_transcript {{/str}}</label>
+            <select class="form-select" name="school" id="mh-rscale-school">
+                <option value="0">{{#str}} choosedots, core {{/str}}</option>
+                {{#schools}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{{label}}}</option>{{/schools}}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-secondary">{{#str}} rscale_show, local_meetinghouse_transcript {{/str}}</button>
+    </form>
+    {{/hasschools}}
+    <p>
+        {{#str}} rscale_manage_intro, local_meetinghouse_transcript {{/str}}
+        <a href="{{readurl}}">{{#str}} rscale_readpage, local_meetinghouse_transcript {{/str}}</a>
+    </p>
+    {{#school}}
+    {{#hasproblems}}
+    <div class="alert alert-danger" role="alert">
+        <p class="fw-bold mb-1">{{#str}} rscale_import_refused, local_meetinghouse_transcript {{/str}}</p>
+        <ul class="mb-0">{{#problems}}<li>{{.}}</li>{{/problems}}</ul>
+    </div>
+    {{/hasproblems}}
+    {{#hasdrafts}}
+    <h3>{{#str}} rscale_drafts, local_meetinghouse_transcript {{/str}}</h3>
+    <p class="text-muted">{{#str}} rscale_drafts_desc, local_meetinghouse_transcript {{/str}}</p>
+    <div class="table-responsive mb-3">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} rscale_scale, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} rscale_changed, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} actions, core {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#drafts}}
+                <tr>
+                    <th scope="row">{{name}}</th>
+                    <td>{{changed}}
+                        {{#problems}}
+                        <br>
+                        <span class="text-danger">
+                            {{#str}} rscale_openproblems, local_meetinghouse_transcript, {{problems}} {{/str}}
+                        </span>
+                        {{/problems}}
+                    </td>
+                    <td>
+                        <form method="post" action="{{action}}" class="d-flex flex-wrap gap-1">
+                            <input type="hidden" name="sesskey" value="{{sesskey}}">
+                            <input type="hidden" name="school" value="{{school}}">
+                            <input type="hidden" name="v" value="{{id}}">
+                            <a class="btn btn-sm btn-primary" href="{{url}}">
+                                {{#str}} rscale_change, local_meetinghouse_transcript {{/str}}
+                                <span class="visually-hidden">{{name}}</span>
+                            </a>
+                            <a class="btn btn-sm btn-outline-secondary" href="{{readurl}}">
+                                {{#str}} rscale_preview, local_meetinghouse_transcript {{/str}}
+                                <span class="visually-hidden">{{name}}</span>
+                            </a>
+                            <button class="btn btn-sm btn-success" name="action" value="publish"{{{publishattributes}}}>
+                                {{#str}} rscale_publish, local_meetinghouse_transcript {{/str}}
+                                <span class="visually-hidden">{{name}}</span>
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger" name="action" value="deletedraft"{{{deleteattributes}}}>
+                                {{#str}} rscale_delete, local_meetinghouse_transcript {{/str}}
+                                <span class="visually-hidden">{{name}}</span>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {{/drafts}}
+            </tbody>
+        </table>
+    </div>
+    {{#severaldrafts}}
+    <form method="post" action="{{action}}" class="mb-4">
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <input type="hidden" name="school" value="{{school}}">
+        <button class="btn btn-success" name="action" value="publishall"{{{publishallattributes}}}>
+            {{#str}} rscale_publishall, local_meetinghouse_transcript {{/str}}
+        </button>
+    </form>
+    {{/severaldrafts}}
+    {{/hasdrafts}}
+
+    <h3>{{#str}} rscale_inuse, local_meetinghouse_transcript {{/str}}</h3>
+    <form method="post" action="{{action}}" class="mb-3">
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <input type="hidden" name="school" value="{{school}}">
+        <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="use" value="1"
+                id="mh-rscale-use"{{#useready}} checked{{/useready}}>
+            <label class="form-check-label" for="mh-rscale-use">
+                {{#str}} rscale_useready, local_meetinghouse_transcript {{/str}}
+            </label>
+        </div>
+        <button class="btn btn-secondary btn-sm" name="action" value="readymade">{{#str}} savechanges, core {{/str}}</button>
+    </form>
+    {{^hasinuse}}<p class="alert alert-info">{{#str}} rscale_none, local_meetinghouse_transcript {{/str}}</p>{{/hasinuse}}
+    {{#hasinuse}}
+    {{#hasfilter}}
+    <p>
+        <label class="form-label" for="mh-rscale-filter">{{#str}} rscale_filter, local_meetinghouse_transcript {{/str}}</label>
+        <input type="text" class="form-control mh-rscale-filter" id="mh-rscale-filter" data-mh-filter=".mh-rscale-inuse tbody tr">
+    </p>
+    {{/hasfilter}}
+    <div class="table-responsive mb-3">
+        <table class="table table-sm align-middle mh-rscale-inuse">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} rscale_scale, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} rscale_from, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} status, core {{/str}}</th>
+                    <th scope="col">{{#str}} actions, core {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#inuse}}
+                <tr>
+                    <th scope="row"><a href="{{readurl}}">{{name}}</a></th>
+                    <td>
+                        {{#readymade}}{{#str}} rscale_readymade, local_meetinghouse_transcript {{/str}}{{/readymade}}
+                        {{^readymade}}{{{schoolname}}}{{/readymade}}
+                    </td>
+                    <td>{{line}}</td>
+                    <td>
+                        <form method="post" action="{{action}}" class="d-flex flex-wrap gap-1">
+                            <input type="hidden" name="sesskey" value="{{sesskey}}">
+                            <input type="hidden" name="school" value="{{school}}">
+                            <input type="hidden" name="v" value="{{id}}">
+                            {{^hasdraft}}
+                            <button class="btn btn-sm btn-outline-primary" name="action" value="copy">
+                                {{#readymade}}{{#str}} rscale_copy, local_meetinghouse_transcript {{/str}}{{/readymade}}
+                                {{^readymade}}{{#str}} rscale_change, local_meetinghouse_transcript {{/str}}{{/readymade}}
+                                <span class="visually-hidden">{{name}}</span>
+                            </button>
+                            {{/hasdraft}}
+                            <a class="btn btn-sm btn-outline-secondary" href="{{exporturl}}">
+                                {{#str}} rscale_export, local_meetinghouse_transcript {{/str}}
+                                <span class="visually-hidden">{{name}}</span>
+                            </a>
+                            {{^readymade}}
+                            <button class="btn btn-sm btn-outline-danger" name="action" value="withdraw"{{{withdrawattributes}}}>
+                                {{#str}} rscale_withdraw, local_meetinghouse_transcript {{/str}}
+                                <span class="visually-hidden">{{name}}</span>
+                            </button>
+                            {{/readymade}}
+                        </form>
+                    </td>
+                </tr>
+                {{/inuse}}
+            </tbody>
+        </table>
+    </div>
+    <p><a href="{{exporturl}}">{{#str}} rscale_exportall, local_meetinghouse_transcript {{/str}}</a></p>
+    {{/hasinuse}}
+    {{#hasended}}
+    <h3>{{#str}} rscale_outofuse, local_meetinghouse_transcript {{/str}}</h3>
+    <ul class="list-unstyled">
+        {{#ended}}
+        <li class="mb-2">
+            <form method="post" action="{{action}}" class="d-flex flex-wrap gap-2 align-items-center">
+                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                <input type="hidden" name="school" value="{{school}}">
+                <input type="hidden" name="v" value="{{id}}">
+                <span><a href="{{readurl}}">{{name}}</a>. {{line}}</span>
+                <button class="btn btn-sm btn-outline-primary" name="action" value="copy">
+                    {{#str}} rscale_again, local_meetinghouse_transcript {{/str}}
+                    <span class="visually-hidden">{{name}}</span>
+                </button>
+            </form>
+        </li>
+        {{/ended}}
+    </ul>
+    {{/hasended}}
+
+    <h3>{{#str}} rscale_new, local_meetinghouse_transcript {{/str}}</h3>
+    <form method="post" action="{{action}}" class="d-flex flex-wrap gap-2 align-items-end mb-4">
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <input type="hidden" name="school" value="{{school}}">
+        <div>
+            <label class="form-label" for="mh-rscale-newskill">{{#str}} rscale_skill, local_meetinghouse_transcript {{/str}}</label>
+            <select class="form-select" name="skill" id="mh-rscale-newskill">
+                {{#skills}}<option value="{{value}}">{{label}}</option>{{/skills}}
+            </select>
+        </div>
+        <div>
+            <label class="form-label" for="mh-rscale-newlevel">
+                {{#str}} rscale_f_level, local_meetinghouse_transcript {{/str}}
+            </label>
+            <input type="text" class="form-control" name="level" id="mh-rscale-newlevel"
+                list="mh-rscale-levels" maxlength="50" required>
+            <datalist id="mh-rscale-levels">{{#levels}}<option value="{{.}}"></option>{{/levels}}</datalist>
+        </div>
+        <div>
+            <label class="form-label" for="mh-rscale-newfrom">
+                {{#str}} rscale_startfrom, local_meetinghouse_transcript {{/str}}
+            </label>
+            <select class="form-select" name="v" id="mh-rscale-newfrom">
+                <option value="0">{{#str}} rscale_startblank, local_meetinghouse_transcript {{/str}}</option>
+                {{#sources}}<option value="{{value}}">{{{label}}}</option>{{/sources}}
+            </select>
+        </div>
+        <button class="btn btn-secondary" name="action" value="add">
+            {{#str}} rscale_new_go, local_meetinghouse_transcript {{/str}}
+        </button>
+    </form>
+
+    <h3>{{#str}} rscale_import, local_meetinghouse_transcript {{/str}}</h3>
+    <p>
+        {{#str}} rscale_import_desc, local_meetinghouse_transcript {{/str}}
+        <a href="{{readyexport}}">{{#str}} rscale_import_example, local_meetinghouse_transcript {{/str}}</a>
+    </p>
+    {{{importform}}}
+    <details class="mb-3">
+        <summary>{{#str}} rscale_format, local_meetinghouse_transcript {{/str}}</summary>
+        <div class="mt-2">{{{format}}}</div>
+    </details>
+    {{/school}}
+</div>

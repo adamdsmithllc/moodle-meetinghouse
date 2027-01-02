@@ -27,7 +27,8 @@ namespace local_meetinghouse_hub;
 /**
  * The hub's own rows when Moodle deletes a group, a course or a cohort.
  *
- * Only hub tables are written. A core deletion carries none of the warning
+ * Only hub tables are written, and a class's own days on its program's
+ * shared register. A core deletion carries none of the warning
  * the hub's End and Delete buttons give, so what those withdraw (group
  * membership, the teaching role, the register) is left for the admin to
  * do here, and the Classes page says so.
@@ -50,6 +51,10 @@ class observer {
             }
             $class->timemodified = $now;
             $DB->update_record('local_meetinghouse_hub_classes', $class);
+            // On a program's shared register only this class's days end, or it would stay on the overdue list.
+            if ($class->attendanceid && class_register::is_on_shared((int) $class->attendanceid)) {
+                class_register::sync($class, (int) $class->attendanceid);
+            }
             // Ended as of today, by the rule every page ends rows by; only the
             // rows themselves are written, as this method says above.
             $ids = $DB->get_fieldset_select('local_meetinghouse_hub_schedule', 'id', 'classid = :classid', [
@@ -67,9 +72,12 @@ class observer {
      */
     public static function course_deleted(\core\event\course_deleted $event): void {
         global $DB;
-        foreach ($DB->get_records('local_meetinghouse_hub_classes', ['courseid' => (int) $event->objectid], '', 'id') as $class) {
+        foreach ($DB->get_records('local_meetinghouse_hub_classes', ['courseid' => (int) $event->objectid]) as $class) {
             $DB->delete_records('local_meetinghouse_hub_schedule', ['classid' => (int) $class->id]);
             $DB->delete_records('local_meetinghouse_hub_classes', ['id' => (int) $class->id]);
+            if ($class->attendanceid && class_register::is_on_shared((int) $class->attendanceid)) {
+                class_register::class_deleted($class);
+            }
         }
     }
 

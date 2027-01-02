@@ -265,9 +265,10 @@ class generate_form extends \moodleform {
         // A group belongs to a school through the students in it, the same
         // way the hub derives a class's school from its group.
         [$scopesql, $params] = \local_meetinghouse_transcript\school_scope::user_in_sql('gm.userid', 'gg');
-        $where = $scopesql === ''
+        $where = 'WHERE ' . \local_meetinghouse_transcript\transcript_course::not_record_group_sql('g.id');
+        $where .= $scopesql === ''
             ? ''
-            : "WHERE EXISTS (SELECT 1 FROM {groups_members} gm WHERE gm.groupid = g.id AND $scopesql)";
+            : " AND EXISTS (SELECT 1 FROM {groups_members} gm WHERE gm.groupid = g.id AND $scopesql)";
         $groups = $DB->get_records_sql(
             "SELECT g.id, g.name, c.shortname AS coursename
                FROM {groups} g

@@ -131,4 +131,9 @@ function xmldb_local_meetinghouse_transcript_install() {
         'param1'      => 30, // Display size.
         'param2'      => 50, // Max length.
     ]);
+
+    require_once(__DIR__ . '/upgradelib.php');
+    local_meetinghouse_transcript_class_rating_labels();
+
+    \local_meetinghouse_transcript\rating_scales::load_ready_made();
 }

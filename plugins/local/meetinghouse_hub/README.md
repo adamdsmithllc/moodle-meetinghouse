@@ -1,6 +1,6 @@
 # Teacher Hub (local_meetinghouse_hub)
 
-Part of Meetinghouse, a suite of twelve free plugins that runs a language school or an intensive language program inside Moodle.
+Part of Meetinghouse, a suite of thirteen free plugins that runs a language school or an intensive language program inside Moodle.
 
 Teacher Hub is where a program manages its teaching staff: a roster, shifts and time slots, classes and their teachers, and a weekly schedule by teacher, class or room.
 

@@ -61,6 +61,7 @@ echo $OUTPUT->heading(format_string($instance->name));
 
 $canteach = has_capability('mod/mhattendance:takeattendance', $context);
 $canaudit = has_capability('mod/mhattendance:audit', $context);
+$shared = \mod_mhattendance\shared_register::is_shared($instance->id);
 $sessions = \mod_mhattendance\api::get_sessions($instance->id);
 
 // Resolve the group selection for teachers. Students always see themselves.
@@ -77,9 +78,32 @@ if ($canteach) {
     $PAGE->url->param('groupid', $groupid);
 }
 
+// On a shared register a class has its own times; the whole register has no session to take.
+if ($shared) {
+    $sessions = $groupid > 0 ? \mod_mhattendance\api::get_sessions($instance->id, $groupid) : [];
+}
+
 // Action buttons for teachers.
 if ($canteach) {
-    if (empty($sessions)) {
+    $laidout = '\\local_meetinghouse_transcript\\transcript_course_builder';
+    $classrow = $shared && $groupid > 0 ? \mod_mhattendance\shared_register::row_now($instance->id, $groupid) : null;
+    if ($classrow && $instance->cohortid && class_exists($laidout)) {
+        $offlist = $laidout::strangers((int) $instance->cohortid, [(int) $classrow->classgroupid]);
+        if ($offlist) {
+            echo $OUTPUT->notification(
+                get_string('class_offlist', 'mhattendance', s(implode(', ', $offlist))),
+                \core\output\notification::NOTIFY_WARNING
+            );
+        }
+    }
+    if ($shared && !$sessions) {
+        if ($groupid >= 0) {
+            echo $OUTPUT->notification(
+                get_string($groupid ? 'class_notonregister' : 'choose_class', 'mhattendance'),
+                \core\output\notification::NOTIFY_INFO
+            );
+        }
+    } else if (empty($sessions)) {
         echo $OUTPUT->notification(
             get_string('no_sessions_configured', 'mhattendance'),
             \core\output\notification::NOTIFY_WARNING
@@ -97,8 +121,25 @@ if ($canteach) {
             $instance,
             $cm,
             $groupid,
+            $shared,
             $today
 ) {
+            $sessions = $shared ? \mod_mhattendance\api::get_sessions($instance->id, $groupid, $sessdate) : $sessions;
+            $holiday = $shared
+                ? \mod_mhattendance\shared_register::day_of_class($instance->id, $groupid, $sessdate)->holiday
+                : isset(mhattendance_get_holiday_set(
+                    $sessdate,
+                    $sessdate,
+                    (int) $instance->course,
+                    (int) $instance->groupid
+                )[$sessdate]);
+            if ($holiday || !$sessions) {
+                echo html_writer::div(
+                    get_string($holiday ? 'holiday_nosessions' : 'class_notonday', 'mhattendance'),
+                    'text-muted mb-3'
+                );
+                return;
+            }
             echo html_writer::start_div('d-flex flex-wrap gap-2 mb-3');
             foreach ($sessions as $sess) {
                 // Each class reads its own marks on a shared register.
@@ -179,12 +220,17 @@ if ($canteach) {
         ob_start();
         for ($i = 1; $i <= $pastdays; $i++) {
             $d = $today - ($i * DAYSECS);
-            // An end date of 0 is a register with no end, not one that ended in 1970.
-            if ($d < $instancestart || ($instanceend > 0 && $d > $instanceend)) {
+            if ($shared) {
+                $classday = \mod_mhattendance\shared_register::day_of_class($instance->id, $groupid, $d);
+                if (!$classday->row || !$classday->active) {
+                    continue;
+                }
+            } else if ($d < $instancestart || ($instanceend > 0 && $d > $instanceend)) {
+                // An end date of 0 is a register with no end, not one that ended in 1970.
                 continue;
             }
             $dow = (int) date('w', $d);
-            if (!in_array($dow, $activedays)) {
+            if (!$shared && !in_array($dow, $activedays)) {
                 continue;
             }
             echo html_writer::tag(
@@ -314,6 +360,9 @@ if ($canteach) {
         $PAGE->url,
         $groupid
     );
+    if ($shared && count(\mod_mhattendance\shared_register::registers_on_record($instance->id)) > 1) {
+        echo html_writer::tag('p', get_string('figures_program', 'mhattendance'), ['class' => 'small text-muted']);
+    }
 
     // Render the session filter dropdown.
     $sessoptions = [0 => get_string('all_sessions', 'mhattendance')];

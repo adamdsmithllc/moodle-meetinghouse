@@ -68,4 +68,24 @@ $tasks = [
         'month' => '*',
         'dayofweek' => '*',
     ],
+    [
+        // Hourly, because a new exam schedule makes exam papers without saving the quiz map.
+        'classname' => 'local_meetinghouse_transcript\task\lock_exam_previews',
+        'blocking' => 0,
+        'minute' => '35',
+        'hour' => '*',
+        'day' => '*',
+        'month' => '*',
+        'dayofweek' => '*',
+    ],
+    [
+        // After midnight, when a schedule row or a day of cover that ended yesterday has lapsed.
+        'classname' => 'local_meetinghouse_transcript\task\repair_transcript_courses',
+        'blocking' => 0,
+        'minute' => '40',
+        'hour' => '0',
+        'day' => '*',
+        'month' => '*',
+        'dayofweek' => '*',
+    ],
 ];

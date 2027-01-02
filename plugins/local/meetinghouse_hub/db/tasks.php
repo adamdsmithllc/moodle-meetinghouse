@@ -26,6 +26,17 @@ defined('MOODLE_INTERNAL') || die();
 
 $tasks = [
     [
+        'classname' => 'local_meetinghouse_hub\\task\\end_classes',
+        // Daily at 01:00, after the day's attendance drafts are submitted and
+        // before access is withdrawn: a class ends the day after its last day.
+        'blocking' => 0,
+        'minute' => '0',
+        'hour' => '1',
+        'day' => '*',
+        'month' => '*',
+        'dayofweek' => '*',
+    ],
+    [
         'classname' => 'local_meetinghouse_hub\\task\\withdraw_ended_access',
         // Daily at 01:05, before the coverage task: a teacher taken off a
         // class from a later date keeps access through the last day, and

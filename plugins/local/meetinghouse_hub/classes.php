@@ -134,6 +134,14 @@ if ($action === 'create' && confirm_sesskey()) {
             \core\output\notification::NOTIFY_ERROR
         );
     }
+    if (\local_meetinghouse_hub\transcript_link::is_transcript_course($courseid)) {
+        redirect(
+            $PAGE->url,
+            get_string('class_intranscriptcourse', 'local_meetinghouse_hub'),
+            null,
+            \core\output\notification::NOTIFY_ERROR
+        );
+    }
     $location = $scope->resolve_location($campusid, $buildingid, $roomid);
     if ($location === null) {
         redirect(
@@ -177,14 +185,16 @@ if ($action === 'create' && confirm_sesskey()) {
     $record->startdate = strtotime($startdate);
     $record->enddate = !empty($enddate) ? strtotime($enddate) : null;
     $record->status = 'active';
-    $attendanceid = \local_meetinghouse_hub\class_register::ensure($record);
-    $record->attendanceid = $attendanceid;
     $record->branchid = $branchid;
     $record->ismock = optional_param('ismock', 0, PARAM_INT) ? 1 : 0;
     $record->createdby = $USER->id;
     $record->timecreated = $now;
     $record->timemodified = $now;
-    $DB->insert_record('local_meetinghouse_hub_classes', $record);
+    $record->id = $DB->insert_record('local_meetinghouse_hub_classes', $record);
+    // After the class is saved: a register several classes share keeps its days under the class's id.
+    $attendanceid = \local_meetinghouse_hub\class_register::ensure($record);
+    $DB->set_field('local_meetinghouse_hub_classes', 'attendanceid', $attendanceid, ['id' => $record->id]);
+    \local_meetinghouse_hub\transcript_link::class_changed($groupid);
 
     redirect(
         $PAGE->url,
@@ -213,32 +223,7 @@ if ($action === 'end' && confirm_sesskey() && $id) {
             \core\output\notification::NOTIFY_INFO
         );
     }
-    $cls->status = 'ended';
-    // A class end date is the midnight of its last day, as a date field gives it.
-    $cls->enddate = $cls->enddate ?: \local_meetinghouse_core\schedule_day::today();
-    $cls->timemodified = $now;
-    $DB->update_record('local_meetinghouse_hub_classes', $cls);
-    if ($cls->attendanceid) {
-        \local_meetinghouse_hub\class_register::sync($cls, (int) $cls->attendanceid);
-    }
-
-    // The plan names everyone with a row on the class, so it is drawn before
-    // rows that never started are removed.
-    $plan = \local_meetinghouse_hub\closeout::plan($id);
-
-    // End related schedule entries as of today: a row that has started ends
-    // yesterday and reads as ended at once; one that never started goes.
-    \local_meetinghouse_hub\schedule_writer::end_rows(
-        $DB->get_fieldset_select('local_meetinghouse_hub_schedule', 'id', 'classid = :classid', ['classid' => $id]),
-        null,
-        false
-    );
-
-    // Withdraw what the schedule rows were holding open: class group
-    // membership and the course-level teaching role. Left behind, those
-    // outlive the class and let their holder take attendance for whichever
-    // cohort occupies the level shell next.
-    $withdrawn = \local_meetinghouse_hub\closeout::apply($id, $plan);
+    $withdrawn = \local_meetinghouse_hub\closeout::end_class($id) ?? [];
 
     redirect(
         $PAGE->url,
@@ -259,6 +244,7 @@ if ($action === 'delete' && confirm_sesskey() && $id) {
     $DB->delete_records('local_meetinghouse_hub_schedule', ['classid' => $id]);
     $DB->delete_records('local_meetinghouse_hub_classes', ['id' => $id]);
     \local_meetinghouse_hub\class_register::class_deleted($deleted);
+    \local_meetinghouse_hub\transcript_link::class_changed((int) $deleted->groupid);
     redirect(
         $PAGE->url,
         get_string('classdeleted', 'local_meetinghouse_hub') . $withdrawnnotice($withdrawn),
@@ -316,6 +302,8 @@ if ($action === 'edit' && confirm_sesskey() && $id) {
     if (!empty($newstart)) {
         $cls->startdate = strtotime($newstart);
     }
+    $runson = \local_meetinghouse_hub\closeout::is_run_on($cls, !empty($newend) ? (int) strtotime($newend) : 0);
+    $stopped = $runson ? \local_meetinghouse_hub\class_register::stopped_on($cls) : 0;
     $cls->enddate = !empty($newend) ? strtotime($newend) : null;
     $cls->ismock = optional_param('ismock', 0, PARAM_INT) ? 1 : 0;
 
@@ -329,6 +317,15 @@ if ($action === 'edit' && confirm_sesskey() && $id) {
     ) {
         $cls->status = 'ended';
         $autoended = true;
+    }
+
+    // An ended class whose end date moves on runs again, or a class that the night has ended could not be extended.
+    if ($runson) {
+        $refusal = \local_meetinghouse_hub\closeout::run_on_refusal($cls);
+        if ($refusal !== '') {
+            redirect($PAGE->url, $refusal, null, \core\output\notification::NOTIFY_ERROR);
+        }
+        $cls->status = 'active';
     }
 
     $cls->timemodified = $now;
@@ -383,6 +380,14 @@ if ($action === 'edit' && confirm_sesskey() && $id) {
     if ($autoended) {
         $withdrawn = \local_meetinghouse_hub\closeout::run((int) $cls->id);
         $msg = get_string('classupdatedended', 'local_meetinghouse_hub') . $withdrawnnotice($withdrawn);
+    } else if ($runson) {
+        $teachers = \local_meetinghouse_hub\closeout::run_on($cls, $stopped);
+        $msg = get_string('class_runson', 'local_meetinghouse_hub') . ' ' . ($teachers->back
+            ? get_string('class_runson_teachers', 'local_meetinghouse_hub', implode(', ', $teachers->back))
+            : get_string('class_runson_none', 'local_meetinghouse_hub'));
+        if ($teachers->left) {
+            $msg .= ' ' . get_string('class_runson_left', 'local_meetinghouse_hub', implode('; ', $teachers->left));
+        }
     }
     redirect($PAGE->url, $msg, null, \core\output\notification::NOTIFY_SUCCESS);
 }
@@ -428,6 +433,10 @@ if ($scope->sees_all()) {
     }
 }
 unset($courses[SITEID]);
+$courses = array_filter(
+    $courses,
+    static fn($course) => !\local_meetinghouse_hub\transcript_link::is_transcript_course((int) $course->id)
+);
 $campuses = $scope->campuses();
 $branches = $scope->branches();
 

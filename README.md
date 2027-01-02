@@ -4,7 +4,7 @@ Meetinghouse turns Moodle into the working system of a language school or an int
 
 Made by **New England Language Training**. Published by Adam D. Smith LLC.
 
-## The twelve plugins
+## The thirteen plugins
 
 | Component | Name in Moodle | What it does |
 |---|---|---|
@@ -12,6 +12,7 @@ Made by **New England Language Training**. Published by Adam D. Smith LLC.
 | `local_meetinghouse_transcript` | Transcripts | Transcripts, cohort and program reports, exam scheduling and review, absence handling, schools on a multi-school site, the Meetinghouse roles. |
 | `local_meetinghouse_hub` | Teacher Hub | Staff roster, shifts, class assignments, weekly schedule, leave, cover, professional development, locations. |
 | `mod_mhattendance` | Class attendance | The class register: sessions, present, late, absent and excused marks, conduct notes. |
+| `mod_mhgradebook` | Exam gradebook | The exam results of one class: exams in parts, marks from quizzes and assignments, each student's own released results. |
 | `mod_mhcat` | CAT Quiz | Computer adaptive placement test driven by your own calibrated item bank. |
 | `local_meetinghouse_register` | Meetinghouse public registration | Registration links for an intake, a client or a partner. |
 | `local_meetinghouse_mobile` | Meetinghouse app | The web service behind the Meetinghouse app for Android. |
@@ -30,7 +31,7 @@ Made by **New England Language Training**. Published by Adam D. Smith LLC.
 
 ## Install
 
-1. Install Meetinghouse Core first, then Class attendance and CAT Quiz, then Transcripts, then Teacher Hub, then the rest in any order. Moodle checks the order from each plugin's `version.php` and names any plugin that is missing.
+1. Install Meetinghouse Core first, then Class attendance and CAT Quiz, then Transcripts, then Exam gradebook and Teacher Hub, then the rest in any order. Moodle checks the order from each plugin's `version.php` and names any plugin that is missing.
 2. Go to Site administration > Notifications and let Moodle finish.
 3. Open Site administration > Meetinghouse > Setup wizard.
 4. Open Transcripts > Role setup to create the Meetinghouse roles.
@@ -60,7 +61,7 @@ The Meetinghouse app signs in through the official Moodle mobile web service on 
 
 Each plugin has its own `README.md` in its folder under `plugins/`, with what it does, what it requires and how to set it up. The item bank format is in `plugins/mod/mhcat/docs/item-bank-format.md`.
 
-The twelve plugins sit under `plugins/blocks`, `plugins/local` and `plugins/mod`; the Marketplace ZIP files are built from those folders.
+The thirteen plugins sit under `plugins/blocks`, `plugins/local` and `plugins/mod`; the Marketplace ZIP files are built from those folders.
 
 ## Building the JavaScript
 

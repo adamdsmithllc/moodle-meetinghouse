@@ -41,16 +41,23 @@ class backup_mhattendance_activity_structure_step extends backup_activity_struct
             'grade', 'timecreated', 'timemodified',
         ]);
 
+        // The classes of a shared register. Which class of which course each one is stays behind: a copy of the
+        // register is nobody's register until a class is put on it.
+        $classes = new backup_nested_element('classes');
+        $class = new backup_nested_element('class', ['id'], [
+            'groupid', 'startdate', 'enddate', 'sessions_per_day', 'days_of_week', 'timecreated', 'timemodified',
+        ]);
+
         $sessions = new backup_nested_element('sessions');
         $session = new backup_nested_element('session', ['id'], [
-            'sessionnumber', 'starttime', 'endtime',
+            'regclassid', 'sessionnumber', 'starttime', 'endtime',
         ]);
 
         $attendances = new backup_nested_element('attendances');
         // Without finalized and timefinalized a restored draft would come back as a final, locked mark.
         $attendance = new backup_nested_element('attendance', ['id'], [
             'userid', 'sessionnumber', 'sessdate', 'status',
-            'remarks', 'takenby', 'finalized', 'timecreated', 'timefinalized',
+            'remarks', 'takenby', 'finalized', 'timecreated', 'timefinalized', 'groupid',
         ]);
 
         $behaviors = new backup_nested_element('behaviors');
@@ -63,6 +70,9 @@ class backup_mhattendance_activity_structure_step extends backup_activity_struct
         ]);
 
         // Build tree.
+        $activity->add_child($classes);
+        $classes->add_child($class);
+
         $activity->add_child($sessions);
         $sessions->add_child($session);
 
@@ -74,6 +84,7 @@ class backup_mhattendance_activity_structure_step extends backup_activity_struct
 
         // Data sources.
         $activity->set_source_table('mhattendance', ['id' => backup::VAR_ACTIVITYID]);
+        $class->set_source_table('mhattendance_classes', ['instanceid' => backup::VAR_PARENTID], 'id ASC');
         $session->set_source_table('mhattendance_sessions', ['instanceid' => backup::VAR_PARENTID]);
 
         if ($userinfo) {
@@ -89,6 +100,7 @@ class backup_mhattendance_activity_structure_step extends backup_activity_struct
 
         // The register's own group travels with the course's groups, so the restore can map it.
         $activity->annotate_ids('group', 'groupid');
+        $class->annotate_ids('group', 'groupid');
 
         // User ID annotations.
         $attendance->annotate_ids('user', 'userid');

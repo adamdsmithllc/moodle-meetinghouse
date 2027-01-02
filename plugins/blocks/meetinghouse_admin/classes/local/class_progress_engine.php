@@ -18,6 +18,7 @@ namespace block_meetinghouse_admin\local;
 
 use local_meetinghouse_core\cefr_mapper;
 use local_meetinghouse_core\institution;
+use local_meetinghouse_transcript\exam_scheme_engine;
 use local_meetinghouse_transcript\school_scope;
 use local_meetinghouse_transcript\student_status;
 use stdClass;
@@ -66,6 +67,9 @@ class class_progress_engine {
 
     /** @var array CEFR band of a course within a school: tenantid => courseid => band. */
     private array $courselevels = [];
+
+    /** @var array Scores under an academic integrity flag: examid => userid => true. */
+    private array $flagged = [];
 
     /**
      * Reads the classes, students and moves of every cohort the viewer may see.
@@ -158,6 +162,7 @@ class class_progress_engine {
             $s = self::results($c, $grades, (int) $uid);
             $s->user = $user;
             $s->userid = (int) $uid;
+            $s->flagged = array_filter(array_map(fn($exam) => $this->flagged[$exam->id][$uid] ?? false, $c->exams));
             $s->path = $this->path((int) $uid, $c->tenantid);
             $s->placed = $s->path[0] ?? null;
             $s->now = $s->path ? $s->path[count($s->path) - 1] : null;
@@ -533,7 +538,7 @@ class class_progress_engine {
     }
 
     /**
-     * Exam scores of the given classes' students.
+     * Exam scores of the given classes' students, as they count: zero under an academic integrity flag.
      *
      * @param stdClass[] $classes
      * @return array examid => userid => score
@@ -552,10 +557,13 @@ class class_progress_engine {
                 "examid $ein",
                 $params,
                 '',
-                'examid, userid, score'
+                'examid, userid, score, flagged'
             );
             foreach ($rs as $row) {
-                $out[(int) $row->examid][(int) $row->userid] = (float) $row->score;
+                $out[(int) $row->examid][(int) $row->userid] = exam_scheme_engine::counted($row);
+                if ((int) $row->flagged === 1) {
+                    $this->flagged[(int) $row->examid][(int) $row->userid] = true;
+                }
             }
             $rs->close();
         }

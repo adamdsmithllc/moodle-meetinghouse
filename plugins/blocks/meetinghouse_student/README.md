@@ -1,6 +1,6 @@
 # My progress (block_meetinghouse_student)
 
-Part of Meetinghouse, a suite of twelve free plugins that runs a language school or an intensive language program inside Moodle.
+Part of Meetinghouse, a suite of thirteen free plugins that runs a language school or an intensive language program inside Moodle.
 
 My progress is a dashboard block for students. It shows a student their attendance in each class, their classes with the teacher, time and room, exam grades, course grades and language level. From it a student can open their grades, exam results, the program schedule and their transcripts, report an absence with a supporting document, or ask the office to correct their details. A student sees only their own record.
 

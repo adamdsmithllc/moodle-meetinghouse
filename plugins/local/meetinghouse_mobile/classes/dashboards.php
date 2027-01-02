@@ -16,7 +16,10 @@
 
 namespace local_meetinghouse_mobile;
 
+use local_meetinghouse_transcript\class_rating_request;
+use local_meetinghouse_transcript\class_ratings;
 use local_meetinghouse_transcript\school_scope;
+use local_meetinghouse_transcript\transcript_course;
 
 /**
  * The five Meetinghouse dashboard blocks as data for the app.
@@ -551,8 +554,10 @@ class dashboards {
            ORDER BY c.shortname ASC",
             array_merge(['uid' => $uid, 'level' => CONTEXT_COURSE, 'siteid' => SITEID], $tinparams)
         );
+        // As in the block: what the office asks for stays when the class has ended and taken the role along.
+        $requests = self::rating_requests($uid);
         if (!$courses) {
-            return null;
+            return $requests ?: null;
         }
         // Partition rule: staff taken out of every school keep their course roles,
         // so the roles alone must not open the school's courses and schedules.
@@ -568,10 +573,10 @@ class dashboards {
         $hubscope = \local_meetinghouse_hub\school_scope::for_user($uid);
         $courses = self::courses_in_scope($courses, $hubscope);
         if (!$courses) {
-            return null;
+            return $requests ?: null;
         }
 
-        $sections = [];
+        $sections = $requests;
         $today = usergetmidnight(time());
         // Read in the server's zone, as the attendance module, the hub's
         // coverage and the teacher block read the same timestamp; a change to
@@ -627,7 +632,7 @@ class dashboards {
                         }
                         // A course-wide register would otherwise list the covering teacher's own group.
                         if (empty($s->instgroupid) && !empty($s->groupid)) {
-                            $params['groupid'] = (int) $s->groupid;
+                            $params['groupid'] = (int) ($s->registergroupid ?? $s->groupid);
                         }
                         $items[] = self::item(
                             'link',
@@ -672,6 +677,7 @@ class dashboards {
                 "SELECT DISTINCT groupid FROM {groups_members} WHERE userid = :uid",
                 ['uid' => $uid]
             ));
+            $params['now2'] = $params['now'];
             $instances = $DB->get_records_sql(
                 "SELECT ca.id, ca.name, ca.course, ca.groupid, ca.sessions_per_day,
                         ca.days_of_week, ca.startdate, ca.enddate,
@@ -681,16 +687,28 @@ class dashboards {
                    JOIN {course_modules} cm ON cm.instance = ca.id
                    JOIN {modules} m ON m.id = cm.module AND m.name = 'mhattendance'
               LEFT JOIN {groups} g ON g.id = ca.groupid
-                  WHERE ca.course {$insql} AND (ca.enddate > :now OR ca.enddate = 0)
+                  WHERE ca.course {$insql}
+                    AND (ca.enddate > :now OR ca.enddate = 0
+                         OR EXISTS (SELECT 1
+                                      FROM {mhattendance_classes} rc
+                                     WHERE rc.instanceid = ca.id AND (rc.enddate > :now2 OR rc.enddate = 0)))
                ORDER BY c.shortname ASC, g.name ASC",
                 $params
             );
-            foreach ($instances as $inst) {
+            // One entry for each class of a register several share, with the class's own dates and times.
+            foreach (\mod_mhattendance\api::by_class($instances, $uid) as $inst) {
                 if (!has_capability('mod/mhattendance:takeattendance', \context_module::instance($inst->cmid))) {
                     continue;
                 }
                 $instgroup = (int) ($inst->groupid ?? 0);
                 if ($instgroup > 0 && (!in_array($instgroup, $mygroups, true) || !self::group_in_scope($hubscope, $instgroup))) {
+                    continue;
+                }
+                // The register of a transcript course is this teacher's only for classes without one of their own.
+                if (
+                    $instgroup === 0 && transcript_course::cohorts_for_courses([(int) $inst->course])
+                        && !transcript_course::groups_on_register((int) $inst->course, $uid)
+                ) {
                     continue;
                 }
                 $attmap[$inst->course][] = $inst;
@@ -702,20 +720,19 @@ class dashboards {
             $beingcovered = !empty($coveredby);
             foreach ($attmap as $cinsts) {
                 foreach ($cinsts as $inst) {
-                    $activedays = array_map('intval', explode(',', $inst->days_of_week));
-                    if (!in_array($dow, $activedays, true)) {
+                    $sessions = \mod_mhattendance\api::sessions_due($inst, $today);
+                    if (!$sessions) {
                         continue;
                     }
-                    if ($today < $inst->startdate || ($inst->enddate && $today > $inst->enddate)) {
-                        continue;
-                    }
-                    $sessions = $DB->get_records('mhattendance_sessions', ['instanceid' => $inst->id], 'sessionnumber ASC');
+                    // The mock flag sits on the class, in the course it studies in.
+                    $mockgroup = (int) (empty($inst->regclass) ? $inst->groupid : $inst->regclass->classgroupid);
+                    $mockcourse = empty($inst->regclass) ? $inst->course
+                        : (int) $DB->get_field('groups', 'courseid', ['id' => $mockgroup]);
                     $mock = class_exists('\local_meetinghouse_hub\hours')
                         && \local_meetinghouse_hub\hours::is_schedule_mock((object) [
-                            'courseid' => $inst->course, 'groupid' => (int) ($inst->groupid ?? 0)]);
+                            'courseid' => $mockcourse, 'groupid' => $mockgroup]);
                     foreach ($sessions as $sess) {
-                        $taken = $DB->record_exists('mhattendance_records', [
-                            'instanceid' => $inst->id, 'sessdate' => $today, 'sessionnumber' => $sess->sessionnumber]);
+                        $taken = \mod_mhattendance\api::has_marks($inst, $today, (int) $sess->sessionnumber);
                         $label = get_string('session_label', self::C, (object) [
                             'class' => self::fmt($inst->coursename)
                                 . (!empty($inst->groupname) ? ' (' . self::fmt($inst->groupname) . ')' : ''),
@@ -732,6 +749,7 @@ class dashboards {
                             $items[] = self::item('link', $label, '', $detail, self::url(
                                 '/mod/mhattendance/attendance.php',
                                 ['id' => $inst->cmid, 'date' => $today, 'session' => $sess->sessionnumber]
+                                    + (empty($inst->regclass) ? [] : ['groupid' => $inst->groupid])
                             ), 'attendance');
                         }
                     }
@@ -743,22 +761,36 @@ class dashboards {
             $sections[] = self::section(get_string('todays_sessions', $b), $items);
         }
 
+        $ratingclasses = [];
+        foreach (class_ratings::my_classes($uid) as $class) {
+            $ratingclasses[(int) $class->courseid][] = $class;
+        }
+
         $items = [];
         foreach ($courses as $course) {
             $items[] = self::link(self::fmt($course->shortname), '/course/view.php', ['id' => $course->id], 'class');
             foreach ($attmap[$course->id] ?? [] as $inst) {
                 $suffix = !empty($inst->groupname) ? ' (' . self::fmt($inst->groupname) . ')' : '';
+                $linkparams = ['id' => $inst->cmid] + (empty($inst->regclass) ? [] : ['groupid' => $inst->groupid]);
                 $items[] = self::link(
                     self::fmt($course->shortname) . ': ' . get_string('attendance', $b) . $suffix,
                     '/mod/mhattendance/view.php',
-                    ['id' => $inst->cmid],
+                    $linkparams,
                     'attendance'
                 );
                 $items[] = self::link(
                     self::fmt($course->shortname) . ': ' . get_string('log_behavior', $b) . $suffix,
                     '/mod/mhattendance/behavior.php',
-                    ['id' => $inst->cmid],
+                    $linkparams,
                     'attendance'
+                );
+            }
+            foreach ($ratingclasses[$course->id] ?? [] as $class) {
+                $items[] = self::link(
+                    self::fmt($course->shortname) . ': ' . get_string('class_ratings', $b) . ' (' . self::fmt($class->name) . ')',
+                    '/local/meetinghouse_transcript/class_ratings.php',
+                    ['groupid' => (int) $class->id],
+                    'report'
                 );
             }
         }
@@ -1007,6 +1039,30 @@ class dashboards {
     }
 
     /**
+     * A link for each class the office has asked this teacher to rate, as the block's notices.
+     *
+     * @param int $userid
+     * @return array[] One section, none when nothing is asked
+     */
+    private static function rating_requests(int $userid): array {
+        $b = 'block_meetinghouse_teacher';
+        $items = [];
+        foreach (class_rating_request::open_for_teacher($userid) as $request) {
+            $due = class_rating_request::overdue($request) ? 'class_ratings_overdue' : 'class_ratings_due';
+            $items[] = self::item(
+                'link',
+                get_string('class_ratings_requested', $b, class_rating_request::name($request)),
+                '',
+                $request->timedue ? get_string($due, $b, class_rating_request::day($request)) : '',
+                self::url('/local/meetinghouse_transcript/class_ratings.php', ['groupid' => (int) $request->groupid]),
+                'report',
+                'warn'
+            );
+        }
+        return $items ? [self::section(get_string('class_ratings', $b), $items)] : [];
+    }
+
+    /**
      * The covered teachers' scheduled slots for today, each tied to its
      * register and session when one exists. Same lookup as the block.
      *
@@ -1068,7 +1124,17 @@ class dashboards {
                 ) ?: null;
             }
             $inst = $instcache[$key];
-            if ($inst) {
+            // A class on its program's shared register is taken there, under the group that stands for it.
+            $place = \mod_mhattendance\shared_register::place((int) $r->groupid);
+            if ($place) {
+                $r->cmid = $place->cmid;
+                $r->registergroupid = $place->groupid;
+                foreach (\mod_mhattendance\shared_register::sessions($place->row) as $session) {
+                    if ($session->starttime === $r->starttime) {
+                        $r->sessionnumber = (int) $session->sessionnumber;
+                    }
+                }
+            } else if ($inst) {
                 $r->cmid = (int) $inst->cmid;
                 $r->instgroupid = (int) ($inst->instgroupid ?? 0);
                 $skey = $inst->instanceid . ':' . $r->starttime;
@@ -1076,7 +1142,7 @@ class dashboards {
                     $sesscache[$skey] = $DB->get_field(
                         'mhattendance_sessions',
                         'sessionnumber',
-                        ['instanceid' => $inst->instanceid, 'starttime' => $r->starttime],
+                        ['instanceid' => $inst->instanceid, 'regclassid' => 0, 'starttime' => $r->starttime],
                         IGNORE_MULTIPLE
                     ) ?: null;
                 }
@@ -1772,7 +1838,7 @@ class dashboards {
                 'people'
             ),
             self::link(get_string('link_cohort_suspend', $b), '/blocks/meetinghouse_admin/cohort_suspend.php', [], 'people'),
-            self::link(get_string('link_cohort_setup', $b), '/local/meetinghouse_transcript/setup.php', [], 'settings'),
+            self::link(get_string('link_cohort_setup', $b), '/local/meetinghouse_transcript/transcript_course.php', [], 'settings'),
         ]);
 
         $sections[] = self::section(get_string('section_moodle_admin', $b), [

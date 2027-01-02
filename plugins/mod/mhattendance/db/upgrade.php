@@ -84,5 +84,58 @@ function xmldb_mhattendance_upgrade($oldversion): bool {
         upgrade_plugin_savepoint(true, 2026042001, 'mod', 'mhattendance');
     }
 
+    if ($oldversion < 2027010260) {
+        // One register can serve several classes, each with its own first and last day and session times.
+        $table = new xmldb_table('mhattendance_classes');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+        $table->add_field('instanceid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+        $table->add_field('groupid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+        $table->add_field('classgroupid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('classid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('startdate', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+        $table->add_field('enddate', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('sessions_per_day', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '1');
+        $table->add_field('days_of_week', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, '0,1,2,3,4');
+        $table->add_field('switchdate', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('previousid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('fk_instanceid', XMLDB_KEY_FOREIGN, ['instanceid'], 'mhattendance', ['id']);
+        $table->add_index('ix_instance_group', XMLDB_INDEX_NOTUNIQUE, ['instanceid', 'groupid']);
+        $table->add_index('ix_classgroup', XMLDB_INDEX_NOTUNIQUE, ['classgroupid']);
+        $table->add_index('ix_class', XMLDB_INDEX_NOTUNIQUE, ['classid']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+
+        $table = new xmldb_table('mhattendance_sessions');
+        $field = new xmldb_field('regclassid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'instanceid');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        // The new index first: it also serves the foreign key on instanceid, which needs one at all times.
+        $index = new xmldb_index(
+            'ix_instance_class_session',
+            XMLDB_INDEX_UNIQUE,
+            ['instanceid', 'regclassid', 'sessionnumber']
+        );
+        if (!$dbman->index_exists($table, $index)) {
+            $dbman->add_index($table, $index);
+        }
+        $old = new xmldb_index('ix_instance_session', XMLDB_INDEX_UNIQUE, ['instanceid', 'sessionnumber']);
+        if ($dbman->index_exists($table, $old)) {
+            $dbman->drop_index($table, $old);
+        }
+
+        $table = new xmldb_table('mhattendance_records');
+        $field = new xmldb_field('groupid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'timefinalized');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        upgrade_plugin_savepoint(true, 2027010260, 'mod', 'mhattendance');
+    }
+
     return true;
 }

@@ -1,0 +1,126 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/class_ratings
+
+    Class ratings and notes: a teacher's classes, or one class with its students and a column for each teacher.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "indexurl": "https://example.com/local/meetinghouse_transcript/class_ratings.php",
+        "requestsurl": "",
+        "class": {"name": "Level 1 Morning", "course": "L1", "teaches": true, "sesskey": "abc123",
+            "action": "https://example.com/local/meetinghouse_transcript/class_ratings.php?groupid=3",
+            "request": {"asked": "The office has asked for your ratings and notes on this class by 12 January 2027.", "note": ""},
+            "hasstudents": true,
+            "columns": [{"name": "Casey Sample", "mine": true}, {"name": "Robin Sample", "mine": false}],
+            "rows": [{"userid": 7, "name": "Jordan Example", "saved": "2/01/27, 10:00", "cells": [
+                {"mine": true, "note": "Takes part well.", "options": [
+                    {"value": 1, "label": "Good", "color": "D9EAD3", "ink": "000000", "selected": true}]},
+                {"mine": false, "label": "Excellent", "color": "B7E1CD", "ink": "000000", "note": ""}]}]}
+    }
+}}
+<div class="local-meetinghouse-transcript-class-ratings">
+    {{#index}}
+    {{^hasclasses}}<div class="alert alert-info">{{notice}}</div>{{/hasclasses}}
+    {{#hasclasses}}
+    <h3>{{#str}} crate_myclasses, local_meetinghouse_transcript {{/str}}</h3>
+    <div class="list-group mb-3">
+        {{#classes}}
+        <a class="list-group-item list-group-item-action" href="{{url}}">{{{name}}}
+            <span class="small text-muted">{{{course}}}</span>
+            {{#requested}}<span class="badge text-bg-warning">{{#str}} crate_requested, local_meetinghouse_transcript {{/str}}</span>{{/requested}}
+        </a>
+        {{/classes}}
+    </div>
+    {{/hasclasses}}
+    {{/index}}
+
+    {{#class}}
+    <h3>{{{name}}} <span class="small text-muted">{{{course}}}</span></h3>
+    {{#teaches}}
+    {{#request}}
+    <div class="alert alert-warning">
+        <strong>{{asked}}</strong>
+        {{#note}}<div class="mh-crate-text mt-1">{{note}}</div>{{/note}}
+        <div class="small mt-1">{{#str}} crate_askedhow, local_meetinghouse_transcript {{/str}}</div>
+    </div>
+    {{/request}}
+    <p>{{#str}} crate_intro, local_meetinghouse_transcript {{/str}}</p>
+    {{/teaches}}
+    {{^teaches}}<p class="text-muted">{{#str}} crate_introoffice, local_meetinghouse_transcript {{/str}}</p>{{/teaches}}
+    {{#teaches}}<form method="post" action="{{action}}">
+        <input type="hidden" name="sesskey" value="{{sesskey}}">{{/teaches}}
+        {{^hasstudents}}<div class="alert alert-info">{{#str}} crate_nostudents, local_meetinghouse_transcript {{/str}}</div>{{/hasstudents}}
+        {{#hasstudents}}
+        <div class="table-responsive">
+            <table class="table table-sm table-striped align-top">
+                <thead>
+                    <tr>
+                        <th scope="col">{{#str}} crate_student, local_meetinghouse_transcript {{/str}}</th>
+                        {{#columns}}
+                        <th scope="col" class="mh-crate-teacher">{{name}}
+                            {{#mine}}<span class="small text-muted">{{#str}} crate_you, local_meetinghouse_transcript {{/str}}</span>{{/mine}}</th>
+                        {{/columns}}
+                        <th scope="col">{{#str}} crate_lastsaved, local_meetinghouse_transcript {{/str}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#rows}}
+                    <tr>
+                        <th scope="row" class="fw-normal">{{name}}</th>
+                        {{#cells}}
+                        <td>
+                            {{#mine}}
+                            <select name="rating[{{userid}}]" class="form-select form-select-sm mb-1" aria-label="{{#str}} crate_ratingof, local_meetinghouse_transcript, {{name}} {{/str}}">
+                                <option value="0">{{#str}} crate_norating, local_meetinghouse_transcript {{/str}}</option>
+                                {{#options}}
+                                <option value="{{value}}"{{#color}} style="background-color: #{{color}}; color: #{{ink}};"{{/color}}{{#selected}} selected{{/selected}}>{{label}}</option>
+                                {{/options}}
+                            </select>
+                            <textarea name="note[{{userid}}]" rows="2" class="form-control form-control-sm" aria-label="{{#str}} crate_noteon, local_meetinghouse_transcript, {{name}} {{/str}}">{{note}}</textarea>
+                            {{/mine}}
+                            {{^mine}}
+                            {{#label}}<div class="px-2 py-1 rounded"{{#color}} style="background-color: #{{color}}; color: #{{ink}};"{{/color}}>{{label}}</div>{{/label}}
+                            {{^label}}<div class="text-muted">{{#str}} crate_norating, local_meetinghouse_transcript {{/str}}</div>{{/label}}
+                            {{#note}}<div class="small mh-crate-text">{{note}}</div>{{/note}}
+                            {{/mine}}
+                        </td>
+                        {{/cells}}
+                        <td class="small">{{saved}}</td>
+                    </tr>
+                    {{/rows}}
+                </tbody>
+            </table>
+        </div>
+        {{/hasstudents}}
+        {{#teaches}}
+        <div class="mt-3">
+        {{#hasstudents}}<button type="submit" class="btn btn-{{#request}}secondary{{/request}}{{^request}}primary{{/request}}">{{#str}} save, core {{/str}}</button>{{/hasstudents}}
+        {{#request}}<button type="submit" name="finish" value="1" class="btn btn-primary">{{#str}} crate_finish, local_meetinghouse_transcript {{/str}}</button>{{/request}}
+        </div>
+        {{/teaches}}
+    {{#teaches}}</form>{{/teaches}}
+    <p class="mt-3">
+        {{#teaches}}<a href="{{indexurl}}">{{#str}} crate_myclasses, local_meetinghouse_transcript {{/str}}</a>{{/teaches}}
+    </p>
+    {{/class}}
+    {{#requestsurl}}<p class="mt-3"><a href="{{requestsurl}}">{{#str}} crate_requests, local_meetinghouse_transcript {{/str}}</a></p>{{/requestsurl}}
+</div>

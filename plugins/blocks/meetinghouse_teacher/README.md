@@ -1,6 +1,6 @@
 # Teacher panel (block_meetinghouse_teacher)
 
-Part of Meetinghouse, a suite of twelve free plugins that runs a language school or an intensive language program inside Moodle.
+Part of Meetinghouse, a suite of thirteen free plugins that runs a language school or an intensive language program inside Moodle.
 
 The Teacher panel is a dashboard block. It shows a teacher their classes with a link to each register and to conduct notes, grade entry, their schedule and availability, leave and cover requests, their observations and appraisal, and their professional development record.
 

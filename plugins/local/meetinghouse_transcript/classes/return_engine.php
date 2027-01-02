@@ -249,10 +249,8 @@ class return_engine {
             ['cohortid' => $program->cohortid, 'groupid' => $program->last->groupid],
             IGNORE_MULTIPLE
         );
-        $register = $program->last->registerid
-            ? \mod_mhattendance\api::get_attendance_summary($program->last->registerid, $userid) : null;
         return [$schemeid ? exam_scheme_engine::compute_total($schemeid, $userid) : null,
-            $register && $register->total_recorded ? $register->absent_pct : null];
+            program_attendance::of_class($program->last, $userid)->absent_pct ?? null];
     }
 
     /**
@@ -935,6 +933,7 @@ class return_engine {
             $transaction = $DB->start_delegated_transaction();
             try {
                 $result = $work();
+                transcript_course_builder::move_recorded($userid);
                 $transaction->allow_commit();
             } catch (\Throwable $e) {
                 $transaction->rollback($e);

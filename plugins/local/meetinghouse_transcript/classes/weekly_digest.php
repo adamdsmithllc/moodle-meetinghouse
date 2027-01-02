@@ -172,7 +172,7 @@ class weekly_digest {
                 );
             }
             $now = time();
-            $row->running = ($running && $running->mindate
+            $row->running = cohort_analytics::runs_today($registerids) || ($running && $running->mindate
                 && $running->mindate <= $now
                 && $running->maxdate >= $now);
 
@@ -310,13 +310,15 @@ class weekly_digest {
             return 0;
         }
         [$rin, $rparams] = $DB->get_in_or_equal($registerids, SQL_PARAMS_NAMED, 'r');
+        [$runningsql, $runningparams] = \mod_mhattendance\shared_register::running_sql('ca', time());
+        // What a class still owes from before it moved to the program's register counts as long as the class runs.
+        [$movedsql, $movedparams] = \mod_mhattendance\shared_register::moved_sql(
+            'ca',
+            \local_meetinghouse_core\schedule_day::today()
+        );
         $instanceids = $DB->get_fieldset_sql(
-            "SELECT id
-               FROM {mhattendance}
-              WHERE id $rin
-                AND startdate <= :now1
-                AND (enddate = 0 OR enddate >= :now2)",
-            $rparams + ['now1' => time(), 'now2' => time()]
+            "SELECT ca.id FROM {mhattendance} ca WHERE ca.id $rin AND ($runningsql OR $movedsql)",
+            $rparams + $runningparams + $movedparams
         );
 
         // A register with no end date is still running. Counted per class, as the site audit lists them.

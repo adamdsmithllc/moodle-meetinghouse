@@ -103,10 +103,10 @@ class client_report_data {
         // 6. Exam totals per (user, course). Note this is still keyed by
         // courseid because grades are attributed to (user, course) -
         // and within one group only its scheme's exams will appear.
-        $examtotals = self::load_exam_totals($userids, $courseids);
+        $examtotals = self::load_exam_totals($userids, $courseids, $cohortids);
 
         // 7. Attendance + behavior per (user, course).
-        $attbeh = self::load_attendance_behavior($userids, $courseids);
+        $attbeh = self::load_attendance_behavior($userids, $courseids, $classes);
 
         // 8. Re-deployed map [userid][courseid] => true.
         $redeployed = self::load_redeployed($userids, $courseids);
@@ -206,11 +206,17 @@ class client_report_data {
             return !empty($c->students);
         });
 
+        // A mark stands under its own exam, also when the student missed an earlier one.
+        self::place_exams($classes);
+
         // Sort classes alphabetically by group name (e.g. L1-Evening, L1-Morning).
         uasort($classes, function ($a, $b) {
             return strcasecmp($a->name, $b->name);
         });
         $out->classes = array_values($classes);
+
+        // 9b. Teachers' ratings, and what the office wrote.
+        self::add_ratings($out, $cohortids);
 
         // 10. Stats and aggregates.
         $out->users = $users;
@@ -370,6 +376,48 @@ class client_report_data {
     // Classes (= scheme-bound groups).
 
     /**
+     * The classes the report of these cohorts prints, for the pages that
+     * prepare it. Each object carries what load_classes() says.
+     *
+     * @param int[] $cohortids
+     * @return \stdClass[] by group id
+     */
+    public static function classes(array $cohortids): array {
+        return self::load_classes($cohortids);
+    }
+
+    /**
+     * Add the teachers' ratings and the office's notes, for every renderer:
+     *   class->raters              [teacher id => name] of the teachers who rated a listed student
+     *   class->students[]->ratings [teacher id => {label, color, ink, note}]; color and ink are six hex
+     *                              digits, color null for none, label '' when only a note was written
+     *   class->officenote          the office's note on the class, '' for none
+     *   attendancenotes            [cohort id => the office's note on attendance]
+     *
+     * @param \stdClass $out The dataset, its classes filled
+     * @param int[] $cohortids
+     */
+    private static function add_ratings(\stdClass $out, array $cohortids): void {
+        $notes = report_notes::get($cohortids);
+        $out->attendancenotes = $notes->attendance;
+        $ratings = class_ratings::for_groups(array_map(static fn($class) => (int) $class->id, $out->classes));
+        $teacherids = [];
+        foreach ($out->classes as $class) {
+            $class->officenote = $notes->classes[(int) $class->id] ?? '';
+            $class->raters = [];
+            foreach ($class->students as $student) {
+                $student->ratings = $ratings[(int) $class->id][(int) $student->id] ?? [];
+                $class->raters += $student->ratings;
+            }
+            $teacherids = array_merge($teacherids, array_keys($class->raters));
+        }
+        $names = class_ratings::names($teacherids);
+        foreach ($out->classes as $class) {
+            $class->raters = array_intersect_key($names, $class->raters);
+        }
+    }
+
+    /**
      * A "class" in this report is a course-level group that is attached
      * to an exam scheme whose cohort the report is for. Returns a map
      * keyed by groupid; each object carries:
@@ -429,15 +477,18 @@ class client_report_data {
      * Per-exam values are normalized to 0-100 (score / maxscore * 100)
      * for the per-exam columns. The aggregate `percent` is the
      * weight-respecting final grade: sum over exams of
-     * (score/max * weight). Weights are expected to sum to 100 across a
+     * (score/max * weight). An exam under an academic integrity flag
+     * is there as the zero it counts, with flagged set, and so counts
+     * as a failed exam too. Weights are expected to sum to 100 across a
      * scheme so the result is already 0-100.
      *
      * @param array $userids
      * @param array $courseids
+     * @param int[] $cohortids The report's cohorts: results of a student's classes in another school are not in it
      *
      * @return array<string,\stdClass> map keyed '{userid}-{courseid}'
      */
-    private static function load_exam_totals(array $userids, array $courseids): array {
+    private static function load_exam_totals(array $userids, array $courseids, array $cohortids): array {
         global $DB;
         $out = [];
         if (empty($userids) || empty($courseids)) {
@@ -466,7 +517,9 @@ class client_report_data {
                        e.weight,
                        e.maxscore,
                        e.sortorder,
-                       eg.score
+                       s.cohortid,
+                       eg.flagged,
+                       " . exam_scheme_engine::counted_sql('eg') . " AS score
                   FROM {local_meetinghouse_transcript_exam_grades} eg
                   JOIN {local_meetinghouse_transcript_exams} e
                        ON e.id = eg.examid
@@ -485,8 +538,15 @@ class client_report_data {
                    AND s.state = 'released'
               ORDER BY g.courseid, eg.userid, e.sortorder, e.id";
         $rows = $DB->get_records_sql($sql, $params);
+        $school = [];
+        foreach ($cohortids as $cohortid) {
+            $school = array_merge($school, school_scope::of_same_school((int) $cohortid, array_column($rows, 'cohortid')));
+        }
 
         foreach ($rows as $r) {
+            if (!in_array((int) $r->cohortid, $school, true)) {
+                continue;
+            }
             $key = $r->userid . '-' . $r->courseid;
             if (!isset($out[$key])) {
                 $out[$key] = (object)[
@@ -512,12 +572,14 @@ class client_report_data {
             $percent = $max > 0 ? ($score / $max) * 100.0 : null;
 
             $bucket->exams[] = (object)[
+                'examid'  => (int) $r->examid,
                 'name'    => $r->examname,
                 'level'   => $r->examlevel,
                 'score'   => $score,
                 'max'     => $max,
                 'weight'  => $weight,
                 'percent' => $percent,
+                'flagged' => (int) $r->flagged === 1,
             ];
 
             // Weighted total: score/max * weight summed across exams.
@@ -540,6 +602,67 @@ class client_report_data {
     }
 
     /**
+     * Put each student's marks in the order of the exams of their class, with an empty place where one is missing.
+     *
+     * The renderers print the first mark under Exam 1, the second under Exam 2. An empty place is an exam whose
+     * percent is null, as they already read it; places after the last exam that anybody has a mark for are left out.
+     *
+     * @param \stdClass[] $classes Classes with their students
+     */
+    private static function place_exams(array $classes): void {
+        global $DB;
+        if (!$classes) {
+            return;
+        }
+        [$insql, $params] = $DB->get_in_or_equal(
+            array_unique(array_map(fn($class) => (int) $class->schemeid, $classes)),
+            SQL_PARAMS_NAMED,
+            'pe'
+        );
+        $schemes = [];
+        $exams = $DB->get_records_select(
+            'local_meetinghouse_transcript_exams',
+            "schemeid {$insql}",
+            $params,
+            'schemeid, sortorder, id',
+            'id, schemeid, name, level, weight, maxscore'
+        );
+        foreach ($exams as $exam) {
+            $schemes[(int) $exam->schemeid][(int) $exam->id] = $exam;
+        }
+
+        foreach ($classes as $class) {
+            $order = $schemes[(int) $class->schemeid] ?? [];
+            $marks = [];
+            $last = -1;
+            foreach ($class->students as $userid => $student) {
+                foreach ($student->examtotal->exams ?? [] as $exam) {
+                    $marks[$userid][$exam->examid] = $exam;
+                    $place = array_search($exam->examid, array_keys($order));
+                    $last = $place === false ? $last : max($last, $place);
+                }
+            }
+            $order = array_slice($order, 0, $last + 1, true);
+            foreach ($class->students as $userid => $student) {
+                if (empty($student->examtotal)) {
+                    continue;
+                }
+                $placed = [];
+                foreach ($order as $examid => $exam) {
+                    $placed[] = $marks[$userid][$examid] ?? (object) [
+                        'examid' => $examid, 'name' => $exam->name, 'level' => $exam->level, 'score' => null,
+                        'max' => (float) $exam->maxscore, 'weight' => (float) $exam->weight, 'percent' => null,
+                    ];
+                }
+                // Marks of another scheme in the same course, for a student of two classes there.
+                $others = array_diff_key($marks[$userid] ?? [], $order);
+                $student->examtotal = clone $student->examtotal;
+                $student->examtotal->exams = array_merge($placed, array_values($others));
+            }
+        }
+    }
+
+    /**
      * Bulk attendance + behavior per (user, course). Uses mod_mhattendance's
      * data tables directly for efficiency. Returns map keyed
      * '{userid}-{courseid}' => stdClass{attendance, behavior}.
@@ -549,9 +672,10 @@ class client_report_data {
      *
      * @param array $userids
      * @param array $courseids
+     * @param stdClass[] $classes the report's classes, by group id
      * @return array
      */
-    private static function load_attendance_behavior(array $userids, array $courseids): array {
+    private static function load_attendance_behavior(array $userids, array $courseids, array $classes): array {
         global $DB;
         $out = [];
         if (empty($userids) || empty($courseids)) {
@@ -565,8 +689,22 @@ class client_report_data {
               WHERE course $cin",
             $cparams
         );
+        // Courses whose attendance is on a program's shared register, wholly or from some day on, and the
+        // program's own course: their figures come from there.
+        $onshared = array_filter($courseids, static fn($cid) => \mod_mhattendance\shared_register::in_course((int)$cid)
+            || \mod_mhattendance\shared_register::serving_course((int)$cid));
+        foreach ($onshared as $courseid) {
+            foreach ($userids as $uid) {
+                $attendance = data_collector::get_course_attendance((int)$courseid, (int)$uid);
+                $out[$uid . '-' . $courseid] = (object)[
+                    'attendance' => !empty($attendance->total_recorded) ? $attendance->attendance_pct : 100.0,
+                    'behavior'   => data_collector::get_course_behavior((int)$courseid, (int)$uid)->behavior_score,
+                ];
+            }
+        }
+        $instances = array_filter($instances, static fn($i) => !in_array($i->course, $onshared));
         if (!$instances) {
-            return $out;
+            return self::add_program_registers($out, $classes, $userids, []);
         }
 
         $instanceids = array_keys($instances);
@@ -626,6 +764,47 @@ class client_report_data {
                         : 100.0,
                     'behavior'   => max(0.0, round(100.0 - ($bdeduct[$key] ?? 0.0), 2)),
                 ];
+            }
+        }
+        return self::add_program_registers($out, $classes, $userids, $bdeduct);
+    }
+
+    /**
+     * Bring in what stands on a program's own register, for the days of each class.
+     *
+     * @param array $out '{userid}-{courseid}' => {attendance, behavior}
+     * @param stdClass[] $classes the report's classes, by group id
+     * @param int[] $userids
+     * @param float[] $deducted '{courseid}-{userid}' => points taken off on the classes' own registers
+     * @return array
+     */
+    private static function add_program_registers(array $out, array $classes, array $userids, array $deducted): array {
+        global $DB;
+
+        foreach (program_classes::of(array_column($classes, 'cohortid')) as $program) {
+            $registerid = (int) (reset($program)->programregisterid ?? 0);
+            // Where the classes have their days on the register, the courses were read from it above.
+            if (!$registerid || \mod_mhattendance\shared_register::is_shared($registerid)) {
+                continue;
+            }
+            $marked = array_flip($DB->get_fieldset_sql(
+                "SELECT userid FROM {mhattendance_records} WHERE instanceid = ?
+                  UNION
+                 SELECT userid FROM {mhattendance_behaviors} WHERE instanceid = ?",
+                [$registerid, $registerid]
+            ));
+            foreach (array_intersect_key($program, $classes) as $groupid => $class) {
+                $members = $DB->get_fieldset_select('groups_members', 'userid', 'groupid = ?', [$groupid]);
+                foreach (array_intersect($members, $userids) as $userid) {
+                    if ($class->registerid && !isset($marked[$userid])) {
+                        continue;
+                    }
+                    $points = program_attendance::shared_deduction($class, (int) $userid)
+                        + ($deducted[$class->courseid . '-' . $userid] ?? 0.0);
+                    $out[$userid . '-' . $class->courseid] = (object) [
+                        'attendance' => program_attendance::of_class($class, (int) $userid)->attendance_pct ?? 100.0,
+                        'behavior' => max(0.0, round(100.0 - $points, 2))];
+                }
             }
         }
         return $out;

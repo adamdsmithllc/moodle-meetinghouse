@@ -1,6 +1,6 @@
 # Class Attendance (mod_mhattendance)
 
-Part of Meetinghouse, a suite of twelve free plugins that runs a language school or an intensive language program inside Moodle.
+Part of Meetinghouse, a suite of thirteen free plugins that runs a language school or an intensive language program inside Moodle.
 
 Class attendance is an activity module for period-based attendance tracking with behavior management, gradebook integration and a month calendar of every session.
 
@@ -10,6 +10,9 @@ Class attendance is an activity module for period-based attendance tracking with
 - Behavior tracking with flat and compounding deductions
 - Attendance calendar (each session of each day, color-coded by state)
 - Overdue attendance audit
+- One register for several classes: each class has its own first and last day, teaching days, session times, drafts and edit window
+- Attendance saved as a draft is submitted at 11:59 p.m. of the class day
+- Holidays and breaks are left out of every figure, and marks already taken on them are kept
 - Gradebook integration (attendance % pushed automatically)
 - Backup/restore support
 - GDPR privacy provider

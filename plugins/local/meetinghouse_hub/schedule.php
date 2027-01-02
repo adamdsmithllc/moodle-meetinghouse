@@ -334,6 +334,7 @@ if ($action === 'add' && confirm_sesskey()) {
     }
 
     if ($added > 0) {
+        \local_meetinghouse_hub\transcript_link::class_changed((int) $class->groupid);
         \local_meetinghouse_hub\notify::assigned($userid, $class, $from);
     }
 

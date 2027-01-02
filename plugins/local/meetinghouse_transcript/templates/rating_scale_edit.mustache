@@ -1,0 +1,347 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/rating_scale_edit
+
+    The plain form that changes a draft of a rating scale.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "action": "https://example.com/local/meetinghouse_transcript/scale_edit.php?v=9",
+        "sesskey": "abc",
+        "stamp": "0a1b",
+        "listurl": "#",
+        "changedmeanwhile": false,
+        "hasproblems": true,
+        "problems": ["Overall score is empty."],
+        "publishattributes": "",
+        "note": "GSE 43 to 58",
+        "language": "en",
+        "overall": "The overall score is the average of the criteria.",
+        "bands": [{"index": 0, "number": 1, "score": "5", "name": "Excellent"}],
+        "criteria": [{"index": 0, "number": 1, "name": "Grammar", "about": "Range and accuracy",
+            "cells": [{"band": 0, "label": "5 Excellent", "descriptor": "Uses a wide range of structures."}]}],
+        "groups": [{"index": 0, "number": 1, "name": "Basic language", "about": "Errors are serious.", "covers": "Past simple",
+            "examples": "He don't agree."}],
+        "groupnote": "",
+        "rules": "Weigh errors; do not count them.",
+        "zerolead": "A 0 applies to the whole response.",
+        "conditions": [{"index": 0, "number": 1, "name": "No response", "text": "The work is blank."}],
+        "zeronotes": "Ask the student first.",
+        "sources": [{"index": 0, "number": 1, "name": "Grammar", "text": "CEFR grammatical accuracy"}],
+        "credit": "Sample School"
+    }
+}}
+<div class="local-meetinghouse-transcript-rscale">
+    {{#changedmeanwhile}}
+    <p class="alert alert-warning" role="alert">{{#str}} rscale_err_changed, local_meetinghouse_transcript {{/str}}</p>
+    {{/changedmeanwhile}}
+    {{#hasproblems}}
+    <div class="alert alert-info">
+        <p class="fw-bold mb-1">{{#str}} rscale_problems, local_meetinghouse_transcript {{/str}}</p>
+        <ul class="mb-0">{{#problems}}<li>{{.}}</li>{{/problems}}</ul>
+    </div>
+    {{/hasproblems}}
+    <p>
+        {{#str}} rscale_edit_intro, local_meetinghouse_transcript {{/str}}
+        <a href="{{listurl}}">{{#str}} rscale_backtolist, local_meetinghouse_transcript {{/str}}</a>
+    </p>
+    <form method="post" action="{{action}}" id="mh-rscale-form">
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <input type="hidden" name="stamp" value="{{stamp}}">
+        {{! The first button of a form is the one the Enter key presses, so it only saves. }}
+        <p class="d-flex flex-wrap gap-2">
+            <button class="btn btn-primary" name="go" value="save">
+                {{#str}} rscale_save, local_meetinghouse_transcript {{/str}}
+            </button>
+            <button class="btn btn-outline-secondary" name="go" value="preview">
+                {{#str}} rscale_savepreview, local_meetinghouse_transcript {{/str}}
+            </button>
+            <button class="btn btn-success" name="go" value="publish"{{{publishattributes}}}>
+                {{#str}} rscale_savepublish, local_meetinghouse_transcript {{/str}}
+            </button>
+        </p>
+        <div class="mb-3">
+            <label class="form-label" for="mh-rscale-note">{{#str}} rscale_f_note, local_meetinghouse_transcript {{/str}}</label>
+            <input type="text" class="form-control" id="mh-rscale-note" name="f[note]" value="{{note}}">
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="mh-rscale-overall">
+                {{#str}} rscale_f_overall, local_meetinghouse_transcript {{/str}}
+            </label>
+            <textarea class="form-control" id="mh-rscale-overall" name="f[overall]" rows="3">{{overall}}</textarea>
+        </div>
+
+        <h3 id="mh-rscale-bands">{{#str}} rscale_f_bands, local_meetinghouse_transcript {{/str}}</h3>
+        {{#bands}}
+        <div class="d-flex flex-wrap gap-2 align-items-end mb-2">
+            <div>
+                <label class="form-label" for="mh-band-{{index}}-order">
+                    {{#str}} rscale_position, local_meetinghouse_transcript {{/str}}
+                </label>
+                <input type="text" class="form-control mh-rscale-short" id="mh-band-{{index}}-order"
+                    name="f[band_{{index}}_order]" value="{{number}}">
+            </div>
+            <div>
+                <label class="form-label" for="mh-band-{{index}}-score">
+                    {{#str}} rscale_f_score, local_meetinghouse_transcript {{/str}}
+                </label>
+                <input type="text" class="form-control mh-rscale-short" id="mh-band-{{index}}-score"
+                    name="f[band_{{index}}_score]" value="{{score}}">
+            </div>
+            <div>
+                <label class="form-label" for="mh-band-{{index}}-name">
+                    {{#str}} rscale_f_bandname, local_meetinghouse_transcript {{/str}}
+                </label>
+                <input type="text" class="form-control" id="mh-band-{{index}}-name" name="f[band_{{index}}_name]" value="{{name}}">
+            </div>
+            <div class="form-check mb-2">
+                <input type="checkbox" class="form-check-input" id="mh-band-{{index}}-remove"
+                    name="f[band_{{index}}_remove]" value="1">
+                <label class="form-check-label" for="mh-band-{{index}}-remove">
+                    {{#str}} rscale_removeband, local_meetinghouse_transcript {{/str}}
+                </label>
+            </div>
+        </div>
+        {{/bands}}
+        <p>
+            <button class="btn btn-sm btn-outline-primary" name="go" value="bands">
+                {{#str}} rscale_addband, local_meetinghouse_transcript {{/str}}
+            </button>
+        </p>
+
+        <h3 id="mh-rscale-criteria">{{#str}} rscale_f_criteria, local_meetinghouse_transcript {{/str}}</h3>
+        {{#criteria}}
+        <fieldset class="border rounded p-3 mb-3">
+            <legend class="h5">{{#str}} rscale_at_criterion, local_meetinghouse_transcript, {{number}} {{/str}}</legend>
+            <div class="row g-2 mb-2">
+                <div class="col-md-4">
+                    <label class="form-label" for="mh-crit-{{index}}-name">
+                        {{#str}} rscale_f_name, local_meetinghouse_transcript {{/str}}
+                    </label>
+                    <input type="text" class="form-control" id="mh-crit-{{index}}-name"
+                        name="f[crit_{{index}}_name]" value="{{name}}">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="mh-crit-{{index}}-about">
+                        {{#str}} rscale_f_about, local_meetinghouse_transcript {{/str}}
+                    </label>
+                    <input type="text" class="form-control" id="mh-crit-{{index}}-about"
+                        name="f[crit_{{index}}_about]" value="{{about}}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="mh-crit-{{index}}-order">
+                        {{#str}} rscale_position, local_meetinghouse_transcript {{/str}}
+                    </label>
+                    <input type="text" class="form-control mh-rscale-short" id="mh-crit-{{index}}-order"
+                        name="f[crit_{{index}}_order]" value="{{number}}">
+                </div>
+            </div>
+            <div class="mh-rscale-cells">
+                {{#cells}}
+                <div>
+                    <label class="form-label" for="mh-crit-{{index}}-d-{{band}}">{{label}}</label>
+                    <textarea class="form-control" id="mh-crit-{{index}}-d-{{band}}"
+                        name="f[crit_{{index}}_d_{{band}}]" rows="5">{{descriptor}}</textarea>
+                </div>
+                {{/cells}}
+            </div>
+            <div class="form-check mt-2">
+                <input type="checkbox" class="form-check-input" id="mh-crit-{{index}}-remove"
+                    name="f[crit_{{index}}_remove]" value="1">
+                <label class="form-check-label" for="mh-crit-{{index}}-remove">
+                    {{#str}} rscale_removecriterion, local_meetinghouse_transcript {{/str}}
+                </label>
+            </div>
+        </fieldset>
+        {{/criteria}}
+        <p>
+            <button class="btn btn-sm btn-outline-primary" name="go" value="criteria">
+                {{#str}} rscale_addcriterion, local_meetinghouse_transcript {{/str}}
+            </button>
+        </p>
+
+        <h3 id="mh-rscale-groups">{{#str}} rscale_errors, local_meetinghouse_transcript {{/str}}</h3>
+        <p class="text-muted">{{#str}} rscale_errors_desc, local_meetinghouse_transcript {{/str}}</p>
+        {{#groups}}
+        <fieldset class="border rounded p-3 mb-3">
+            <legend class="h5">{{#str}} rscale_at_group, local_meetinghouse_transcript, {{number}} {{/str}}</legend>
+            <div class="row g-2">
+                <div class="col-md-4">
+                    <label class="form-label" for="mh-group-{{index}}-name">
+                        {{#str}} rscale_f_name, local_meetinghouse_transcript {{/str}}
+                    </label>
+                    <input type="text" class="form-control" id="mh-group-{{index}}-name"
+                        name="f[group_{{index}}_name]" value="{{name}}">
+                </div>
+                <div class="col-md-8">
+                    <label class="form-label" for="mh-group-{{index}}-about">
+                        {{#str}} rscale_f_about, local_meetinghouse_transcript {{/str}}
+                    </label>
+                    <input type="text" class="form-control" id="mh-group-{{index}}-about"
+                        name="f[group_{{index}}_about]" value="{{about}}">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="mh-group-{{index}}-covers">
+                        {{#str}} rscale_f_covers, local_meetinghouse_transcript {{/str}}
+                    </label>
+                    <textarea class="form-control" id="mh-group-{{index}}-covers"
+                        name="f[group_{{index}}_covers]" rows="4">{{covers}}</textarea>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="mh-group-{{index}}-examples">
+                        {{#str}} rscale_lines_examples, local_meetinghouse_transcript {{/str}}
+                    </label>
+                    <textarea class="form-control" id="mh-group-{{index}}-examples"
+                        name="f[group_{{index}}_examples]" rows="4">{{examples}}</textarea>
+                </div>
+            </div>
+            <div class="form-check mt-2">
+                <input type="checkbox" class="form-check-input" id="mh-group-{{index}}-remove"
+                    name="f[group_{{index}}_remove]" value="1">
+                <label class="form-check-label" for="mh-group-{{index}}-remove">
+                    {{#str}} rscale_removegroup, local_meetinghouse_transcript {{/str}}
+                </label>
+            </div>
+        </fieldset>
+        {{/groups}}
+        <p>
+            <button class="btn btn-sm btn-outline-primary" name="go" value="groups">
+                {{#str}} rscale_addgroup, local_meetinghouse_transcript {{/str}}
+            </button>
+        </p>
+        <div class="mb-3">
+            <label class="form-label" for="mh-rscale-groupnote">
+                {{#str}} rscale_f_groupnote, local_meetinghouse_transcript {{/str}}
+            </label>
+            <textarea class="form-control" id="mh-rscale-groupnote" name="f[groupnote]" rows="2">{{groupnote}}</textarea>
+        </div>
+
+        <h3>{{#str}} rscale_f_rules, local_meetinghouse_transcript {{/str}}</h3>
+        <div class="mb-3">
+            <label class="form-label" for="mh-rscale-rules">
+                {{#str}} rscale_lines_rules, local_meetinghouse_transcript {{/str}}
+            </label>
+            <textarea class="form-control" id="mh-rscale-rules" name="f[rules]" rows="12">{{rules}}</textarea>
+        </div>
+
+        <h3 id="mh-rscale-conditions">{{#str}} rscale_zero, local_meetinghouse_transcript {{/str}}</h3>
+        <div class="mb-3">
+            <label class="form-label" for="mh-rscale-zerolead">
+                {{#str}} rscale_f_zerolead, local_meetinghouse_transcript {{/str}}
+            </label>
+            <input type="text" class="form-control" id="mh-rscale-zerolead" name="f[zerolead]" value="{{zerolead}}">
+        </div>
+        {{#conditions}}
+        <div class="row g-2 align-items-end mb-2">
+            <div class="col-md-3">
+                <label class="form-label" for="mh-cond-{{index}}-name">
+                    {{#str}} rscale_at_condition, local_meetinghouse_transcript, {{number}} {{/str}}
+                </label>
+                <input type="text" class="form-control" id="mh-cond-{{index}}-name" name="f[cond_{{index}}_name]" value="{{name}}">
+            </div>
+            <div class="col-md-7">
+                <label class="form-label" for="mh-cond-{{index}}-text">
+                    {{#str}} rscale_f_text, local_meetinghouse_transcript {{/str}}
+                </label>
+                <input type="text" class="form-control" id="mh-cond-{{index}}-text" name="f[cond_{{index}}_text]" value="{{text}}">
+            </div>
+            <div class="col-md-2">
+                <div class="form-check mb-2">
+                    <input type="checkbox" class="form-check-input" id="mh-cond-{{index}}-remove"
+                        name="f[cond_{{index}}_remove]" value="1">
+                    <label class="form-check-label" for="mh-cond-{{index}}-remove">
+                        {{#str}} rscale_remove, local_meetinghouse_transcript {{/str}}
+                    </label>
+                </div>
+            </div>
+        </div>
+        {{/conditions}}
+        <p>
+            <button class="btn btn-sm btn-outline-primary" name="go" value="conditions">
+                {{#str}} rscale_addcondition, local_meetinghouse_transcript {{/str}}
+            </button>
+        </p>
+        <div class="mb-3">
+            <label class="form-label" for="mh-rscale-zeronotes">
+                {{#str}} rscale_lines_zeronotes, local_meetinghouse_transcript {{/str}}
+            </label>
+            <textarea class="form-control" id="mh-rscale-zeronotes" name="f[zeronotes]" rows="4">{{zeronotes}}</textarea>
+        </div>
+
+        <h3 id="mh-rscale-sources">{{#str}} rscale_f_sources, local_meetinghouse_transcript {{/str}}</h3>
+        {{#sources}}
+        <div class="row g-2 align-items-end mb-2">
+            <div class="col-md-3">
+                <label class="form-label" for="mh-source-{{index}}-name">
+                    {{#str}} rscale_at_source, local_meetinghouse_transcript, {{number}} {{/str}}
+                </label>
+                <input type="text" class="form-control" id="mh-source-{{index}}-name"
+                    name="f[source_{{index}}_name]" value="{{name}}">
+            </div>
+            <div class="col-md-7">
+                <label class="form-label" for="mh-source-{{index}}-text">
+                    {{#str}} rscale_f_text, local_meetinghouse_transcript {{/str}}
+                </label>
+                <input type="text" class="form-control" id="mh-source-{{index}}-text"
+                    name="f[source_{{index}}_text]" value="{{text}}">
+            </div>
+            <div class="col-md-2">
+                <div class="form-check mb-2">
+                    <input type="checkbox" class="form-check-input" id="mh-source-{{index}}-remove"
+                        name="f[source_{{index}}_remove]"
+                        value="1">
+                    <label class="form-check-label" for="mh-source-{{index}}-remove">
+                        {{#str}} rscale_remove, local_meetinghouse_transcript {{/str}}
+                    </label>
+                </div>
+            </div>
+        </div>
+        {{/sources}}
+        <p>
+            <button class="btn btn-sm btn-outline-primary" name="go" value="sources">
+                {{#str}} rscale_addsource, local_meetinghouse_transcript {{/str}}
+            </button>
+        </p>
+        <div class="mb-3">
+            <label class="form-label" for="mh-rscale-credit">
+                {{#str}} rscale_f_credit, local_meetinghouse_transcript {{/str}}
+            </label>
+            <input type="text" class="form-control" id="mh-rscale-credit" name="f[credit]" value="{{credit}}">
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="mh-rscale-language">
+                {{#str}} rscale_f_languagecode, local_meetinghouse_transcript {{/str}}
+            </label>
+            <input type="text" class="form-control mh-rscale-short" id="mh-rscale-language" name="f[language]" value="{{language}}">
+        </div>
+        <p class="d-flex flex-wrap gap-2">
+            <button class="btn btn-primary" name="go" value="save">
+                {{#str}} rscale_save, local_meetinghouse_transcript {{/str}}
+            </button>
+            <button class="btn btn-outline-secondary" name="go" value="preview">
+                {{#str}} rscale_savepreview, local_meetinghouse_transcript {{/str}}
+            </button>
+            <button class="btn btn-success" name="go" value="publish"{{{publishattributes}}}>
+                {{#str}} rscale_savepublish, local_meetinghouse_transcript {{/str}}
+            </button>
+        </p>
+    </form>
+</div>

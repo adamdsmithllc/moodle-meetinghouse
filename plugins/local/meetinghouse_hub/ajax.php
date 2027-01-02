@@ -148,6 +148,9 @@ if ($action === 'getcohortcourses') {
 
     $result = [];
     foreach ($courses as $c) {
+        if (\local_meetinghouse_hub\transcript_link::is_transcript_course((int) $c->id)) {
+            continue;
+        }
         $result[] = ['id' => $c->id, 'name' => $c->shortname . ' - ' . $c->fullname];
     }
     echo json_encode($result);

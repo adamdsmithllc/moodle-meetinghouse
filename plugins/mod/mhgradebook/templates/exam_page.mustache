@@ -1,0 +1,128 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_mhgradebook/exam_page
+
+    One exam for the class, where its marks are typed. Course names and the reasons of a refusal are formatted already.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "nav": {"class": "Class A", "tabs": [{"name": "Whole class", "url": "#", "current": true}, {"name": "Exam 1", "url": "#"}]},
+        "name": "Exam 1",
+        "courses": "English A2",
+        "draft": true,
+        "weight": "40% of the total",
+        "fields": true,
+        "hasrows": true,
+        "url": "#",
+        "sesskey": "abc",
+        "parts": [{"name": "Reading", "detail": "out of 50, 100%"}],
+        "rows": [
+            {
+                "name": "Jordan Example",
+                "url": "#",
+                "cells": [{"field": {"key": "3_12", "value": "40", "drawn": "40", "label": "Jordan Example, Reading"} }],
+                "result": {"value": "80%", "words": ["from its parts"]}
+            }
+        ],
+        "refused": {
+            "count": 1,
+            "saved": "2 marks saved.",
+            "list": [
+                {
+                    "cell": "Jordan Example, Reading",
+                    "key": "3_12",
+                    "typed": "55 was typed.",
+                    "why": "Type a number from 0 to 50."
+                }
+            ]
+        }
+    }
+}}
+<div class="mod-mhgradebook">
+    {{#nav}}{{> mod_mhgradebook/nav }}{{/nav}}
+    <h4>{{name}}</h4>
+    <p>
+        {{{courses}}}
+        {{#released}}<span class="badge text-bg-success">{{#str}} released, mhgradebook {{/str}}</span>{{/released}}
+        {{#draft}}<span class="badge text-bg-secondary">{{#str}} draft, mhgradebook {{/str}}</span>{{/draft}}
+        <span class="text-muted">{{weight}}{{#max}}, {{max}}{{/max}}</span>
+    </p>
+    {{#refused}}
+    <div class="alert alert-danger" role="alert">
+        <p class="fw-bold mb-1">{{#str}} notsaved, mhgradebook, {{count}} {{/str}}</p>
+        <ul class="mb-1">
+            {{#list}}<li id="why{{key}}"><a href="#mark{{key}}">{{cell}}</a>: {{typed}} {{{why}}}</li>{{/list}}
+        </ul>
+        {{saved}}
+    </div>
+    {{/refused}}
+    {{> mod_mhgradebook/notices }}
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        {{#setupurl}}<a class="btn btn-outline-secondary btn-sm" href="{{setupurl}}">
+            {{#str}} setup, mhgradebook {{/str}}</a>{{/setupurl}}
+        {{#scalesurl}}<a class="btn btn-outline-secondary btn-sm" href="{{scalesurl}}">
+            {{#str}} scales, mhgradebook {{/str}}</a>{{/scalesurl}}
+        {{#sync}}{{> mod_mhgradebook/sync }}{{/sync}}
+    </div>
+    {{#hasrows}}
+    {{#filter}}{{> mod_mhgradebook/filter }}{{/filter}}
+    {{#fields}}
+    <p id="typing" class="small text-muted">
+        {{#str}} typinghelp, mhgradebook {{/str}}
+        {{#hasparts}}{{#str}} typinghelp_clear, mhgradebook {{/str}}{{/hasparts}}
+    </p>
+    {{/fields}}
+    <form method="post" action="{{url}}" id="mhgradebook-marks">
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered mod-mhgradebook-table"{{#fields}} aria-describedby="typing"{{/fields}}>
+                <caption class="visually-hidden">{{name}}</caption>
+                <thead>
+                    <tr>
+                        <th scope="col" class="mod-mhgradebook-name">{{#str}} student, mhgradebook {{/str}}</th>
+                        {{#parts}}<th scope="col">{{name}}<div class="small fw-normal text-muted">{{detail}}</div></th>{{/parts}}
+                        <th scope="col">{{#str}} result, mhgradebook {{/str}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#rows}}
+                    <tr>
+                        <th scope="row" class="mod-mhgradebook-name"><a href="{{url}}">{{name}}</a></th>
+                        {{#cells}}<td>{{> mod_mhgradebook/cell }}</td>{{/cells}}
+                        {{#result}}<td>{{> mod_mhgradebook/cell }}</td>{{/result}}
+                    </tr>
+                    {{/rows}}
+                </tbody>
+            </table>
+        </div>
+        {{#fields}}
+        {{#reason}}
+        <div class="mb-3">
+            <label class="form-label" for="reason">{{#str}} reasonlocked, mhgradebook {{/str}}</label>
+            <input type="text" class="form-control" id="reason" name="reason" maxlength="255">
+        </div>
+        {{/reason}}
+        <button type="submit" class="btn btn-primary mt-3">{{#str}} savemarks, mhgradebook {{/str}}</button>
+        <span class="ms-2" role="status" data-region="mhgradebook-status"></span>
+        {{/fields}}
+    </form>
+    {{/hasrows}}
+</div>

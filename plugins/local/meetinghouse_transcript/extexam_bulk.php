@@ -115,7 +115,7 @@ function local_meetinghouse_transcript_extexam_bulk_groups(int $cohortid, ?stdCl
            JOIN {course} co ON co.id = g.courseid
            JOIN {groups_members} gm ON gm.groupid = g.id
            JOIN {cohort_members} cm ON cm.userid = gm.userid AND cm.cohortid = :c
-          WHERE 1 = 1{$coursesql}
+          WHERE " . \local_meetinghouse_transcript\transcript_course::not_record_group_sql('g.id') . "{$coursesql}
        ORDER BY co.shortname, g.name",
         $params
     );

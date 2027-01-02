@@ -29,6 +29,7 @@
 
 require_once(__DIR__ . '/../../config.php');
 
+use local_meetinghouse_transcript\exam_integrity;
 use local_meetinghouse_transcript\exam_scheme_engine;
 
 require_login();
@@ -44,6 +45,10 @@ $PAGE->set_pagelayout('standard');
 global $DB, $USER;
 
 echo $OUTPUT->header();
+echo '<p>' . html_writer::link(
+    \local_meetinghouse_transcript\rating_scales::reading_url(),
+    get_string('rscales_howmarked', 'local_meetinghouse_transcript')
+) . '</p>';
 
 // Find every released scheme the user is a member of. The user must
 // be in the cohort AND in at least one of the scheme's linked groups
@@ -97,7 +102,7 @@ function local_meetinghouse_transcript_render_scheme_card(stdClass $s): void {
         'local_meetinghouse_transcript_exam_grades',
         ['userid' => $USER->id],
         '',
-        'examid, score, locked, timegraded'
+        'examid, score, locked, timegraded, flagged, flagnote'
     );
     $byexam = [];
     foreach ($usergrades as $g) {
@@ -148,11 +153,17 @@ function local_meetinghouse_transcript_render_scheme_card(stdClass $s): void {
             . round((float) $e->weight, 1) . '%</td>';
         if ($g) {
             $pct = ((float) $e->maxscore > 0)
-                ? round(((float) $g->score / (float) $e->maxscore) * 100, 1)
+                ? round((exam_scheme_engine::counted($g) / (float) $e->maxscore) * 100, 1)
                 : null;
-            echo '<td class="text-center">' . round((float) $g->score, 2)
+            echo '<td class="text-center">' . exam_integrity::score_html($g)
                 . ' <span class="small text-muted">/ '
-                . round((float) $e->maxscore, 2) . '</span></td>';
+                . round((float) $e->maxscore, 2) . '</span>';
+            // The student reads why, in the words the staff recorded.
+            if ((int) $g->flagged === 1) {
+                echo '<div class="small mt-1">' . get_string('es_int_student', 'local_meetinghouse_transcript') . '</div>'
+                    . '<div class="small text-prewrap">' . s((string) $g->flagnote) . '</div>';
+            }
+            echo '</td>';
             echo '<td class="text-center">'
                 . ($pct !== null ? $pct . '%' : '-') . '</td>';
         } else {

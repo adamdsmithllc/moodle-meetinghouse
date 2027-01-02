@@ -73,4 +73,17 @@ $messageproviders = [
             'popup' => MESSAGE_PERMITTED + MESSAGE_DEFAULT_ENABLED,
         ],
     ],
+    // The notice on the teacher's dashboard asks; the bell goes with it, and mail is each person's own choice.
+    'class_ratings_requested' => [
+        'defaults' => [
+            'email' => MESSAGE_PERMITTED,
+            'popup' => MESSAGE_PERMITTED + MESSAGE_DEFAULT_ENABLED,
+        ],
+    ],
+    'class_ratings_finished' => [
+        'defaults' => [
+            'email' => MESSAGE_PERMITTED,
+            'popup' => MESSAGE_PERMITTED + MESSAGE_DEFAULT_ENABLED,
+        ],
+    ],
 ];

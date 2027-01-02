@@ -32,6 +32,12 @@ namespace local_meetinghouse_transcript;
  * @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
  */
 class setup_helper {
+    /** Start and end of each session of a day where nothing else says. */
+    public const SESSION_TIMES = [
+        1 => ['08:00', '09:30'], 2 => ['09:45', '11:15'], 3 => ['11:30', '13:00'],
+        4 => ['13:30', '15:00'], 5 => ['15:15', '16:45'], 6 => ['17:00', '18:30'],
+    ];
+
     /**
      * Create a transcript hub course for a cohort.
      *
@@ -92,7 +98,9 @@ class setup_helper {
         $coursedata->startdate = $data->startdate;
         $coursedata->enddate = $data->enddate;
         $coursedata->format = 'topics';
-        $coursedata->numsections = 1;
+        $coursedata->numsections = 0;
+        // Students of one class are not listed to another.
+        $coursedata->groupmode = SEPARATEGROUPS;
         $coursedata->visible = 1;
         $coursedata->summary = get_string('setup_course_summary', 'local_meetinghouse_transcript', $cohort->name);
         $coursedata->summaryformat = FORMAT_HTML;
@@ -231,9 +239,8 @@ class setup_helper {
      * @param object $data
      * @param object $cohort
      */
-    private static function add_attendance_activity(object $course, object $data, object $cohort): void {
-        global $DB, $CFG;
-        require_once($CFG->dirroot . '/course/modlib.php');
+    public static function add_attendance_activity(object $course, object $data, object $cohort): void {
+        global $DB;
 
         $module = $DB->get_record('modules', ['name' => 'mhattendance'], '*', MUST_EXIST);
 
@@ -262,10 +269,7 @@ class setup_helper {
         $moduleinfo->days_of_week = $daysofweek;
         $moduleinfo->grade = 100;
 
-        $defaults = [
-            1 => ['08:00', '09:30'], 2 => ['09:45', '11:15'], 3 => ['11:30', '13:00'],
-            4 => ['13:30', '15:00'], 5 => ['15:15', '16:45'], 6 => ['17:00', '18:30'],
-        ];
+        $defaults = self::SESSION_TIMES;
         for ($i = 1; $i <= $moduleinfo->sessions_per_day; $i++) {
             // The wizard form asks for three sessions' times and posts the rest blank; a blank time is a
             // session that ends at midnight and reads as overdue all day, so it takes the default.
@@ -275,12 +279,26 @@ class setup_helper {
             $moduleinfo->{"session_{$i}_end"} = $end !== '' ? $end : ($defaults[$i][1] ?? sprintf('%02d:00', 8 + $i));
         }
 
+        self::add_activity($moduleinfo, $course);
+    }
+
+    /**
+     * Add an activity to a course, all of it or nothing.
+     *
+     * @param object $moduleinfo as add_moduleinfo() takes it
+     * @param object $course
+     * @return int course module id
+     */
+    public static function add_activity(object $moduleinfo, object $course): int {
+        global $DB, $CFG;
+        require_once($CFG->dirroot . '/course/modlib.php');
+
         $outertransaction = $DB->is_transaction_started();
         try {
-            add_moduleinfo($moduleinfo, $course);
+            return (int) add_moduleinfo($moduleinfo, $course)->coursemodule;
         } catch (\Throwable $e) {
             // Moodle's add_moduleinfo() leaves its transaction open when it throws, and the caller reports a
-            // failed register as a course without one and carries on. So the half-made activity is
+            // failed activity as a course without one and carries on. So the half-made activity is
             // undone here, unless a caller's transaction is open: that one is the caller's to undo.
             if (!$outertransaction) {
                 $DB->force_transaction_rollback();

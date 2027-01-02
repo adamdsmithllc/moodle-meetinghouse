@@ -469,8 +469,10 @@ class cohort_analytics {
                 $type = 'academic';
             }
 
-            // Get groups in this course that contain cohort members.
-            $allgroups = groups_get_all_groups($cid);
+            // Get groups in this course that contain cohort members. Those of a transcript course list
+            // the classes a second time: the course is one row, for the whole program.
+            $recordgroups = transcript_course::record_groups((int) $cid);
+            $allgroups = array_diff_key(groups_get_all_groups($cid), $recordgroups);
             $coursegroups = [];
             $ungrouped = [];
 
@@ -535,7 +537,7 @@ class cohort_analytics {
 
                 $coursegroups[] = [
                     'id' => 0,
-                    'name' => get_string('ungrouped', 'local_meetinghouse_transcript'),
+                    'name' => get_string($recordgroups ? 'tcourse_wholeprogram' : 'ungrouped', 'local_meetinghouse_transcript'),
                     'member_count' => count($ungroupedids),
                     'avg_attendance' => !empty($attvals) ? round(array_sum($attvals) / count($attvals), 1) : null,
                     'avg_grade' => !empty($gradevals) ? round(array_sum($gradevals) / count($gradevals), 1) : null,
@@ -604,7 +606,8 @@ class cohort_analytics {
 
         // Attendance & behavior from hub data; the row of a course with a register shows that course's own.
         $hub = $sdata['hub'] ?? null;
-        if ($hub && $type === 'hub' && (int) $hub->course->id !== $courseid) {
+        $owncourse = $type === 'hub' || \mod_mhattendance\shared_register::serving_course($courseid);
+        if ($hub && $owncourse && (int) $hub->course->id !== $courseid) {
             $hub = (object) [
                 'attendance' => data_collector::get_course_attendance($courseid, $userid),
                 'behavior' => data_collector::get_course_behavior($courseid, $userid),
@@ -770,7 +773,7 @@ class cohort_analytics {
         $out->end_date = $daterow && $daterow->maxdate ? (int) $daterow->maxdate : null;
 
         $now = time();
-        $out->is_running = ($out->start_date && $out->end_date
+        $out->is_running = self::runs_today($registerids) || ($out->start_date && $out->end_date
             && $out->start_date <= $now && $out->end_date >= $now);
 
         // Summary across students.
@@ -854,7 +857,7 @@ class cohort_analytics {
 
         // The avg_grade figure: a released scheme total where a student has one; course-final grades, as percent,
         // for those without.
-        $schemetotals = exam_scheme_engine::latest_released_totals($members);
+        $schemetotals = exam_scheme_engine::latest_released_totals($members, $cohortid);
         $values = array_values($schemetotals);
         $others = array_values(array_diff($members, array_keys($schemetotals)));
         if ($others) {
@@ -906,11 +909,33 @@ class cohort_analytics {
             );
             $start = (int) ($r->mindate ?? 0);
             $end = (int) ($r->maxdate ?? 0);
-            if ($start > 0 && $end > 0 && $start <= $now && $end >= $now) {
+            if (self::runs_today($registerids) || ($start > 0 && $end > 0 && $start <= $now && $end >= $now)) {
                 $out[] = (int) $cohortid;
             }
         }
         return $out;
+    }
+
+    /**
+     * Whether one of these registers runs today, or a class on it does.
+     *
+     * The last end date among them does not say it: a register that a class has left is over, and one without an
+     * end date runs on.
+     *
+     * @param int[] $registerids
+     * @return bool
+     */
+    public static function runs_today(array $registerids): bool {
+        global $DB;
+        if (!$registerids) {
+            return false;
+        }
+        [$in, $params] = $DB->get_in_or_equal($registerids, SQL_PARAMS_NAMED, 'rto');
+        [$runningsql, $runningparams] = \mod_mhattendance\shared_register::running_sql(
+            'ca',
+            \local_meetinghouse_core\schedule_day::today()
+        );
+        return $DB->record_exists_sql("SELECT 1 FROM {mhattendance} ca WHERE ca.id $in AND $runningsql", $params + $runningparams);
     }
 
     /**
@@ -940,10 +965,10 @@ class cohort_analytics {
     }
 
     /**
-     * Map of [userid => class group name] for a cohort, taken from the
-     * groups of the cohort's attendance (hub) course - the same basis
-     * get_cohort_report_data uses. Students in no group are omitted;
-     * first group wins if a student is in several.
+     * Map of [userid => class group name] for a cohort. The cohort's transcript
+     * course has each student in the group of the class they are in now; for those it
+     * does not place, and a cohort without one, it is the first group of a course with a
+     * register. Students in no group are omitted.
      *
      * @param int $cohortid
      * @return array userid => group name
@@ -969,11 +994,17 @@ class cohort_analytics {
             $params
         );
         $out = [];
+        $own = transcript_course::id_for_cohort($cohortid);
+        $courseids = array_unique(array_merge($own ? [$own] : [], array_map('intval', $courseids)));
         foreach ($courseids as $cid) {
             if (!data_collector::course_has_module($cid, 'mhattendance')) {
                 continue;
             }
-            foreach (groups_get_all_groups($cid) as $g) {
+            $groups = groups_get_all_groups($cid);
+            if ($cid !== $own) {
+                $groups = array_diff_key($groups, transcript_course::record_groups($cid));
+            }
+            foreach ($groups as $g) {
                 foreach (groups_get_members($g->id, 'u.id') as $m) {
                     $uid = (int) $m->id;
                     if (isset($memberset[$uid]) && !isset($out[$uid])) {

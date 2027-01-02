@@ -76,7 +76,7 @@ foreach ($userids as $i => $userid) {
     if (
         $verifycode !== '' && !$DB->record_exists(
             'local_meetinghouse_transcript_issues',
-            ['verifycode' => $verifycode, 'userid' => (int) $userid]
+            ['verifycode' => $verifycode, 'userid' => (int) $userid, 'supersededat' => null]
         )
     ) {
         $verifycode = '';
@@ -213,6 +213,18 @@ foreach ($userids as $i => $userid) {
         $ctx['final_program_grade'] = max(0, round($avg - $deduction, 1));
         $ctx['final_program_deduction'] = $deduction;
     }
+
+    // Exams that count as zero, as the PDF states them.
+    $ctx['integrity'] = array_map(fn($flag) => [
+        'exam' => format_string(trim($flag->level . ' ' . $flag->examname)),
+        'line' => get_string('es_int_pdfline', 'local_meetinghouse_transcript', (object) [
+            'score' => format_float((float) $flag->score, 2, true, true),
+            'max' => format_float((float) $flag->maxscore, 2, true, true),
+            'date' => userdate((int) $flag->timeflagged, get_string('strftimedate', 'langconfig')),
+        ]),
+        'finding' => (string) $flag->flagnote,
+    ], $has('final_grade') ? ($data['exam_scheme_total']->integrity ?? []) : []);
+    $ctx['show_integrity'] = !empty($ctx['integrity']);
 
     // End level.
     $ctx['show_end_level'] = $has('end_level_cefr') || $has('end_level_gse');

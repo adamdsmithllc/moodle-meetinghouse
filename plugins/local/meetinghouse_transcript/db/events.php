@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Core deletions that this plugin's rows point at.
+ * Core deletions that this plugin's rows point at, and changes a transcript course follows.
  *
  * @package    local_meetinghouse_transcript
  * @copyright  2026 Adam D. Smith, LLC (New England Language Training)
@@ -36,5 +36,29 @@ $observers = [
     [
         'eventname' => '\\core\\event\\course_deleted',
         'callback'  => '\\local_meetinghouse_transcript\\observer::course_deleted',
+    ],
+    [
+        'eventname' => '\\core\\event\\group_member_added',
+        'callback'  => '\\local_meetinghouse_transcript\\observer::group_member_added',
+    ],
+    [
+        'eventname' => '\\core\\event\\group_member_removed',
+        'callback'  => '\\local_meetinghouse_transcript\\observer::group_member_removed',
+    ],
+    [
+        'eventname' => '\\core\\event\\user_enrolment_created',
+        'callback'  => '\\local_meetinghouse_transcript\\observer::user_enrolment_created',
+    ],
+    [
+        'eventname' => '\\core\\event\\user_enrolment_updated',
+        'callback'  => '\\local_meetinghouse_transcript\\observer::user_enrolment_updated',
+    ],
+    [
+        'eventname' => '\\core\\event\\role_assigned',
+        'callback'  => '\\local_meetinghouse_transcript\\observer::role_changed',
+    ],
+    [
+        'eventname' => '\\core\\event\\role_unassigned',
+        'callback'  => '\\local_meetinghouse_transcript\\observer::role_changed',
     ],
 ];

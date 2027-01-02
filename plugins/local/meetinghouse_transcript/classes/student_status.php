@@ -148,7 +148,8 @@ class student_status {
 
     /**
      * Members a cohort's figures should count: not dismissed from it, not suspended, and not set to Former
-     * Student in every class course they joined. The completed role does not count as leaving here, or a cohort
+     * Student in every class course they joined: one with a register, or with a class whose marks go to the
+     * program's. The completed role does not count as leaving here, or a cohort
      * that finished its last level would empty out of the dashboard and outcomes at closeout. The cohort-synced
      * Transcript course and the placement course are not class courses: nobody can leave the first as Former,
      * and the second has no register.
@@ -178,7 +179,11 @@ class student_status {
                    JOIN {enrol} e ON e.id = ue.enrolid
                   WHERE ue.userid $uin
                     AND e.enrol <> 'cohort'
-                    AND EXISTS (SELECT 1 FROM {mhattendance} a WHERE a.course = e.courseid)
+                    AND (EXISTS (SELECT 1 FROM {mhattendance} a WHERE a.course = e.courseid)
+                         OR EXISTS (SELECT 1
+                                      FROM {local_meetinghouse_transcript_course_classes} l
+                                      JOIN {groups} g ON g.id = l.classgroupid
+                                     WHERE g.courseid = e.courseid))
                GROUP BY ue.userid
                  HAVING MIN(ue.status) = " . ENROL_USER_SUSPENDED,
                 $params

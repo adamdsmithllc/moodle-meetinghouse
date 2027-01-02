@@ -166,3 +166,131 @@ body.dir-rtl.path-local-meetinghouse_transcript .local-transcript-view table .te
     content: "/";
     padding: 0 0.5rem;
 }
+
+/* Class ratings and notes. */
+.local-meetinghouse-transcript-class-ratings .mh-crate-teacher {
+    min-width: 16rem;
+}
+.local-meetinghouse-transcript-class-ratings .mh-crate-text {
+    white-space: pre-line;
+}
+.local-meetinghouse-transcript-report-notes .mh-crnote-stands {
+    white-space: pre-line;
+}
+.local-meetinghouse-transcript-class-rating-requests .mh-crate-programs {
+    max-height: 18rem;
+    overflow-y: auto;
+}
+.local-meetinghouse-transcript-class-rating-labels .mh-crate-order {
+    width: 5rem;
+}
+.local-meetinghouse-transcript-class-rating-labels .mh-crate-words {
+    min-width: 18rem;
+}
+
+
+/* Rating scales: one table of bands on a wide screen, one block for each
+   descriptor on a phone, where the band is named in the block. */
+.local-meetinghouse-transcript-rscale .mh-rscale-table {
+    table-layout: fixed;
+}
+
+.local-meetinghouse-transcript-rscale .mh-rscale-table th[scope="col"] {
+    vertical-align: bottom;
+}
+
+.local-meetinghouse-transcript-rscale .mh-rscale-score {
+    display: block;
+    font-size: 1.5rem;
+    line-height: 1.1;
+}
+
+.local-meetinghouse-transcript-rscale .mh-rscale-about {
+    display: block;
+    font-size: 0.875em;
+    font-weight: normal;
+}
+
+.local-meetinghouse-transcript-rscale .mh-rscale-band,
+.local-meetinghouse-transcript-rscale .mh-rscale-printed {
+    display: none;
+}
+
+.local-meetinghouse-transcript-rscale .mh-rscale-cells {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 0.5rem;
+}
+
+.local-meetinghouse-transcript-rscale .mh-rscale-short {
+    width: 6rem;
+}
+
+.local-meetinghouse-transcript-rscale .mh-rscale-filter {
+    max-width: 20rem;
+}
+
+@media screen and (max-width: 991.98px) {
+    .local-meetinghouse-transcript-rscale .mh-rscale-table,
+    .local-meetinghouse-transcript-rscale .mh-rscale-table tbody,
+    .local-meetinghouse-transcript-rscale .mh-rscale-table tr,
+    .local-meetinghouse-transcript-rscale .mh-rscale-table th,
+    .local-meetinghouse-transcript-rscale .mh-rscale-table td {
+        display: block;
+    }
+
+    .local-meetinghouse-transcript-rscale .mh-rscale-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .local-meetinghouse-transcript-rscale .mh-rscale-table tr {
+        margin-bottom: 1.25rem;
+    }
+
+    .local-meetinghouse-transcript-rscale .mh-rscale-table th[scope="row"] {
+        font-size: 1.125rem;
+    }
+
+    .local-meetinghouse-transcript-rscale .mh-rscale-band {
+        display: block;
+        font-weight: bold;
+    }
+}
+
+@media print {
+    /* The site header is not printed, so its room is not needed. */
+    #page-local-meetinghouse_transcript-scales #page,
+    #page-local-meetinghouse_transcript-scales #page-content,
+    #page-local-meetinghouse_transcript-scales #topofscroll {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+    }
+
+    .local-meetinghouse-transcript-rscale .mh-rscale-table {
+        break-inside: auto;
+        font-size: 9pt;
+    }
+
+    .local-meetinghouse-transcript-rscale .mh-rscale-table tr,
+    .local-meetinghouse-transcript-rscale li {
+        break-inside: avoid;
+    }
+
+    .local-meetinghouse-transcript-rscale h4 {
+        break-after: avoid;
+    }
+
+    .local-meetinghouse-transcript-rscale .mh-rscale-printed {
+        display: block;
+    }
+}
+
+
+/* Notes staff typed keep their line breaks. */
+.path-local-meetinghouse_transcript .text-prewrap {
+    white-space: pre-wrap;
+}

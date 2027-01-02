@@ -271,7 +271,11 @@ class class_progress_page implements \renderable, \templatable {
             'placed' => $s->placed ? format_string($s->placed->course) : '-',
             'match' => self::match($s->match),
             'now' => $s->now ? format_string($s->now->course) : '-',
-            'results' => array_values(array_map(fn($pct) => $this->result($pct), $s->pct)),
+            'results' => array_values(array_map(
+                fn($pct, $id) => $this->result($pct, isset($s->flagged[$id])),
+                $s->pct,
+                array_keys($s->pct)
+            )),
             'total' => self::number($s->total, 2),
             'average' => self::number($s->average, 2),
             'vsstart' => self::signed($s->vsstart),
@@ -306,7 +310,7 @@ class class_progress_page implements \renderable, \templatable {
         foreach ($r->exams as $id => $e) {
             $p = $s->papers[$id];
             $exams[] = self::exam($e) + [
-                'result' => $this->result($s->pct[$id]),
+                'result' => $this->result($s->pct[$id], isset($s->flagged[$id])),
                 'class' => self::figure($r->papers[$id]->class, true),
                 'samestart' => self::figure($p->samestart, true, true),
                 'diff' => self::signed($p->diff),
@@ -555,10 +559,11 @@ class class_progress_page implements \renderable, \templatable {
      * A student's result, marked when it is at risk.
      *
      * @param float|null $pct
-     * @return array value, low
+     * @param bool $flagged Under an academic integrity flag
+     * @return array value, low, flagged
      */
-    private function result(?float $pct): array {
-        return ['value' => self::number($pct, 1), 'low' => $pct !== null && $pct < $this->risk];
+    private function result(?float $pct, bool $flagged): array {
+        return ['value' => self::number($pct, 1), 'low' => $pct !== null && $pct < $this->risk, 'flagged' => $flagged];
     }
 
     /**

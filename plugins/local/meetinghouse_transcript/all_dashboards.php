@@ -96,6 +96,7 @@ if (empty($cohorts)) {
 
 // Per-cohort quick metadata (student count, running status).
 $now = time();
+$running = \mod_mhattendance\api::get_active_cohorts();
 $rows = [];
 foreach ($cohorts as $c) {
     $row = new \stdClass();
@@ -118,7 +119,8 @@ foreach ($cohorts as $c) {
     );
     $row->start_date = $dates && $dates->mindate ? (int) $dates->mindate : null;
     $row->end_date = $dates && $dates->maxdate ? (int) $dates->maxdate : null;
-    $row->is_running = ($row->start_date && $row->end_date
+    // A class can run on after the last of those dates, when its register has none.
+    $row->is_running = isset($running[$c->id]) || ($row->start_date && $row->end_date
         && $row->start_date <= $now && $row->end_date >= $now);
 
     if ($scope === 'running' && !$row->is_running) {

@@ -22,6 +22,7 @@ use local_meetinghouse_transcript\class_move_engine;
 use local_meetinghouse_transcript\promotion_engine;
 use local_meetinghouse_transcript\school_scope;
 use local_meetinghouse_transcript\student_status;
+use local_meetinghouse_transcript\transcript_course;
 use stdClass;
 
 /**
@@ -437,14 +438,27 @@ class current_courses {
 
         foreach ($classes as $class) {
             $class->registercmid = 0;
+            $class->registergroupid = $class->groupid;
             $class->schemeids = [];
             $class->owncohorts = [];
+        }
+        $links = $DB->get_records_list(
+            'local_meetinghouse_transcript_course_classes',
+            'classgroupid',
+            array_keys($classes),
+            '',
+            'classgroupid, cohortid, groupid, courseid'
+        );
+        foreach ($links as $gid => $link) {
+            // A class with no register of its own is on its program's.
+            $classes[$gid]->attendanceid = $classes[$gid]->attendanceid
+                ?: transcript_course::register_id((int) $link->cohortid);
         }
         $registers = array_filter(array_map(fn($class) => $class->attendanceid, $classes));
         if ($registers) {
             [$ain, $params] = $DB->get_in_or_equal(array_values($registers), SQL_PARAMS_NAMED, 'cca');
             $rows = $DB->get_records_sql(
-                "SELECT a.id, a.cohortid, cm.id AS cmid
+                "SELECT a.id, a.course, a.cohortid, cm.id AS cmid
                    FROM {mhattendance} a
                    JOIN {course_modules} cm ON cm.instance = a.id AND cm.deletioninprogress = 0
                    JOIN {modules} m ON m.id = cm.module AND m.name = 'mhattendance'
@@ -454,7 +468,11 @@ class current_courses {
             foreach ($registers as $gid => $attendanceid) {
                 if (isset($rows[$attendanceid])) {
                     $classes[$gid]->registercmid = (int) $rows[$attendanceid]->cmid;
+                    $classes[$gid]->registergroupid = (int) $gid;
                     $classes[$gid]->owncohorts[] = (int) $rows[$attendanceid]->cohortid;
+                    if ((int) $rows[$attendanceid]->course === (int) ($links[$gid]->courseid ?? 0)) {
+                        $classes[$gid]->registergroupid = (int) $links[$gid]->groupid;
+                    }
                 }
             }
         }

@@ -24,6 +24,7 @@
 
 namespace local_meetinghouse_transcript\form;
 
+use local_meetinghouse_transcript\exam_integrity;
 use local_meetinghouse_transcript\exam_makeup_manager;
 use local_meetinghouse_transcript\exam_schedule_engine;
 
@@ -71,8 +72,8 @@ class exam_makeup_form extends \moodleform {
                     $detail[] = $student->attempts
                         ? $str('makeup_attempts', $student->attempts) : $str('makeup_noattempt');
                 }
-                if ($student->score !== null) {
-                    $detail[] = $str('makeup_score', format_float($student->score, 2, true, true));
+                if ($student->grade) {
+                    $detail[] = $str('makeup_score', exam_integrity::score_html($student->grade));
                 }
                 $label = s(fullname($student)) . ($detail ? ' (' . implode(', ', $detail) . ')' : '');
                 $boxes[] = $mform->createElement('advcheckbox', $userid, '', $label);

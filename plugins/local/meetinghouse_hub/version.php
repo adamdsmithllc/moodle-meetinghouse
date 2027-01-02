@@ -30,8 +30,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_meetinghouse_hub';
-$plugin->version   = 2026120900;
-$plugin->release   = '1.1.0';
+$plugin->version   = 2027010270;
+$plugin->release   = '1.2.0';
 $plugin->requires  = 2026100500; // Moodle 5.3.
 $plugin->supported = [503, 503];
 $plugin->maturity  = MATURITY_STABLE;

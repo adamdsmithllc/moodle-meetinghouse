@@ -18,6 +18,10 @@
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="docname" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="The name on the document; empty when it has none, null before 2026122801."/>
         <FIELD NAME="docissuer" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="The institution on the document; null before 2026122801."/>
+        <FIELD NAME="tenantid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="The school the document belongs to; 0 for none, null until worked out"/>
+        <FIELD NAME="coursesjson" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="The courses it was limited to; an empty list for all, null before 2027010240"/>
+        <FIELD NAME="supersededat" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="When a new document took its place; null while it stands"/>
+        <FIELD NAME="reissueof" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="The issue whose place this one took"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -26,6 +30,25 @@
         <INDEX NAME="ix_studentid" UNIQUE="false" FIELDS="studentid"/>
         <INDEX NAME="ix_verifycode" UNIQUE="true" FIELDS="verifycode"/>
         <INDEX NAME="ix_groupid" UNIQUE="false" FIELDS="groupid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_reissues" COMMENT="Who gave an issued document again or replaced it, when, and why">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="issueid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="newissueid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="The document that took its place; null when the same one was given again"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="The student"/>
+        <FIELD NAME="reason" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="doneby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_issue" TYPE="foreign" FIELDS="issueid" REFTABLE="local_meetinghouse_transcript_issues" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_userid" UNIQUE="false" FIELDS="userid"/>
       </INDEXES>
     </TABLE>
 
@@ -63,6 +86,7 @@
         <FIELD NAME="active" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="readyscales" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="1 = the ready-made rating scales stand in where the school has none of its own"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -290,6 +314,144 @@
       </KEYS>
     </TABLE>
 
+    <TABLE NAME="local_meetinghouse_transcript_class_rating_labels" COMMENT="The ratings a teacher chooses from: one scale per school, and one for the schools without their own">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="tenantid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The school, 0 for every school without a scale of its own"/>
+        <FIELD NAME="label" TYPE="char" LENGTH="200" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="color" TYPE="char" LENGTH="6" NOTNULL="false" SEQUENCE="false" COMMENT="Six hex digits, null for none"/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="offered" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="0 when only students rated before still have it"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_tenant" UNIQUE="false" FIELDS="tenantid, sortorder"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_class_ratings" COMMENT="A teacher's rating of one student in one class, and a note, for the client report">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="The class group"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="The student"/>
+        <FIELD NAME="teacherid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="The teacher, null once their data was deleted"/>
+        <FIELD NAME="labelid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="The rating, null when only a note was written"/>
+        <FIELD NAME="note" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="fk_teacherid" TYPE="foreign" FIELDS="teacherid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="fk_labelid" TYPE="foreign" FIELDS="labelid" REFTABLE="local_meetinghouse_transcript_class_rating_labels" REFFIELDS="id"/>
+        <KEY NAME="uq_group_user_teacher" TYPE="unique" FIELDS="groupid, userid, teacherid"/>
+      </KEYS>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_class_rating_requests" COMMENT="The office asks a class's teachers for ratings: one row per class and request, open until timeclosed is set">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="The class group"/>
+        <FIELD NAME="cohortid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="The class's program, which decides the school"/>
+        <FIELD NAME="requestedby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timedue" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Midnight of the last day, 0 for no date"/>
+        <FIELD NAME="note" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timeclosed" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 while open"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_requestedby" TYPE="foreign" FIELDS="requestedby" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_group" UNIQUE="false" FIELDS="groupid, timeclosed"/>
+        <INDEX NAME="ix_cohort" UNIQUE="false" FIELDS="cohortid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_class_rating_answers" COMMENT="A teacher said they have finished with a class rating request">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="requestid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="teacherid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_teacherid" TYPE="foreign" FIELDS="teacherid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="uq_request_teacher" TYPE="unique" FIELDS="requestid, teacherid"/>
+      </KEYS>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_report_notes" COMMENT="The office's own notes in the client report: one about attendance for each program, and one for each class">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="cohortid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The class group, 0 for the attendance note"/>
+        <FIELD NAME="note" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="usermodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_usermodified" TYPE="foreign" FIELDS="usermodified" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="uq_cohort_group" TYPE="unique" FIELDS="cohortid, groupid"/>
+      </KEYS>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_course_classes" COMMENT="Which class group of a transcript course stands for which class of the program">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="The transcript course"/>
+        <FIELD NAME="cohortid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="The group in the transcript course"/>
+        <FIELD NAME="classgroupid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="The class group in the course the class studies in"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="uq_class" TYPE="unique" FIELDS="classgroupid, courseid"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_group" UNIQUE="false" FIELDS="groupid"/>
+        <INDEX NAME="ix_cohort" UNIQUE="false" FIELDS="cohortid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_courses" COMMENT="The one transcript course of each program">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="cohortid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="surveysectionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The section for surveys about teachers"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="uq_cohort" TYPE="unique" FIELDS="cohortid"/>
+        <KEY NAME="uq_course" TYPE="unique" FIELDS="courseid"/>
+      </KEYS>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_course_groups" COMMENT="The class groups of a transcript course that the program keeps, each with its section">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="sectionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="uq_group" TYPE="unique" FIELDS="groupid"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_course" UNIQUE="false" FIELDS="courseid"/>
+      </INDEXES>
+    </TABLE>
+
     <TABLE NAME="local_meetinghouse_transcript_exam_schemes" COMMENT="Exam scheme: list of exams + weights. Group assignments are in local_meetinghouse_transcript_exam_scheme_groups">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
@@ -357,6 +519,11 @@
         <FIELD NAME="timegraded" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="locked" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 once cell is locked; 30-min grace handled in code"/>
         <FIELD NAME="lockedat" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="source" TYPE="char" LENGTH="10" NOTNULL="true" DEFAULT="typed" SEQUENCE="false" COMMENT="typed|parts|carried: who the score comes from"/>
+        <FIELD NAME="flagged" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 when the score counts as zero for an integrity breach"/>
+        <FIELD NAME="flaggedby" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timeflagged" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="flagnote" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
       </FIELDS>
@@ -521,6 +688,21 @@
         <KEY NAME="fk_sitting" TYPE="foreign" FIELDS="sittingid" REFTABLE="local_meetinghouse_transcript_exam_sittings" REFFIELDS="id"/>
         <KEY NAME="fk_user" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
         <KEY NAME="uq_sitting_user_role" TYPE="unique" FIELDS="sittingid, userid, role"/>
+      </KEYS>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_preview_locks" COMMENT="Rights the exam preview lock took from a role at an exam quiz">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="cmid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="course_modules.id of the exam quiz"/>
+        <FIELD NAME="roleid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="capability" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="permissionbefore" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="the override that stood there, null for none; put back when the lock comes off"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="uq_cm_role_cap" TYPE="unique" FIELDS="cmid, roleid, capability"/>
       </KEYS>
     </TABLE>
 
@@ -753,6 +935,45 @@
       <INDEXES>
         <INDEX NAME="ix_examid" UNIQUE="false" FIELDS="examid"/>
         <INDEX NAME="ix_user_time" UNIQUE="false" FIELDS="userid, timecreated"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_scales" COMMENT="Rating scales: one row per school, skill and level">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="tenantid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The school; 0 = the ready-made set of the plugin"/>
+        <FIELD NAME="skill" TYPE="char" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="speaking, writing"/>
+        <FIELD NAME="scalelevel" TYPE="char" LENGTH="50" NOTNULL="true" SEQUENCE="false" COMMENT="A CEFR level or the school's own name for a level"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_tenant" UNIQUE="false" FIELDS="tenantid, skill"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_meetinghouse_transcript_scale_versions" COMMENT="Versions of each rating scale; a published one is never changed">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="scaleid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="version" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Counted from 1 as versions are published; 0 = draft"/>
+        <FIELD NAME="content" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="JSON: bands, criteria, descriptors, rules, conditions for a 0"/>
+        <FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 = the plugin itself"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="publishedby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timepublished" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 = draft"/>
+        <FIELD NAME="timeended" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="When a newer version replaced it or it was taken out of use; 0 = in use"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_scale" TYPE="foreign" FIELDS="scaleid" REFTABLE="local_meetinghouse_transcript_scales" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="ix_createdby" UNIQUE="false" FIELDS="createdby"/>
+        <INDEX NAME="ix_publishedby" UNIQUE="false" FIELDS="publishedby"/>
       </INDEXES>
     </TABLE>
 

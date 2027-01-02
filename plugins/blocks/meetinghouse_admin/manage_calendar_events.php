@@ -17,18 +17,19 @@
 /**
  * Manage cohort vacations, holidays, and canceled classes.
  *
- * Creates calendar events for the chosen cohort's classes, on every course
- * where it has an mhattendance instance. Events are name-prefixed (Holiday:,
- * Vacation:, Canceled:) which is what mod_mhattendance recognises
- * when it skips days from the attendance audit and denominator.
+ * Enters a holiday, a break or a canceled day for a school, a program or one
+ * class. \block_meetinghouse_admin\local\holidays keeps a calendar event on
+ * every class it is for, and mod_mhattendance leaves those days out of its
+ * audits and figures.
  *
  * @package    block_meetinghouse_admin
  * @copyright  2026 Adam D. Smith, LLC (New England Language Training)
  * @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
  */
 
+use block_meetinghouse_admin\local\holidays;
+
 require_once(__DIR__ . '/../../config.php');
-require_once($CFG->dirroot . '/calendar/lib.php');
 
 require_login();
 require_capability('moodle/site:config', context_system::instance());
@@ -43,44 +44,44 @@ $PAGE->set_pagelayout('admin');
 $PAGE->set_title(get_string('manage_calendar_events', 'block_meetinghouse_admin'));
 $PAGE->set_heading(get_string('manage_calendar_events', 'block_meetinghouse_admin'));
 
-$messages = [];
-
 // Process actions.
 
-if ($action === 'add' && confirm_sesskey()) {
-    $cohortid = required_param('newcohortid', PARAM_INT);
-    $type     = required_param('type', PARAM_ALPHA);
-    $name     = trim(optional_param('name', '', PARAM_TEXT));
+if ($action === 'add' && data_submitted()) {
+    require_sesskey();
+    $type = required_param('type', PARAM_ALPHA);
+    $name = trim(optional_param('name', '', PARAM_TEXT));
     // The picked days arrive as dates and become midnights here, in the
     // admin's Moodle timezone. A timestamp built by the browser is midnight
     // in the browser's zone, which falls on the day before for a browser to
     // the east of that timezone, and the attendance audit then skips the
     // wrong day.
-    $startts  = block_meetinghouse_admin_holidays_day(required_param('startdate', PARAM_ALPHANUMEXT));
-    $endts    = block_meetinghouse_admin_holidays_day(required_param('enddate', PARAM_ALPHANUMEXT));
+    $startts = block_meetinghouse_admin_holidays_day(required_param('startdate', PARAM_ALPHANUMEXT));
+    $endts   = block_meetinghouse_admin_holidays_day(required_param('enddate', PARAM_ALPHANUMEXT));
 
     if ($startts === null || $endts === null) {
-        $messages = [['type' => 'error', 'text' => get_string('cal_err_baddate', 'block_meetinghouse_admin')]];
+        $result = (object) ['error' => get_string('cal_err_baddate', 'block_meetinghouse_admin')];
     } else {
-        $messages = block_meetinghouse_admin_holidays_add($cohortid, $type, $name, $startts, $endts);
+        $result = holidays::add(required_param('target', PARAM_ALPHANUMEXT), $type, $name, $startts, $endts);
     }
 
-    // Carry the filter forward so the user lands on the same cohort.
+    // Carry the filter forward so the user lands on the same list.
     redirect(
-        new moodle_url($baseurl, ['cohortid' => $cohortid]),
-        $messages[0]['text'] ?? '',
+        new moodle_url($baseurl, $cohortfilter ? ['cohortid' => $cohortfilter] : []),
+        $result->error !== '' ? $result->error : get_string(
+            'cal_added',
+            'block_meetinghouse_admin',
+            (object) ['count' => $result->courses, 'name' => s($result->label)]
+        ),
         null,
-        ($messages[0]['type'] ?? 'info') === 'error'
-            ? \core\output\notification::NOTIFY_ERROR
-        : \core\output\notification::NOTIFY_SUCCESS
+        $result->error !== '' ? \core\output\notification::NOTIFY_ERROR : \core\output\notification::NOTIFY_SUCCESS
     );
 }
 
-if ($action === 'delete' && confirm_sesskey()) {
-    $batchid = required_param('batchid', PARAM_INT);
-    block_meetinghouse_admin_holidays_delete($batchid);
+if ($action === 'delete' && data_submitted()) {
+    require_sesskey();
+    holidays::delete(required_param('batchid', PARAM_INT));
     redirect(
-        new moodle_url($baseurl, ['cohortid' => $cohortfilter]),
+        new moodle_url($baseurl, $cohortfilter ? ['cohortid' => $cohortfilter] : []),
         get_string('cal_deleted', 'block_meetinghouse_admin'),
         null,
         \core\output\notification::NOTIFY_SUCCESS
@@ -97,7 +98,7 @@ echo html_writer::tag(
     ['class' => 'text-muted']
 );
 
-$cohorts = block_meetinghouse_admin_holidays_get_cohorts();
+$cohorts = holidays::programs();
 
 if (empty($cohorts)) {
     echo $OUTPUT->notification(
@@ -138,24 +139,29 @@ echo html_writer::empty_tag(
 
 echo html_writer::start_div('row g-3');
 
-// Cohort selector.
+if ($cohortfilter) {
+    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'cohortid', 'value' => $cohortfilter]);
+}
+
+// Whom it is for: a school, a program or one class, in one list that can be searched.
 echo html_writer::start_div('col-md-6');
 echo html_writer::tag(
     'label',
-    get_string('cal_cohort', 'block_meetinghouse_admin'),
-    ['for' => 'newcohortid', 'class' => 'form-label']
+    get_string('cal_for', 'block_meetinghouse_admin'),
+    ['for' => 'caltarget', 'class' => 'form-label']
 );
-$cohortopts = ['' => get_string('choosedots')];
-foreach ($cohorts as $c) {
-    $cohortopts[$c->id] = format_string($c->name);
-}
+$targets = holidays::targets();
+$preset = 'program-' . $cohortfilter;
 echo html_writer::select(
-    $cohortopts,
-    'newcohortid',
-    $cohortfilter ?: '',
+    ['' => get_string('choosedots')] + $targets,
+    'target',
+    isset($targets[$preset]) ? $preset : '',
     false,
-    ['id' => 'newcohortid', 'class' => 'form-select', 'required' => 'required']
+    ['id' => 'caltarget', 'class' => 'form-select', 'required' => 'required']
 );
+$PAGE->requires->js_call_amd('core/form-autocomplete', 'enhance', [
+    '#caltarget', false, '', get_string('cal_for_search', 'block_meetinghouse_admin'),
+]);
 echo html_writer::end_div();
 
 // Type selector.
@@ -305,7 +311,7 @@ echo html_writer::tag(
 );
 echo html_writer::end_tag('form');
 
-$batches = block_meetinghouse_admin_holidays_list($cohortfilter);
+$batches = holidays::entries($cohortfilter);
 
 if (empty($batches)) {
     echo html_writer::tag(
@@ -320,7 +326,7 @@ if (empty($batches)) {
     );
     echo html_writer::start_tag('thead');
     echo html_writer::start_tag('tr');
-    echo html_writer::tag('th', get_string('cal_col_cohort', 'block_meetinghouse_admin'));
+    echo html_writer::tag('th', get_string('cal_for', 'block_meetinghouse_admin'));
     echo html_writer::tag('th', get_string('cal_col_type', 'block_meetinghouse_admin'));
     echo html_writer::tag('th', get_string('cal_col_name', 'block_meetinghouse_admin'));
     echo html_writer::tag('th', get_string('cal_col_dates', 'block_meetinghouse_admin'));
@@ -347,24 +353,23 @@ if (empty($batches)) {
         $typebadge = block_meetinghouse_admin_holidays_type_badge($b->type);
         $coursecount = (int) $b->coursecount;
 
-        $deleteurl = new moodle_url($baseurl, [
-            'action'   => 'delete',
-            'batchid'  => $b->id,
-            'cohortid' => $cohortfilter,
-            'sesskey'  => sesskey(),
-        ]);
-        $deletebtn = html_writer::link(
-            $deleteurl,
-            get_string('delete'),
-            [
+        $deletebtn = html_writer::tag(
+            'form',
+            html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()])
+            . html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'delete'])
+            . html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'batchid', 'value' => $b->id])
+            . html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'cohortid', 'value' => $cohortfilter])
+            . html_writer::tag('button', get_string('delete'), [
+                'type' => 'submit',
                 'class' => 'btn btn-sm btn-outline-danger',
             ] + \local_meetinghouse_core\confirm_modal::attributes(
                 get_string('cal_confirm_delete', 'block_meetinghouse_admin')
-            )
+            )),
+            ['method' => 'post', 'action' => $baseurl->out(false)]
         );
 
         echo html_writer::start_tag('tr');
-        echo html_writer::tag('td', format_string($b->cohortname));
+        echo html_writer::tag('td', $b->label);
         echo html_writer::tag('td', $typebadge);
         echo html_writer::tag('td', s($b->name) ?: html_writer::tag(
             'em',
@@ -397,91 +402,6 @@ echo $OUTPUT->footer();
 // Helpers.
 
 /**
- * Cohorts that have at least one mhattendance instance.
- *
- * @return \stdClass[] each with id and name, alphabetised by name.
- */
-function block_meetinghouse_admin_holidays_get_cohorts(): array {
-    global $DB;
-    $dbman = $DB->get_manager();
-    if (!$dbman->table_exists('mhattendance')) {
-        return [];
-    }
-    return $DB->get_records_sql(
-        "SELECT DISTINCT c.id, c.name
-           FROM {cohort} c
-           JOIN {cohort_members} cm ON cm.cohortid = c.id
-           JOIN {user_enrolments} ue ON ue.userid = cm.userid
-           JOIN {enrol} e ON e.id = ue.enrolid
-           JOIN {mhattendance} ca ON ca.course = e.courseid
-       ORDER BY c.name ASC"
-    );
-}
-
-/**
- * Distinct courses where the cohort has mhattendance instances and
- * has members enrolled. These are the courses we attach calendar events
- * to so the audit on each one skips the date.
- *
- * @param int $cohortid
- * @return int[] List of course ids.
- */
-function block_meetinghouse_admin_holidays_courses_for_cohort(int $cohortid): array {
-    global $DB;
-    return $DB->get_fieldset_sql(
-        "SELECT DISTINCT ca.course
-           FROM {mhattendance} ca
-           JOIN {enrol} e ON e.courseid = ca.course
-           JOIN {user_enrolments} ue ON ue.enrolid = e.id
-           JOIN {cohort_members} cm ON cm.userid = ue.userid
-          WHERE cm.cohortid = :cid",
-        ['cid' => $cohortid]
-    );
-}
-
-/**
- * The classes in one course that a cohort's holiday belongs to. Another cohort's class on a shared
- * course keeps its day, so the event goes on the group, not the course. Beyond the register's named
- * cohort, a class counts only when most of it sits in the cohort: Promote keeps a student in the old
- * cohort, and one such student must not cancel a day for the next level's class.
- *
- * @param int $courseid
- * @param int $cohortid
- * @return int[] Group ids; a single 0 when a whole-course register means the course itself is the class.
- */
-function block_meetinghouse_admin_holidays_groups_for_course(int $courseid, int $cohortid): array {
-    global $DB;
-    $groupids = array_map('intval', $DB->get_fieldset_sql(
-        "SELECT DISTINCT ca.groupid
-           FROM {mhattendance} ca
-          WHERE ca.course = :course
-            AND (ca.cohortid = :cid
-                 OR 2 * (SELECT COUNT(1)
-                           FROM {groups_members} gm
-                           JOIN {cohort_members} cm ON cm.userid = gm.userid
-                          WHERE gm.groupid = ca.groupid AND cm.cohortid = :cid2)
-                    > (SELECT COUNT(1) FROM {groups_members} gm2 WHERE gm2.groupid = ca.groupid))",
-        ['course' => $courseid, 'cid' => $cohortid, 'cid2' => $cohortid]
-    ));
-    return in_array(0, $groupids, true) ? [0] : $groupids;
-}
-
-/**
- * Bring the gradebook in line after a holiday changes which days count.
- *
- * @param int[] $courseids
- */
-function block_meetinghouse_admin_holidays_regrade(array $courseids): void {
-    global $DB, $CFG;
-    require_once($CFG->dirroot . '/mod/mhattendance/lib.php');
-    foreach (array_unique($courseids) as $courseid) {
-        foreach ($DB->get_records('mhattendance', ['course' => $courseid]) as $instance) {
-            mhattendance_update_grades($instance);
-        }
-    }
-}
-
-/**
  * Midnight that starts a day picked on the form, in the user's Moodle timezone.
  *
  * @param string $date the date input's value, YYYY-MM-DD
@@ -492,173 +412,6 @@ function block_meetinghouse_admin_holidays_day(string $date): ?int {
         return null;
     }
     return make_timestamp((int) $m[1], (int) $m[2], (int) $m[3]);
-}
-
-/**
- * Add a holiday/vacation/canceled batch.
- *
- * @param int $cohortid Cohort id
- * @param string $type holiday, vacation or canceled
- * @param string $name Event name
- * @param int $startts First day
- * @param int $endts Last day
- * @return array messages
- */
-function block_meetinghouse_admin_holidays_add(
-    int $cohortid,
-    string $type,
-    string $name,
-    int $startts,
-    int $endts
-): array {
-    global $DB, $USER, $CFG;
-    require_once($CFG->dirroot . '/calendar/lib.php');
-
-    $type = strtolower(trim($type));
-    if (!in_array($type, ['holiday', 'vacation', 'canceled'], true)) {
-        return [['type' => 'error', 'text' => get_string('cal_err_type', 'block_meetinghouse_admin')]];
-    }
-
-    if (!$DB->record_exists('cohort', ['id' => $cohortid])) {
-        return [['type' => 'error', 'text' => get_string('cal_err_cohort', 'block_meetinghouse_admin')]];
-    }
-
-    $startts = usergetmidnight($startts);
-    $endts   = usergetmidnight($endts);
-    // An end before the start is a mistyped range; saving a guess at it
-    // would cancel a day nobody chose.
-    if ($endts < $startts) {
-        return [['type' => 'error', 'text' => get_string('cal_err_dates', 'block_meetinghouse_admin')]];
-    }
-    // Duration covers from startts midnight to endts midnight + ~24h - 1s,
-    // so a single-day event has duration 86399.
-    $duration = ($endts - $startts) + DAYSECS - 1;
-
-    $courses = block_meetinghouse_admin_holidays_courses_for_cohort($cohortid);
-    if (empty($courses)) {
-        return [['type' => 'error',
-                 'text' => get_string('cal_no_courses', 'block_meetinghouse_admin')]];
-    }
-
-    $cohort = $DB->get_record('cohort', ['id' => $cohortid], 'id, name', MUST_EXIST);
-
-    // The mod_mhattendance plugin finds these days by the English prefix, so it is a marker, not a translatable label.
-    $prefix = ucfirst($type) . ': ';
-    $eventname = $name !== ''
-        ? $prefix . $name
-        : rtrim($prefix, ': '); // For example just "Holiday".
-
-    // Append cohort label so calendar viewers know which cohort it covers.
-    $shownname = s($eventname) . ' (' . format_string($cohort->name) . ')';
-    $eventname .= ' (' . format_string($cohort->name) . ')';
-
-    // Insert batch row first.
-    $batch = new stdClass();
-    $batch->cohortid    = $cohortid;
-    $batch->type        = $type;
-    $batch->name        = $name;
-    $batch->timestart   = $startts;
-    $batch->timeduration = $duration;
-    $batch->createdby   = $USER->id;
-    $batch->timecreated = time();
-    $batchid = $DB->insert_record('block_meetinghouse_admin_holidays', $batch);
-
-    // One event per class the cohort has on each course.
-    $eventids = [];
-    $coursesdone = [];
-    foreach ($courses as $cid) {
-        foreach (block_meetinghouse_admin_holidays_groups_for_course((int) $cid, $cohortid) as $groupid) {
-            $ev = new stdClass();
-            $ev->name         = $eventname;
-            $ev->description  = get_string(
-                'cal_event_description',
-                'block_meetinghouse_admin',
-                (object) ['cohort' => format_string($cohort->name), 'batchid' => $batchid]
-            );
-            $ev->format       = FORMAT_HTML;
-            $ev->courseid     = (int) $cid;
-            $ev->groupid      = $groupid;
-            $ev->userid       = $USER->id;
-            $ev->modulename   = 0;
-            $ev->instance     = 0;
-            $ev->eventtype    = $groupid ? 'group' : 'course';
-            $ev->type         = CALENDAR_EVENT_TYPE_STANDARD;
-            $ev->timestart    = $startts;
-            $ev->timeduration = $duration;
-            $ev->visible      = 1;
-
-            $created = calendar_event::create($ev, false);
-            if ($created && !empty($created->id)) {
-                $link = new stdClass();
-                $link->batchid  = $batchid;
-                $link->eventid  = $created->id;
-                $link->courseid = (int) $cid;
-                $DB->insert_record('block_meetinghouse_admin_holiday_events', $link);
-                $eventids[] = $created->id;
-                $coursesdone[(int) $cid] = true;
-            }
-        }
-    }
-
-    block_meetinghouse_admin_holidays_regrade(array_keys($coursesdone));
-
-    return [[
-        'type' => 'info',
-        'text' => get_string(
-            'cal_added',
-            'block_meetinghouse_admin',
-            (object) ['count' => count($coursesdone), 'name' => $shownname]
-        ),
-    ]];
-}
-
-/**
- * Delete a holiday batch and its underlying calendar events.
- *
- * @param int $batchid Batch id
- * @return void
- */
-function block_meetinghouse_admin_holidays_delete(int $batchid): void {
-    global $DB, $CFG;
-    require_once($CFG->dirroot . '/calendar/lib.php');
-
-    $links = $DB->get_records('block_meetinghouse_admin_holiday_events', ['batchid' => $batchid]);
-    foreach ($links as $link) {
-        $eventrec = $DB->get_record('event', ['id' => $link->eventid]);
-        if ($eventrec) {
-            $cev = calendar_event::load($eventrec);
-            $cev->delete(false);
-        }
-    }
-    $DB->delete_records('block_meetinghouse_admin_holiday_events', ['batchid' => $batchid]);
-    $DB->delete_records('block_meetinghouse_admin_holidays', ['id' => $batchid]);
-
-    block_meetinghouse_admin_holidays_regrade(array_column($links, 'courseid'));
-}
-
-/**
- * List holiday batches, optionally filtered to one cohort.
- *
- * @param int $cohortid 0 for all.
- * @return \stdClass[]
- */
-function block_meetinghouse_admin_holidays_list(int $cohortid): array {
-    global $DB;
-
-    $where = $cohortid ? 'WHERE h.cohortid = :cid' : '';
-    $params = $cohortid ? ['cid' => $cohortid] : [];
-
-    return $DB->get_records_sql(
-        "SELECT h.id, h.cohortid, c.name AS cohortname, h.type, h.name,
-                h.timestart, h.timeduration, h.timecreated, h.createdby,
-                (SELECT COUNT(DISTINCT e.courseid) FROM {block_meetinghouse_admin_holiday_events} e
-                  WHERE e.batchid = h.id) AS coursecount
-           FROM {block_meetinghouse_admin_holidays} h
-           JOIN {cohort} c ON c.id = h.cohortid
-        {$where}
-       ORDER BY h.timestart DESC, c.name ASC",
-        $params
-    );
 }
 
 /**

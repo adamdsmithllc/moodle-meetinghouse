@@ -88,7 +88,7 @@ class class_move_engine {
     }
 
     /**
-     * May the viewer act on this course?
+     * May the viewer act on this course? On a transcript course nobody does: no class studies there.
      *
      * @param int $courseid Course id
      * @return bool
@@ -98,7 +98,7 @@ class class_move_engine {
             return false;
         }
         $ids = self::course_ids();
-        return $ids === null || in_array($courseid, $ids, true);
+        return ($ids === null || in_array($courseid, $ids, true)) && !transcript_course::cohorts_for_courses([$courseid]);
     }
 
     /**
@@ -106,7 +106,8 @@ class class_move_engine {
      *
      * On a course two schools share, a school member gets the groups holding
      * their own students. A group with no student yet belongs to nobody, so it
-     * counts only where no other school's student studies.
+     * counts only where no other school's student studies. The groups of a transcript
+     * course are nobody's to choose: they follow the classes.
      *
      * @param string $group Column with the group id
      * @param string $course Column with the group's course id
@@ -114,14 +115,15 @@ class class_move_engine {
      */
     public static function groups_sql(string $group = 'g.id', string $course = 'g.courseid'): array {
         global $DB;
+        $isclass = transcript_course::not_record_group_sql($group);
         if (!school_scope::is_scoped()) {
-            return ['1=1', []];
+            return [$isclass, []];
         }
         $cohortids = school_scope::cohort_ids() ?: [0];
         [$own, $ownparams] = $DB->get_in_or_equal($cohortids, SQL_PARAMS_NAMED, 'mgo');
         [$foreign, $foreignparams] = $DB->get_in_or_equal($cohortids, SQL_PARAMS_NAMED, 'mgf', false);
         $staff = \local_meetinghouse_core\staff_cohort::name();
-        return ["(EXISTS (SELECT 1
+        return ["$isclass AND (EXISTS (SELECT 1
                            FROM {groups_members} ogm
                            JOIN {cohort_members} ocm ON ocm.userid = ogm.userid AND ocm.cohortid $own
                            JOIN {cohort} oc ON oc.id = ocm.cohortid AND oc.name <> :mgstaff1
@@ -181,7 +183,12 @@ class class_move_engine {
                 'cohortid',
                 'groupid = ?',
                 [$groupid]
-            )));
+            ))) ?: array_map('intval', $DB->get_fieldset_select(
+                'local_meetinghouse_transcript_course_classes',
+                'cohortid',
+                'classgroupid = ?',
+                [$groupid]
+            ));
         }
         foreach ($cohortids as $cohortid) {
             if ($DB->record_exists('cohort_members', ['cohortid' => $cohortid, 'userid' => $userid])) {
@@ -246,6 +253,12 @@ class class_move_engine {
             $gradesmoved += $tx->inserted;
             grade_transfer_engine::record($tx, $uid, 'move', $fromgroupid, $togroupid, $batch, $actorid);
             $leftbehind[$uid] = $tx->unmatched;
+            // The class can be another program's, in the same course. Where that program is laid out by class, its
+            // register lists nobody who is not on its cohort's list.
+            $jointo = transcript_course::group_for_class($togroupid) ? self::cohort_to_join($togroupid, $uid) : 0;
+            if ($jointo) {
+                cohort_add_member($jointo, $uid);
+            }
             // The attendance marks and any external exam record follow the
             // student. Sittings need nothing: each is per group and read
             // through the student's current group.
@@ -451,6 +464,7 @@ class class_move_engine {
                 'promotedby' => $actorid,
                 'timepromoted' => $now,
             ]);
+            transcript_course_builder::move_recorded((int) $user->id);
 
             $promoted++;
         }

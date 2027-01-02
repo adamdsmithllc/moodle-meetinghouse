@@ -97,6 +97,7 @@ class api {
      */
     public static function forget_instance(int $instanceid): void {
         unset(self::$possiblesessions[$instanceid], self::$holidaydays[$instanceid]);
+        shared_register::reset();
     }
 
     /**
@@ -138,12 +139,21 @@ class api {
      * Get session definitions for an instance.
      *
      * @param int $instanceid
+     * @param int $groupid On a register several classes share, the class whose own times are wanted; 0 for
+     *                     the times of the register itself.
+     * @param int $sessdate The day, as the pages date it; 0 for the times the class has now. A class that is
+     *                      not on the register that day has no sessions.
      */
-    public static function get_sessions(int $instanceid): array {
+    public static function get_sessions(int $instanceid, int $groupid = 0, int $sessdate = 0): array {
         global $DB;
+        if ($groupid > 0 && shared_register::is_shared($instanceid)) {
+            $row = $sessdate ? shared_register::day_of_class($instanceid, $groupid, $sessdate)->row
+                : shared_register::row_now($instanceid, $groupid);
+            return $row ? shared_register::sessions($row) : [];
+        }
         return $DB->get_records(
             'mhattendance_sessions',
-            ['instanceid' => $instanceid],
+            ['instanceid' => $instanceid, 'regclassid' => 0],
             'sessionnumber ASC'
         );
     }
@@ -232,20 +242,55 @@ class api {
         }
 
         // Filter out anyone with takeattendance capability (teachers/managers).
-        $students = [];
-        foreach ($users as $u) {
-            if (
-                !has_capability(
-                    'mod/mhattendance:takeattendance',
-                    \context_module::instance(
-                        get_coursemodule_from_instance('mhattendance', $instanceid)->id
-                    ),
-                    $u->id
-                )
-            ) {
-                $students[$u->id] = $u;
-            }
+        $context = \context_module::instance(get_coursemodule_from_instance('mhattendance', $instanceid)->id);
+        return self::students_among($users, $context, (int) $instance->course, (int) $instance->cohortid, $keepformer);
+    }
+
+    /**
+     * The students of a class that kept its attendance on a register several classes share, those who finished
+     * or left it as Former included.
+     *
+     * Its roster there is the group that stands for it in the program's course. That group holds who is in the
+     * class now: somebody promoted since has left it, and a class of the next level can have taken it over. Who
+     * sat in a class that is over is known in the course it studied in.
+     *
+     * @param int $classgroupid Group of the class in that course
+     * @param int $cohortid The program; those it dismissed are left out
+     * @return \stdClass[] As get_students()
+     */
+    public static function get_class_students(int $classgroupid, int $cohortid): array {
+        global $DB;
+        $courseid = (int) $DB->get_field('groups', 'courseid', ['id' => $classgroupid]);
+        $context = $courseid ? \context_course::instance($courseid, IGNORE_MISSING) : null;
+        if (!$context) {
+            return [];
         }
+        $inclass = $DB->get_records_menu('groups_members', ['groupid' => $classgroupid], '', 'userid, id');
+        $users = array_intersect_key(get_enrolled_users($context, 'mod/mhattendance:view'), $inclass);
+        return self::students_among($users, $context, $courseid, $cohortid, true);
+    }
+
+    /**
+     * Of the people on a register, its students, in order of their names.
+     *
+     * @param \stdClass[] $users by id
+     * @param \context $context Where the right to take attendance is asked: whoever has it is no student
+     * @param int $courseid
+     * @param int $cohortid The program, 0 for none
+     * @param bool $keepformer As get_students()
+     * @return \stdClass[]
+     */
+    private static function students_among(
+        array $users,
+        \context $context,
+        int $courseid,
+        int $cohortid,
+        bool $keepformer
+    ): array {
+        $students = array_filter(
+            $users,
+            static fn($u) => !has_capability('mod/mhattendance:takeattendance', $context, $u->id)
+        );
 
         // Anyone who has left the class stays off the register. Their marks stay
         // on it. local_meetinghouse_transcript is the system of record for that;
@@ -255,10 +300,10 @@ class api {
             $gone = $keepformer
                 ? \local_meetinghouse_transcript\student_status::dismissed($ids)
                     + \local_meetinghouse_transcript\student_status::suspended($ids)
-                : \local_meetinghouse_transcript\student_status::inactive_in_course((int) $instance->course, $ids);
+                : \local_meetinghouse_transcript\student_status::inactive_in_course($courseid, $ids);
             // A student brought back into another program stays off the register of the one they were dismissed from.
-            if ($instance->cohortid) {
-                $gone += \local_meetinghouse_transcript\student_status::dismissed($ids, (int) $instance->cohortid);
+            if ($cohortid) {
+                $gone += \local_meetinghouse_transcript\student_status::dismissed($ids, $cohortid);
             }
             $students = array_diff_key($students, $gone);
         }
@@ -403,6 +448,22 @@ class api {
             return null;
         }
 
+        // A class that keeps its attendance in its program's course is a group of that course too.
+        $groupshere = static function (array $classes) use ($courseid): array {
+            $ids = [];
+            foreach ($classes as $c) {
+                if (empty($c->groupid)) {
+                    continue;
+                }
+                if ((int) $c->courseid === $courseid) {
+                    $ids[(int) $c->groupid] = true;
+                } else if (($gid = self::program_group((int) $c->groupid, $courseid))) {
+                    $ids[$gid] = true;
+                }
+            }
+            return array_keys($ids);
+        };
+
         // Coordinators and managers keep the whole course even when they
         // also carry a teaching assignment. Restricting them would hide the
         // classes they are there to oversee.
@@ -420,10 +481,7 @@ class api {
             // Someone who once taught here and no longer does is not "never
             // rostered": a role left behind must not open every group to them.
             // School staff at the system context keep their own reach.
-            $taughthere = array_filter(
-                \local_meetinghouse_hub\roster::get_classes($userid, false),
-                static fn($c) => (int) $c->courseid === $courseid
-            );
+            $taughthere = $groupshere(\local_meetinghouse_hub\roster::get_classes($userid, false));
             return ($taughthere && !has_capability(
                 'mod/mhattendance:viewall',
                 \context_system::instance(),
@@ -431,13 +489,26 @@ class api {
             )) ? [] : null;
         }
 
-        $ids = [];
-        foreach (\local_meetinghouse_hub\roster::get_classes($userid, true) as $c) {
-            if ((int) $c->courseid === $courseid && !empty($c->groupid)) {
-                $ids[(int) $c->groupid] = true;
-            }
+        return $groupshere(\local_meetinghouse_hub\roster::get_classes($userid, true));
+    }
+
+    /**
+     * The group that stands for a class in a program's own course.
+     *
+     * @param int $classgroupid Group of the class in the course it studies in
+     * @param int $courseid The course asked about
+     * @return int 0 when the class has no group there
+     */
+    private static function program_group(int $classgroupid, int $courseid): int {
+        global $DB;
+        static $cache = [];
+        $key = $classgroupid . ':' . $courseid;
+        if (!isset($cache[$key])) {
+            $links = '\\local_meetinghouse_transcript\\transcript_course';
+            $gid = class_exists($links) ? $links::group_for_class($classgroupid) : 0;
+            $cache[$key] = $gid && $DB->record_exists('groups', ['id' => $gid, 'courseid' => $courseid]) ? $gid : 0;
         }
-        return array_keys($ids);
+        return $cache[$key];
     }
 
     /**
@@ -534,6 +605,29 @@ class api {
         return self::NO_GROUP;
     }
 
+    /**
+     * The class a page works on. A register several classes share has no session of the whole register: with
+     * no class chosen, the page opens on the first one the user may open, one that is on the register today
+     * before one that is not.
+     *
+     * @param int $instanceid
+     * @param int $userid
+     * @param int $requested As resolve_group_selection().
+     * @return int As resolve_group_selection(); never 0 on a shared register.
+     */
+    public static function resolve_class(int $instanceid, int $userid, int $requested): int {
+        $groupid = self::resolve_group_selection($instanceid, $userid, $requested);
+        if ($groupid !== 0 || !shared_register::is_shared($instanceid)) {
+            return $groupid;
+        }
+        $available = array_intersect(
+            array_keys(self::get_available_groups($instanceid, $userid)),
+            shared_register::group_ids($instanceid)
+        );
+        $running = array_filter($available, static fn($gid) => shared_register::is_running($instanceid, (int) $gid));
+        return (int) (reset($running) ?: (reset($available) ?: self::NO_GROUP));
+    }
+
     // Taking and storing attendance.
 
     /**
@@ -546,8 +640,10 @@ class api {
      * Behavior:
      *  - No existing record                -> insert new with given finalized state
      *  - Existing draft (final=0)          -> overwrite with new status/remarks
-     *  - Existing final, within window     -> overwrite; preserve original timefinalized
+     *  - Existing final, within window     -> overwrite; stays final, original timefinalized kept
      *  - Existing final, window expired    -> refuse, return false
+     *  - Taken in another class of a shared register -> refuse, return false: a student who moved keeps the
+     *    mark of the class they were in that day
      *
      * @param int $instanceid
      * @param int $userid Student user ID.
@@ -557,6 +653,7 @@ class api {
      * @param string $remarks Optional.
      * @param int $takenby Teacher user ID.
      * @param bool $finalize If true, mark the record as final on save.
+     * @param int $groupid On a register several classes share, the class the mark is taken in.
      * @return int|false Record ID, or false if refused (locked record exists).
      */
     public static function take_attendance(
@@ -567,7 +664,8 @@ class api {
         string $status,
         string $remarks,
         int $takenby,
-        bool $finalize = false
+        bool $finalize = false,
+        int $groupid = 0
     ) {
         global $DB;
 
@@ -582,6 +680,14 @@ class api {
             'sessionnumber' => $sessionnumber,
             'sessdate' => $sessdate,
         ]);
+
+        $shared = shared_register::is_shared($instanceid);
+        if ($shared && $groupid <= 0) {
+            return false;
+        }
+        if ($shared && $existing && (int) $existing->groupid && (int) $existing->groupid !== $groupid) {
+            return false;
+        }
 
         if ($existing && (int) $existing->finalized === 1) {
             // Final record - only allow edits if still inside the window.
@@ -598,16 +704,13 @@ class api {
             $existing->status = $status;
             $existing->remarks = $remarks;
             $existing->takenby = $takenby;
-            $wasfinal = ((int) $existing->finalized === 1);
-            $existing->finalized = $finalize ? 1 : 0;
-            if ($finalize && !$wasfinal) {
+            if ($finalize && (int) $existing->finalized !== 1) {
                 // Draft is being finalized now - stamp the window start.
+                $existing->finalized = 1;
                 $existing->timefinalized = time();
-            } else if (!$finalize) {
-                // Going back to draft clears the finalized timestamp.
-                $existing->timefinalized = 0;
             }
-            // An already-final record being re-edited keeps its timefinalized.
+            // An already-final record being re-edited stays final and keeps its timefinalized: a draft saved
+            // from a page opened before the session was submitted must not put it back on the overdue list.
             $DB->update_record('mhattendance_records', $existing);
             $id = (int) $existing->id;
         } else {
@@ -622,6 +725,7 @@ class api {
             $record->finalized = $finalize ? 1 : 0;
             $record->timecreated = time();
             $record->timefinalized = $finalize ? time() : 0;
+            $record->groupid = $shared ? $groupid : 0;
             $id = $DB->insert_record('mhattendance_records', $record);
         }
 
@@ -659,6 +763,7 @@ class api {
      * @param array $remarks userid => remarks string.
      * @param int $takenby
      * @param bool $finalize If true, mark all records final on save.
+     * @param int $groupid As take_attendance().
      * @return int Number of records created/updated.
      */
     public static function take_bulk_attendance(
@@ -668,7 +773,8 @@ class api {
         array $statuses,
         array $remarks,
         int $takenby,
-        bool $finalize = false
+        bool $finalize = false,
+        int $groupid = 0
     ): int {
         $count = 0;
         foreach ($statuses as $userid => $status) {
@@ -681,7 +787,8 @@ class api {
                 $status,
                 $remark,
                 $takenby,
-                $finalize
+                $finalize,
+                $groupid
             );
             if ($result !== false) {
                 $count++;
@@ -712,7 +819,7 @@ class api {
         $select = 'instanceid = :iid AND sessdate = :sd AND sessionnumber = :sn AND finalized = 0';
         $params = ['iid' => $instanceid, 'sd' => $sessdate, 'sn' => $sessionnumber];
         if ($groupid > 0) {
-            $select .= self::group_member_sql('userid', $params, $groupid);
+            $select .= self::class_sql($instanceid, '', $params, $groupid);
         }
         $records = $DB->get_records_select('mhattendance_records', $select, $params);
         $now = time();
@@ -724,6 +831,58 @@ class api {
             $n++;
         }
         return $n;
+    }
+
+    /**
+     * Submit every draft whose class day is over, as the Submit button would.
+     *
+     * A day is over at 11:59 p.m. of the site's time zone, the one class dates are kept in; a run after
+     * midnight leaves the new day's drafts to their teachers. Registers that ended earlier are left as they
+     * are, and so is a class whose days on a shared register were over.
+     *
+     * @param int $now
+     * @param int $instanceid Only this register, whether it has ended or not, for one that is being closed; 0 for
+     *     every register that runs
+     * @return \stdClass[] One per session: instanceid, groupid (0 on a register of one class), day, sessionnumber, marks
+     */
+    public static function submit_drafts(int $now, int $instanceid = 0): array {
+        global $DB;
+
+        $today = \local_meetinghouse_core\schedule_day::midnight($now);
+        $tomorrow = \local_meetinghouse_core\schedule_day::plus_days($today, 1);
+        $before = $now >= $tomorrow - HOURSECS ? $tomorrow : $today;
+        // The last day a class still owes: a run in the morning serves one that ended the evening before.
+        $lastday = \local_meetinghouse_core\schedule_day::day_before($before);
+
+        [$runningsql, $params] = $instanceid ? ['ca.id = :only', ['only' => $instanceid]]
+            : shared_register::running_sql('ca', $lastday, 'srd', 12 * HOURSECS);
+        $sessions = $DB->get_recordset_sql(
+            "SELECT r.instanceid, r.groupid, r.sessdate, r.sessionnumber, MIN(r.takenby) AS takenby
+               FROM {mhattendance_records} r
+               JOIN {mhattendance} ca ON ca.id = r.instanceid
+              WHERE r.finalized = 0 AND $runningsql
+           GROUP BY r.instanceid, r.groupid, r.sessdate, r.sessionnumber
+           ORDER BY r.instanceid, r.groupid, r.sessdate, r.sessionnumber",
+            $params
+        );
+        $due = [];
+        foreach ($sessions as $s) {
+            $registerid = (int) $s->instanceid;
+            $groupid = (int) $s->groupid;
+            $day = shared_register::day((int) $s->sessdate, (int) $s->takenby);
+            if (
+                $day < $before && (!$groupid || !shared_register::is_shared($registerid)
+                    || shared_register::row_on_day($registerid, $groupid, $lastday))
+            ) {
+                $due[] = (object) ['instanceid' => $registerid, 'groupid' => $groupid, 'day' => $day,
+                    'sessdate' => (int) $s->sessdate, 'sessionnumber' => (int) $s->sessionnumber];
+            }
+        }
+        $sessions->close();
+        foreach ($due as $s) {
+            $s->marks = self::finalize_session($s->instanceid, $s->sessdate, $s->sessionnumber, $s->groupid);
+        }
+        return $due;
     }
 
     /**
@@ -757,7 +916,7 @@ class api {
     ): int {
         global $DB;
         $params = ['iid' => $instanceid, 'sd' => $sessdate, 'sn' => $sessionnumber];
-        $groupsql = $groupid > 0 ? self::group_member_sql('r.userid', $params, $groupid) : '';
+        $groupsql = $groupid > 0 ? self::class_sql($instanceid, 'r.', $params, $groupid) : '';
         $t = $DB->get_field_sql(
             "SELECT MIN(r.timefinalized)
                FROM {mhattendance_records} r
@@ -772,19 +931,28 @@ class api {
     }
 
     /**
-     * SQL restricting a user column to one group's members, for the per-class reading of a shared register.
+     * SQL restricting marks to one class of a register.
      *
-     * @param string $usercolumn
+     * A register several classes share keeps the class on each mark, which stays right after a student
+     * moves. On any other register the class is its group's members.
+     *
+     * @param int $instanceid
+     * @param string $alias Alias of mhattendance_records with its dot, '' when the query gives it none
      * @param array $params Extended in place.
      * @param int $groupid
      * @return string Starts with " AND ".
      */
-    private static function group_member_sql(string $usercolumn, array &$params, int $groupid): string {
+    private static function class_sql(int $instanceid, string $alias, array &$params, int $groupid): string {
         static $n = 0;
         $key = 'lockgroup' . (++$n);
         $params[$key] = $groupid;
+        // Named in full, or the inner query would read its own userid and every mark would match.
+        $alias = $alias ?: '{mhattendance_records}.';
+        if (shared_register::is_shared($instanceid)) {
+            return " AND {$alias}groupid = :$key";
+        }
         return " AND EXISTS (SELECT 1 FROM {groups_members} lgm
-                              WHERE lgm.userid = $usercolumn AND lgm.groupid = :$key)";
+                              WHERE lgm.userid = {$alias}userid AND lgm.groupid = :$key)";
     }
 
     /**
@@ -898,6 +1066,9 @@ class api {
      * they left keeps its own marks. A date already marked on the new register
      * wins, and the old mark stays where it was.
      *
+     * Where either class is on a shared register nothing moves: its figures
+     * count the marks of every class of the program where they stand.
+     *
      * @param int $userid
      * @param int $fromgroupid
      * @param int $togroupid
@@ -906,6 +1077,9 @@ class api {
     public static function move_marks_with_student(int $userid, int $fromgroupid, int $togroupid): int {
         global $DB, $CFG;
 
+        if (shared_register::holds_class($fromgroupid) || shared_register::holds_class($togroupid)) {
+            return 0;
+        }
         $from = $DB->get_record('mhattendance', ['groupid' => $fromgroupid], '*', IGNORE_MULTIPLE);
         $to = $DB->get_record('mhattendance', ['groupid' => $togroupid], '*', IGNORE_MULTIPLE);
         if (!$from || !$to || (int) $from->course !== (int) $to->course || (int) $from->id === (int) $to->id) {
@@ -945,6 +1119,9 @@ class api {
      * each late 0.25/D * 100, where D is the denominator. For a 180-day,
      * 3-session-per-day course, D = 540 and one absence is ~0.185%.
      *
+     * A register several classes share gives the student's figure for the
+     * whole program on record (shared_register::figure()).
+     *
      * @param int $instanceid
      * @param int $userid
      * @param int $sessionnumber Optional: restrict to one session number
@@ -958,6 +1135,10 @@ class api {
         int $sessionnumber = 0
     ): \stdClass {
         global $DB;
+
+        if (shared_register::is_shared($instanceid)) {
+            return shared_register::figure([$instanceid], $userid, [], $sessionnumber);
+        }
 
         $conditions = ['instanceid' => $instanceid, 'userid' => $userid];
         if ($sessionnumber > 0) {
@@ -1027,12 +1208,26 @@ class api {
     /**
      * A student's whole-course attendance across the registers they actually sit on in one course.
      *
+     * In a program's own course that is the whole program. In the course of a level it is that level, also
+     * where its class kept some or all of its attendance on the program's shared register.
+     *
      * @param int $courseid
      * @param int $userid
      * @return \stdClass Same fields as get_attendance_summary().
      */
     public static function get_course_summary(int $courseid, int $userid): \stdClass {
         global $DB;
+
+        if ($shared = shared_register::in_course($courseid)) {
+            return shared_register::figure($shared, $userid);
+        }
+        if ($shared = shared_register::serving_course($courseid)) {
+            $out = shared_register::figure($shared, $userid, ['courseid' => $courseid]);
+            // A student of another program on the same course has nothing on those registers.
+            if ($out->total_recorded || $out->total_possible) {
+                return $out;
+            }
+        }
 
         $out = (object) ['total_possible' => 0, 'total_recorded' => 0, 'present' => 0, 'absent' => 0,
             'late' => 0, 'excused' => 0];
@@ -1059,6 +1254,39 @@ class api {
         self::set_percentages($out);
 
         return $out;
+    }
+
+    /**
+     * A student's attendance in one class, on whichever registers it has kept it.
+     *
+     * @param int $classgroupid Group of the class in the course it studies in
+     * @param int $registerid Its register, used when the class is on no shared one
+     * @param int $userid
+     * @return \stdClass Same fields as get_attendance_summary().
+     */
+    public static function get_class_summary(int $classgroupid, int $registerid, int $userid): \stdClass {
+        global $DB;
+        $shared = $DB->get_fieldset_sql(
+            "SELECT DISTINCT instanceid FROM {mhattendance_classes} WHERE classgroupid = ?",
+            [$classgroupid]
+        );
+        return $shared ? shared_register::figure(array_map('intval', $shared), $userid, ['classgroupid' => $classgroupid])
+            : self::get_attendance_summary($registerid, $userid);
+    }
+
+    /**
+     * The registers that hold what a course counts for its students: its own, and in a program's own course
+     * those its classes kept elsewhere.
+     *
+     * @param int $courseid
+     * @return int[]
+     */
+    public static function register_ids_for_course(int $courseid): array {
+        $ids = array_map('intval', array_keys(self::get_instances_in_course($courseid)));
+        foreach (shared_register::in_course($courseid) as $instanceid) {
+            $ids = array_merge($ids, shared_register::registers_on_record($instanceid));
+        }
+        return array_values(array_unique($ids));
     }
 
     /**
@@ -1099,7 +1327,8 @@ class api {
      * SQL that keeps a record off a day the suite later made a holiday, for the readers that aggregate
      * records in SQL (the at-risk badge, the digest week, the cohort averages). The same days
      * mhattendance_get_holiday_set() drops: the suite's own events, course-wide or on the register's class,
-     * which all start at a midnight, as sessdate does.
+     * which all start at a midnight, as sessdate does. On a shared register the class is the mark's own, and
+     * a holiday entered for it in the course it studies in counts as well.
      *
      * @param string $alias Alias of mhattendance_records in the caller's query.
      * @return string A condition, "1=1" where the suite's holiday table is not installed.
@@ -1113,10 +1342,19 @@ class api {
                               FROM {block_meetinghouse_admin_holiday_events} hhe
                               JOIN {event} hev ON hev.id = hhe.eventid
                               JOIN {mhattendance} hca ON hca.id = {$alias}.instanceid
-                             WHERE hev.courseid = hca.course
-                               AND (hev.groupid = 0 OR hev.groupid = hca.groupid)
-                               AND hev.timestart <= {$alias}.sessdate
-                               AND hev.timestart + hev.timeduration >= {$alias}.sessdate)";
+                             WHERE hev.timestart <= {$alias}.sessdate
+                               AND hev.timestart + hev.timeduration >= {$alias}.sessdate
+                               AND ((hev.courseid = hca.course
+                                     AND (hev.groupid = 0 OR hev.groupid = hca.groupid
+                                          OR ({$alias}.groupid > 0 AND hev.groupid = {$alias}.groupid)))
+                                    OR ({$alias}.groupid > 0 AND EXISTS (
+                                          SELECT 1
+                                            FROM {mhattendance_classes} hrc
+                                            JOIN {groups} hcg ON hcg.id = hrc.classgroupid
+                                           WHERE hrc.instanceid = {$alias}.instanceid AND hrc.groupid = {$alias}.groupid
+                                             AND hrc.startdate <= {$alias}.sessdate
+                                             AND (hrc.enddate = 0 OR hrc.enddate >= {$alias}.sessdate)
+                                             AND hev.courseid = hcg.courseid AND hev.groupid IN (0, hcg.id)))))";
     }
 
     /**
@@ -1265,8 +1503,8 @@ class api {
 
     /**
      * Like is_session_taken(), but scoped to a single group. Returns true if
-     * at least one MEMBER of the group has a finalized record for the given
-     * session. Group id 0 means "not group-scoped" and falls back to the
+     * at least one MEMBER of the group, or on a shared register one mark taken
+     * in the class, is finalized for the given session. Group id 0 means "not group-scoped" and falls back to the
      * plain is_session_taken() semantics. A negative id (NO_GROUP) means
      * nobody, and nobody's session is never taken.
      *
@@ -1288,17 +1526,10 @@ class api {
             return self::is_session_taken($instanceid, $sessdate, $sessionnumber);
         }
         global $DB;
-        return $DB->record_exists_sql(
-            "SELECT 1
-               FROM {mhattendance_records} a
-               JOIN {groups_members} gm ON gm.userid = a.userid
-              WHERE a.instanceid = :iid
-                AND a.sessdate = :sd
-                AND a.sessionnumber = :sn
-                AND a.finalized = 1
-                AND gm.groupid = :gid",
-            ['iid' => $instanceid, 'sd' => $sessdate, 'sn' => $sessionnumber, 'gid' => $groupid]
-        );
+        $params = ['iid' => $instanceid, 'sd' => $sessdate, 'sn' => $sessionnumber];
+        $select = 'instanceid = :iid AND sessdate = :sd AND sessionnumber = :sn AND finalized = 1'
+            . self::class_sql($instanceid, '', $params, $groupid);
+        return $DB->record_exists_select('mhattendance_records', $select, $params);
     }
 
     /**
@@ -1320,9 +1551,89 @@ class api {
         $select = 'instanceid = :iid AND sessdate = :sd AND sessionnumber = :sn AND finalized = 0';
         $params = ['iid' => $instanceid, 'sd' => $sessdate, 'sn' => $sessionnumber];
         if ($groupid > 0) {
-            $select .= self::group_member_sql('userid', $params, $groupid);
+            $select .= self::class_sql($instanceid, '', $params, $groupid);
         }
         return $DB->record_exists_select('mhattendance_records', $select, $params);
+    }
+
+    // For the dashboards: a teacher's registers and what they hold on a day.
+
+    /**
+     * A list of registers with each shared one replaced by the classes on it that a user may take.
+     *
+     * @param \stdClass[] $instances mhattendance rows, with whatever else the caller read
+     * @param int $userid
+     * @return \stdClass[] The same rows; one of a shared register carries the class's group, name, dates and days,
+     *     and regclass, its row in mhattendance_classes
+     */
+    public static function by_class(array $instances, int $userid): array {
+        global $DB;
+        $out = [];
+        foreach ($instances as $inst) {
+            if (!shared_register::is_shared((int) $inst->id)) {
+                $out[] = $inst;
+                continue;
+            }
+            $mine = array_intersect_key(
+                $DB->get_records_menu('groups', ['courseid' => $inst->course], 'name', 'id, name'),
+                self::get_available_groups((int) $inst->id, $userid),
+                array_flip(shared_register::group_ids((int) $inst->id))
+            );
+            foreach ($mine as $groupid => $name) {
+                $row = shared_register::row_now((int) $inst->id, (int) $groupid);
+                $class = clone $inst;
+                $class->groupid = (int) $groupid;
+                $class->groupname = $name;
+                $class->startdate = $row->startdate;
+                $class->enddate = $row->enddate;
+                $class->days_of_week = $row->days_of_week;
+                $class->sessions_per_day = $row->sessions_per_day;
+                $class->regclass = $row;
+                $out[] = $class;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * The sessions a register of by_class() holds on a day: none outside its dates, on a day it does not meet,
+     * or on a holiday.
+     *
+     * @param \stdClass $inst
+     * @param int $day Midnight, as the pages date it
+     * @return \stdClass[]
+     */
+    public static function sessions_due(\stdClass $inst, int $day): array {
+        self::require_lib();
+        if (!empty($inst->regclass)) {
+            $info = shared_register::day_of_class((int) $inst->id, (int) $inst->groupid, $day);
+            return $info->row && $info->active && !$info->holiday ? shared_register::sessions($info->row) : [];
+        }
+        if (
+            !in_array((int) date('w', $day), array_map('intval', explode(',', $inst->days_of_week)), true)
+                || $day < $inst->startdate || ($inst->enddate && $day > $inst->enddate)
+                || isset(mhattendance_get_holiday_set($day, $day, (int) $inst->course, (int) $inst->groupid)[$day])
+        ) {
+            return [];
+        }
+        return self::get_sessions((int) $inst->id);
+    }
+
+    /**
+     * Whether any mark, draft or final, stands for a session of a register of by_class().
+     *
+     * @param \stdClass $inst
+     * @param int $day
+     * @param int $sessionnumber
+     * @return bool
+     */
+    public static function has_marks(\stdClass $inst, int $day, int $sessionnumber): bool {
+        global $DB;
+        return $DB->record_exists(
+            'mhattendance_records',
+            ['instanceid' => $inst->id, 'sessdate' => $day, 'sessionnumber' => $sessionnumber]
+                + (empty($inst->regclass) ? [] : ['groupid' => (int) $inst->groupid])
+        );
     }
 
     // Audit of overdue and unfinalized sessions.
@@ -1363,6 +1674,10 @@ class api {
             if (!$inst) {
                 continue;
             }
+            if (shared_register::is_shared((int) $inst->id)) {
+                array_push($overdue, ...shared_register::overdue($inst, $includetoday, max(0, $groupid)));
+                continue;
+            }
 
             // Defensive guard: an unset / inverted date range used to
             // walk one query per day from epoch onward.
@@ -1390,7 +1705,7 @@ class api {
 
             // Every finalized (day, session) of the register, or of this class on it, in one query.
             $params = ['iid' => $inst->id];
-            $groupsql = $groupid > 0 ? self::group_member_sql('r.userid', $params, $groupid) : '';
+            $groupsql = $groupid > 0 ? self::class_sql((int) $inst->id, 'r.', $params, $groupid) : '';
             $taken = [];
             $rs = $DB->get_recordset_sql(
                 "SELECT DISTINCT r.sessdate, r.sessionnumber
@@ -1439,8 +1754,10 @@ class api {
     }
 
     /**
-     * The classes a register serves, for a per-class walk: its own group when locked to one, else every
-     * course group with members; a course with no groups is one class, keyed 0.
+     * The classes a register serves, for a per-class walk: its own group when locked to one, the classes that
+     * are on it when it is shared, else every course group with members; a course with no groups is one class,
+     * keyed 0. In a program's transcript course a class that has a register of its own takes nothing here, so
+     * only the classes without one are asked for (transcript_course::groups_on_register()).
      *
      * @param \stdClass $inst mhattendance row
      * @return array groupid => group name
@@ -1451,14 +1768,36 @@ class api {
             return [(int) $inst->groupid
                 => format_string((string) $DB->get_field('groups', 'name', ['id' => $inst->groupid]))];
         }
+        $onregister = null;
+        if (shared_register::is_shared((int) $inst->id)) {
+            $onregister = array_flip(shared_register::group_ids((int) $inst->id));
+        } else {
+            $onregister = self::transcript_groups((int) $inst->course);
+            $onregister = $onregister === null ? null : array_flip($onregister);
+        }
         $groups = [];
         foreach ($DB->get_records('groups', ['courseid' => $inst->course], 'name ASC', 'id, name') as $g) {
+            if ($onregister !== null && !isset($onregister[(int) $g->id])) {
+                continue;
+            }
             // Skip groups with no members - nothing to audit.
             if ($DB->record_exists('groups_members', ['groupid' => $g->id])) {
                 $groups[(int) $g->id] = format_string($g->name);
             }
         }
-        return $groups ?: [0 => ''];
+        return $groups || $onregister !== null ? $groups : [0 => ''];
+    }
+
+    /**
+     * The groups that take attendance on the register of a transcript course.
+     *
+     * @param int $courseid
+     * @return int[]|null null when the course is no program's transcript course
+     */
+    private static function transcript_groups(int $courseid): ?array {
+        $transcript = '\\local_meetinghouse_transcript\\transcript_course';
+        return class_exists($transcript) && $transcript::cohorts_for_courses([$courseid])
+            ? $transcript::groups_on_register($courseid) : null;
     }
 
     /**
@@ -1491,7 +1830,8 @@ class api {
      * with course name, group name, and the assigned teacher(s).
      *
      * "Running" = today falls between startdate and enddate. Closed instances
-     * are skipped so the list only surfaces things the user can still act on.
+     * are skipped so the list only surfaces things the user can still act on. One
+     * closed because its class moved to a shared register stays as long as the class runs.
      *
      * Respects the viewer's permissions: only instances on which the viewer
      * has mod/mhattendance:audit are included.
@@ -1509,10 +1849,11 @@ class api {
         self::require_lib();
 
         $today = usergetmidnight(time());
-        $instances = $DB->get_records_select(
-            'mhattendance',
-            'startdate <= :t1 AND (enddate = 0 OR enddate >= :t2)',
-            ['t1' => $today, 't2' => $today]
+        [$runningsql, $runningparams] = shared_register::running_sql('ca', $today);
+        [$movedsql, $movedparams] = shared_register::moved_sql('ca', $today);
+        $instances = $DB->get_records_sql(
+            "SELECT ca.* FROM {mhattendance} ca WHERE $runningsql OR $movedsql",
+            $runningparams + $movedparams
         );
 
         if (empty($instances)) {
@@ -1548,11 +1889,17 @@ class api {
 
             // Each class is audited on its own marks: a session another class took is still missing here.
             foreach (self::class_groups($inst) as $gid => $gname) {
-                foreach (self::get_overdue_sessions($inst->id, true, (int) $gid) as $e) {
-                    // Resolve the cohort for this group.
+                // A class whose days on a shared register are over is left out, as an ended register is.
+                $missing = shared_register::is_shared((int) $inst->id)
+                    ? shared_register::overdue($inst, true, (int) $gid, true)
+                    : self::get_overdue_sessions($inst->id, true, (int) $gid);
+                foreach ($missing as $e) {
+                    // Resolve the cohort for this group. A shared register is one program's.
                     $cid = 0;
                     $cname = '';
-                    if ($gid && isset($groupcohortmaps[$inst->course][$gid])) {
+                    if (!empty($inst->cohortid) && shared_register::is_shared((int) $inst->id)) {
+                        $cid = (int) $inst->cohortid;
+                    } else if ($gid && isset($groupcohortmaps[$inst->course][$gid])) {
                         $cid = (int) $groupcohortmaps[$inst->course][$gid];
                     } else if (!empty($inst->cohortid)) {
                         $cid = (int) $inst->cohortid;
@@ -1782,16 +2129,19 @@ class api {
     }
 
     /**
-     * Get behavior summary: incidents, deduction, behavior score.
+     * Get behavior summary: incidents, deduction, behavior score. On a shared register it covers what the
+     * program has on record, as the attendance figure does: each register's own deduction, added up.
      *
      * @param int $instanceid
      * @param int $userid
      */
     public static function get_behavior_summary(int $instanceid, int $userid): \stdClass {
+        $registers = shared_register::is_shared($instanceid) ? shared_register::incidents([$instanceid], $userid)
+            : [$instanceid => self::get_behavior_incidents($instanceid, $userid)];
         $summary = new \stdClass();
-        $summary->incidents = self::get_behavior_incidents($instanceid, $userid);
+        $summary->incidents = array_merge([], ...array_map('array_values', array_values($registers)));
         $summary->incident_count = count($summary->incidents);
-        $summary->total_deduction = self::calculate_behavior_deduction($instanceid, $userid);
+        $summary->total_deduction = round(array_sum(array_map([self::class, 'deduction_from_incidents'], $registers)), 2);
         $summary->behavior_score = max(0, round(100 - $summary->total_deduction, 2));
         return $summary;
     }
@@ -1807,22 +2157,19 @@ class api {
     public static function get_program_dates(int $courseid, int $userid): \stdClass {
         global $DB;
 
-        $dates = new \stdClass();
-        $dates->start_date = $DB->get_field_sql(
-            "SELECT MIN(a.sessdate)
-               FROM {mhattendance_records} a
-               JOIN {mhattendance} ca ON ca.id = a.instanceid
-              WHERE ca.course = :courseid AND a.userid = :userid",
-            ['courseid' => $courseid, 'userid' => $userid]
-        ) ?: null;
-
-        $dates->end_date = $DB->get_field_sql(
-            "SELECT MAX(a.sessdate)
-               FROM {mhattendance_records} a
-               JOIN {mhattendance} ca ON ca.id = a.instanceid
-              WHERE ca.course = :courseid AND a.userid = :userid",
-            ['courseid' => $courseid, 'userid' => $userid]
-        ) ?: null;
+        $dates = (object) ['start_date' => null, 'end_date' => null];
+        $registerids = self::register_ids_for_course($courseid);
+        if ($registerids) {
+            [$in, $params] = $DB->get_in_or_equal($registerids, SQL_PARAMS_NAMED, 'gpd');
+            $found = $DB->get_record_sql(
+                "SELECT MIN(a.sessdate) AS firstday, MAX(a.sessdate) AS lastday
+                   FROM {mhattendance_records} a
+                  WHERE a.instanceid $in AND a.userid = :userid",
+                $params + ['userid' => $userid]
+            );
+            $dates->start_date = $found->firstday ?: null;
+            $dates->end_date = $found->lastday ?: null;
+        }
 
         return $dates;
     }
@@ -1902,6 +2249,7 @@ class api {
 
         // Any cohort whose members are enrolled in a course that has a
         // currently-running mhattendance instance.
+        [$runningsql, $params] = shared_register::running_sql('ca', $today);
         $sql = "SELECT c.id, c.name,
                        COUNT(DISTINCT ca.id) AS instancecount,
                        COUNT(DISTINCT ca.course) AS coursecount,
@@ -1911,12 +2259,11 @@ class api {
                   JOIN {user_enrolments} ue ON ue.userid = cm.userid
                   JOIN {enrol} e ON e.id = ue.enrolid
                   JOIN {mhattendance} ca ON ca.course = e.courseid
-                 WHERE ca.startdate <= :t1
-                   AND (ca.enddate = 0 OR ca.enddate >= :t2)
+                 WHERE $runningsql
               GROUP BY c.id, c.name
               ORDER BY c.name ASC";
 
-        return $DB->get_records_sql($sql, ['t1' => $today, 't2' => $today]);
+        return $DB->get_records_sql($sql, $params);
     }
 
     /**
@@ -1954,8 +2301,7 @@ class api {
         // enrolled. Default: currently-running only. With $includeended:
         // any instance that has already started (running or ended), so
         // past classes are reachable too.
-        $datefilter = "ca.startdate <= :t1 AND (ca.enddate = 0 OR ca.enddate >= :t2)";
-        $dateparams = ['t1' => $today, 't2' => $today];
+        [$datefilter, $dateparams] = shared_register::running_sql('ca', $today);
         if ($includeended) {
             $datefilter = "ca.startdate > 0 AND ca.startdate <= :t1";
             $dateparams = ['t1' => $today];
@@ -2001,6 +2347,21 @@ class api {
                 );
             }
 
+            // On a shared register each class has its own days; the program's other groups are not on it.
+            $shared = shared_register::is_shared((int) $inst->instanceid);
+            if ($shared) {
+                $groups = array_intersect_key($groups, array_flip(shared_register::group_ids((int) $inst->instanceid)));
+                if (!$includeended) {
+                    $groups = array_filter(
+                        $groups,
+                        static fn($g) => shared_register::is_running((int) $inst->instanceid, (int) $g->id)
+                    );
+                }
+            } else if (empty($inst->lockedgroupid) && ($onregister = self::transcript_groups((int) $inst->courseid)) !== null) {
+                // Classes with a register of their own are listed by that one.
+                $groups = array_intersect_key($groups, array_flip($onregister));
+            }
+
             // A register that serves the whole course, with no class group holding this cohort (the
             // cohort-wide register New intake makes), is one row for the course, or it never appears.
             $listed = false;
@@ -2014,7 +2375,7 @@ class api {
                     break;
                 }
             }
-            if (!$listed && empty($inst->lockedgroupid)) {
+            if (!$listed && !$shared && empty($inst->lockedgroupid)) {
                 $groups = [0 => (object) ['id' => 0, 'name' => get_string('register_wholecourse', 'mhattendance')]];
             }
 
@@ -2067,8 +2428,8 @@ class api {
                 $row->latestdate = $latest ? (int) $latest->sessdate : null;
                 $row->latestsession = $latest ? (int) $latest->sessionnumber : null;
                 $row->lateststatus = $latest ? $latest->status : null;
-                $row->ended = ((int) $inst->enddate) > 0
-                    && ((int) $inst->enddate) < $today;
+                $row->ended = $shared ? !shared_register::is_running((int) $inst->instanceid, (int) $g->id)
+                    : ((int) $inst->enddate) > 0 && ((int) $inst->enddate) < $today;
                 $out[] = $row;
             }
         }

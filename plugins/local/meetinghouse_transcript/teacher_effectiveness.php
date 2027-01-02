@@ -84,8 +84,12 @@ echo html_writer::end_div();
 $where = '';
 $params = [];
 if ($scope === 'running') {
-    $where = 'WHERE ca.startdate <= :now1 AND ca.enddate >= :now2';
-    $params = ['now1' => time(), 'now2' => time()];
+    // A program's register also runs while one of the classes on it does, and what a running class has on the register
+    // it had before counts with it.
+    [$where, $params] = \mod_mhattendance\shared_register::running_sql('ca', time());
+    [$moved, $movedparams] = \mod_mhattendance\shared_register::moved_sql('ca', \local_meetinghouse_core\schedule_day::today());
+    $where = "WHERE $where OR $moved";
+    $params += $movedparams;
 }
 $instances = $DB->get_records_sql(
     "SELECT ca.id, ca.course, ca.startdate, ca.enddate
@@ -110,6 +114,20 @@ $instmap = []; // Keyed by course id, each value a list of instance ids.
 foreach ($instances as $inst) {
     $instmap[(int) $inst->course][] = (int) $inst->id;
 }
+// A class on its program's register studies in the course of its level: its teacher and its students are there.
+[$insql, $inparams] = $DB->get_in_or_equal(array_keys($instances));
+$studiesin = $DB->get_recordset_sql(
+    "SELECT DISTINCT g.courseid, rc.instanceid
+       FROM {mhattendance_classes} rc
+       JOIN {groups} g ON g.id = rc.classgroupid
+      WHERE rc.instanceid $insql",
+    $inparams
+);
+foreach ($studiesin as $class) {
+    $instmap[(int) $class->courseid][] = (int) $class->instanceid;
+}
+$studiesin->close();
+$courseids = array_keys($instmap);
 
 // Identify teachers: users with takeattendance in those courses.
 $teachers = [];
@@ -183,7 +201,8 @@ foreach ($teachers as $t) {
             "SELECT g.id
                FROM {groups} g
                JOIN {groups_members} gm ON gm.groupid = g.id
-              WHERE g.courseid = :c AND gm.userid = :u",
+              WHERE g.courseid = :c AND gm.userid = :u
+                AND " . \local_meetinghouse_transcript\transcript_course::not_record_group_sql('g.id'),
             ['c' => $cid, 'u' => $t->userid]
         );
         foreach ($mygroups as $gid) {
@@ -209,7 +228,11 @@ foreach ($teachers as $t) {
         $t->avg_attendance = local_meetinghouse_transcript_compute_teacher_student_attendance(
             array_keys($studentids),
             $t->courseids,
-            $instmap
+            $instmap,
+            array_merge(array_keys($groupids), array_filter(array_map(
+                [\local_meetinghouse_transcript\transcript_course::class, 'group_for_class'],
+                array_keys($groupids)
+            )))
         );
         $t->avg_grade = local_meetinghouse_transcript_compute_teacher_student_grade(
             array_keys($studentids),
@@ -255,12 +278,14 @@ foreach ($teachers as $t) {
  * @param array $studentids Student user ids
  * @param array $courseids Course ids
  * @param array $instmap Attendance instance ids keyed by course id
+ * @param array $groupids The teacher's groups: of a register several classes share, only their marks count
  * @return float|null
  */
 function local_meetinghouse_transcript_compute_teacher_student_attendance(
     array $studentids,
     array $courseids,
-    array $instmap
+    array $instmap,
+    array $groupids
 ): ?float {
     global $DB;
 
@@ -270,6 +295,7 @@ function local_meetinghouse_transcript_compute_teacher_student_attendance(
             $allinstances[] = $iid;
         }
     }
+    $allinstances = array_unique($allinstances);
     if (empty($allinstances) || empty($studentids)) {
         return null;
     }
@@ -285,6 +311,9 @@ function local_meetinghouse_transcript_compute_teacher_student_attendance(
         'ca'
     );
 
+    [$groupsql, $groupparams] = $DB->get_in_or_equal(array_merge([0], $groupids), SQL_PARAMS_NAMED, 'tg');
+    $notholiday = \mod_mhattendance\api::not_on_holiday_sql('a');
+
     $row = $DB->get_record_sql(
         "SELECT
             SUM(CASE WHEN a.status = 'P' THEN 1
@@ -294,8 +323,10 @@ function local_meetinghouse_transcript_compute_teacher_student_attendance(
            FROM {mhattendance_records} a
           WHERE a.userid {$usersql}
             AND a.instanceid {$instsql}
+            AND a.groupid {$groupsql}
+            AND {$notholiday}
             AND a.finalized = 1",
-        array_merge($userparams, $instparams)
+        array_merge($userparams, $instparams, $groupparams)
     );
 
     if (!$row || !$row->denom) {
@@ -372,6 +403,7 @@ function local_meetinghouse_transcript_compute_teacher_student_behavior(
             $allinstances[] = $iid;
         }
     }
+    $allinstances = array_unique($allinstances);
     if (empty($allinstances) || empty($studentids)) {
         return null;
     }

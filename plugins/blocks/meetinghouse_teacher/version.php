@@ -27,15 +27,15 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'block_meetinghouse_teacher';
-$plugin->version   = 2026122500;
-$plugin->release   = '1.1.1';
+$plugin->version   = 2027010270;
+$plugin->release   = '1.2.0';
 $plugin->requires  = 2026100500; // Moodle 5.3.
 $plugin->supported = [503, 503];
 $plugin->maturity  = MATURITY_STABLE;
 
 $plugin->dependencies = [
     'local_meetinghouse_core'       => 2026120900,
-    'local_meetinghouse_transcript' => 2026111300,
+    'local_meetinghouse_transcript' => 2027010270,
     'local_meetinghouse_hub'        => 2026111300,
-    'mod_mhattendance'              => 2026111300,
+    'mod_mhattendance'              => 2027010260,
 ];

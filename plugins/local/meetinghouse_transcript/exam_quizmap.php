@@ -33,6 +33,7 @@
 
 require_once(__DIR__ . '/../../config.php');
 
+use local_meetinghouse_transcript\exam_preview_lock;
 use local_meetinghouse_transcript\exam_quiz_manager;
 use local_meetinghouse_transcript\exam_schedule_engine;
 
@@ -58,6 +59,17 @@ $PAGE->set_context($syscontext);
 $PAGE->set_title(get_string('quizmap_title', $component));
 $PAGE->set_heading(get_string('quizmap_title', $component));
 $PAGE->set_pagelayout('admin');
+
+if ($action === 'applylock' && data_submitted() && confirm_sesskey()) {
+    $r = exam_preview_lock::reconcile();
+    redirect(
+        new moodle_url($baseurl, $viewparams),
+        get_string('previewlock_applied', $component, $r)
+            . ($r->waiting ? ' ' . get_string('previewlock_waiting', $component, $r->waiting) : ''),
+        null,
+        \core\output\notification::NOTIFY_SUCCESS
+    );
+}
 
 if ($action === 'save' && confirm_sesskey()) {
     $target = required_param('courseid', PARAM_INT);
@@ -192,6 +204,9 @@ if ($action === 'save' && confirm_sesskey()) {
                  WHERE g.courseid = :courseid";
         foreach ($DB->get_fieldset_sql($sql, ['courseid' => $target]) as $boundcohort) {
             exam_quiz_manager::bind_cohort((int)$boundcohort);
+        }
+        if (exam_preview_lock::is_on()) {
+            exam_preview_lock::reconcile();
         }
     }
     $message = get_string('quizmap_msg_saved', $component, $saved);
@@ -592,6 +607,8 @@ echo '<th>' . get_string('quizmap_col_quiz', $component) . '</th>';
 echo '<th>' . get_string('quizmap_col_state', $component) . '</th>';
 echo '</tr></thead><tbody>';
 
+$lockon = exam_preview_lock::is_on();
+$closed = $lockon ? exam_preview_lock::status(array_keys(array_filter(array_column($rows, 'bound', 'bound')))) : [];
 $index = 0;
 foreach ($rows as $key => $row) {
     $slot = $row->slot;
@@ -654,6 +671,11 @@ foreach ($rows as $key => $row) {
     } else {
         echo '<span class="badge text-bg-secondary">' . get_string('quizmap_state_unbound', $component) . '</span>';
     }
+    if ($lockon && $row->bound && $row->unusable === null) {
+        $shut = !empty($closed[$row->bound]);
+        echo ' <span class="badge text-bg-' . ($shut ? 'light' : 'warning') . '">'
+            . get_string($shut ? 'previewlock_closed' : 'previewlock_open', $component) . '</span>';
+    }
     if ($row->notes) {
         echo ' <small>' . s(implode(' ', $row->notes)) . '</small>';
     }
@@ -664,6 +686,16 @@ foreach ($rows as $key => $row) {
 echo '</tbody></table>';
 echo '<button type="submit" class="btn btn-primary">' . get_string('quizmap_save', $component) . '</button>';
 echo '</form>';
+
+echo '<h3 class="mt-4">' . get_string('previewlock', $component) . '</h3>';
+echo '<p>' . get_string($lockon ? 'previewlock_on' : 'previewlock_off', $component) . '</p>';
+if ($lockon) {
+    echo '<form method="post" action="' . (new moodle_url($baseurl, $viewparams))->out() . '">';
+    echo '<input type="hidden" name="sesskey" value="' . sesskey() . '">';
+    echo '<input type="hidden" name="action" value="applylock">';
+    echo '<button type="submit" class="btn btn-outline-secondary">' . get_string('previewlock_apply', $component) . '</button>';
+    echo '</form>';
+}
 
 if ($conflicts) {
     echo '<h3 class="mt-4">' . get_string('quizmap_conflicts', $component) . '</h3>';

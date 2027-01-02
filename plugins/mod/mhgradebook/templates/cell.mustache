@@ -1,0 +1,46 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_mhgradebook/cell
+
+    A cell of the page of one exam: a field or the mark, where it comes from, and what can be done with it.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "value": "40",
+        "words": ["Quiz"],
+        "field": {"key": "3_12", "value": "40", "drawn": "40", "label": "Jordan Example, Reading"},
+        "link": {"text": "Flag", "for": "Jordan Example, Reading", "url": "#"}
+    }
+}}
+{{#field}}
+<input type="text" inputmode="decimal" autocomplete="off" id="mark{{key}}" name="m[{{key}}]" value="{{value}}"
+    class="form-control form-control-sm mod-mhgradebook-field{{#bad}} is-invalid{{/bad}}" aria-label="{{label}}"
+    {{#bad}}aria-invalid="true" aria-describedby="why{{key}}"{{/bad}}>
+<input type="hidden" name="d[{{key}}]" value="{{drawn}}">
+<div class="small text-nowrap">
+    {{#words}}<span class="text-muted">{{.}}</span> {{/words}}
+    {{#link}}<a href="{{url}}">{{text}}<span class="visually-hidden">, {{for}}</span></a>{{/link}}
+</div>
+{{/field}}
+{{^field}}
+{{> mod_mhgradebook/mark }}
+{{#link}}<div class="small"><a href="{{url}}">{{text}}<span class="visually-hidden">, {{for}}</span></a></div>{{/link}}
+{{/field}}

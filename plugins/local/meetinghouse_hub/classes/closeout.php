@@ -332,11 +332,204 @@ class closeout {
         foreach (array_keys($covertag) as $coverageid) {
             coverage::grant($coverageid);
         }
+        transcript_link::class_changed((int) $class->groupid);
         return $done;
     }
 
     /**
-     * Plan and apply in one call. Used by the end-class action.
+     * End a class: its register, its schedule rows and the access they held open.
+     *
+     * The one way a class ends, for the End button and for the nightly task alike. A class without an end
+     * date ends today. Schedule rows end with the class's last day when that is past, or yesterday, so they
+     * read as ended at once.
+     *
+     * @param int $classid
+     * @param bool $onlyifover Leave the class alone unless its last day is past. The task reads the class
+     *     again here, so an end date moved on in the meantime keeps it running.
+     * @return string[]|null One line per write; null when the class was not ended
+     */
+    public static function end_class(int $classid, bool $onlyifover = false): ?array {
+        global $DB;
+
+        $today = \local_meetinghouse_core\schedule_day::today();
+        $class = $DB->get_record('local_meetinghouse_hub_classes', ['id' => $classid]);
+        if (!$class || $class->status === 'ended' || ($onlyifover && (!$class->enddate || $class->enddate >= $today))) {
+            return null;
+        }
+        $now = time();
+        $class->status = 'ended';
+        // A class end date is the midnight of its last day, as a date field gives it.
+        $class->enddate = $class->enddate ?: $today;
+        $class->timemodified = $now;
+        $DB->update_record('local_meetinghouse_hub_classes', $class);
+        if ($class->attendanceid) {
+            class_register::sync($class, (int) $class->attendanceid);
+        }
+
+        // The plan names everyone with a row on the class, so it is drawn before rows that never started are removed.
+        $plan = self::plan($classid);
+        if ($class->enddate < $today) {
+            $DB->execute(
+                "UPDATE {local_meetinghouse_hub_schedule}
+                    SET effectiveto = :lastday, timemodified = :now
+                  WHERE classid = :classid AND effectivefrom <= :lastday2
+                    AND (effectiveto IS NULL OR effectiveto = 0 OR effectiveto > :lastday3)",
+                ['lastday' => $class->enddate, 'now' => $now, 'classid' => $classid,
+                    'lastday2' => $class->enddate, 'lastday3' => $class->enddate]
+            );
+        }
+        // A row that has started ends yesterday and reads as ended at once; one that never started goes.
+        schedule_writer::end_rows(
+            $DB->get_fieldset_select('local_meetinghouse_hub_schedule', 'id', 'classid = :classid', ['classid' => $classid]),
+            null,
+            false
+        );
+
+        // Left behind, the group membership and the course-level teaching role outlive the class and let their
+        // holder take attendance for whichever cohort occupies the level shell next.
+        return self::apply($classid, $plan);
+    }
+
+    /**
+     * Whether an edit moves the end of an ended class to a later day, one it can still run on.
+     *
+     * @param \stdClass $class As it was before the edit
+     * @param int $newend Its new end date, 0 for none
+     * @return bool
+     */
+    public static function is_run_on(\stdClass $class, int $newend): bool {
+        $oldend = (int) $class->enddate;
+        return $class->status === 'ended' && $oldend > 0
+            && (!$newend || ($newend > $oldend && $newend >= \local_meetinghouse_core\schedule_day::today()));
+    }
+
+    /**
+     * Why an ended class cannot run on.
+     *
+     * @param \stdClass $class
+     * @return string A sentence, '' when it can
+     */
+    public static function run_on_refusal(\stdClass $class): string {
+        global $DB;
+        if (!$class->groupid || !$DB->record_exists('groups', ['id' => $class->groupid])) {
+            return get_string('class_runson_nogroup', 'local_meetinghouse_hub');
+        }
+        return $DB->record_exists('local_meetinghouse_hub_classes', ['courseid' => $class->courseid,
+            'groupid' => $class->groupid, 'shiftid' => $class->shiftid, 'status' => 'active'])
+            ? get_string('class_runson_other', 'local_meetinghouse_hub') : '';
+    }
+
+    /**
+     * Put the teachers of an ended class back, now that it runs on: the other side of end_class().
+     *
+     * The class is active again and its register is in line with it. Those who were on its schedule to the end get
+     * their rows and their access back. Somebody who left it earlier does not, nor does somebody who has been
+     * given another class at that time since.
+     *
+     * @param \stdClass $class
+     * @param int $stopped The day it had stopped, from class_register::stopped_on()
+     * @return \stdClass back (names), left (lines: who was not put back, and why), both as HTML
+     */
+    public static function run_on(\stdClass $class, int $stopped): \stdClass {
+        global $DB;
+
+        $out = (object) ['back' => [], 'left' => []];
+        $rows = $DB->get_records_select(
+            'local_meetinghouse_hub_schedule',
+            'classid = ? AND effectiveto >= ?',
+            [$class->id, \local_meetinghouse_core\schedule_day::day_before(
+                \local_meetinghouse_core\schedule_day::midnight($stopped)
+            )],
+            'userid, dayofweek, id'
+        );
+        // Ended by hand, its rows end the day before; ended by its date, on it.
+        $last = $rows ? max(array_map('intval', array_column($rows, 'effectiveto'))) : 0;
+        $byuser = [];
+        foreach ($rows as $row) {
+            if ((int) $row->effectiveto === $last) {
+                $byuser[(int) $row->userid][] = $row;
+            }
+        }
+        foreach ($byuser as $userid => $theirs) {
+            $user = \core_user::get_user($userid);
+            if (!$user || $user->deleted) {
+                continue;
+            }
+            $name = s(fullname($user));
+            if (!schedule_writer::can_enrol($class, $userid)) {
+                $out->left[] = get_string('class_runson_noenrol', 'local_meetinghouse_hub', $name);
+                continue;
+            }
+            $taken = self::reopen_rows($class, $userid, $theirs, $stopped);
+            foreach ($taken as $conflict) {
+                $out->left[] = $name . ': ' . $conflict;
+            }
+            if (count($taken) < count($theirs)) {
+                schedule_writer::open_access($class, $userid);
+                $out->back[$userid] = $name;
+            }
+        }
+        roster::reset_cache();
+        transcript_link::class_changed((int) $class->groupid);
+        return $out;
+    }
+
+    /**
+     * Let a teacher's rows on a class that runs on go on with it, but for those at a time they were given another
+     * class for since it stopped.
+     *
+     * @param \stdClass $class
+     * @param int $userid
+     * @param \stdClass[] $rows
+     * @param int $stopped
+     * @return string[] One line for each row left as it was
+     */
+    private static function reopen_rows(\stdClass $class, int $userid, array $rows, int $stopped): array {
+        global $DB;
+
+        $end = (int) $class->enddate ?: null;
+        $before = $DB->get_fieldset_select(
+            'local_meetinghouse_hub_schedule',
+            'id',
+            'userid = ? AND effectivefrom <= ?',
+            [$userid, $stopped]
+        );
+        $conflicts = [];
+        $taken = [];
+        foreach ($rows as $row) {
+            $dow = (int) $row->dayofweek;
+            $first = schedule_writer::first_on_or_after(\local_meetinghouse_core\schedule_day::today(), $dow);
+            $conflicts[$dow] ??= schedule_writer::conflicts($class, $userid, $dow, $first, $end, $before);
+            if (isset($conflicts[$dow][(int) $row->timeslotid])) {
+                $taken[] = $conflicts[$dow][(int) $row->timeslotid];
+                continue;
+            }
+            $DB->update_record('local_meetinghouse_hub_schedule', (object) ['id' => $row->id, 'effectiveto' => $end,
+                'timemodified' => time()]);
+        }
+        return $taken;
+    }
+
+    /**
+     * Running classes whose last day is past.
+     *
+     * @return \stdClass[] id, enddate, groupname, coursename
+     */
+    public static function due(): array {
+        global $DB;
+        return $DB->get_records_sql(
+            "SELECT cl.id, cl.enddate, g.name AS groupname, c.shortname AS coursename
+               FROM {local_meetinghouse_hub_classes} cl
+          LEFT JOIN {groups} g ON g.id = cl.groupid
+          LEFT JOIN {course} c ON c.id = cl.courseid
+              WHERE cl.status = 'active' AND cl.enddate > 0 AND cl.enddate < :today
+           ORDER BY cl.enddate, cl.id",
+            ['today' => \local_meetinghouse_core\schedule_day::today()]
+        );
+    }
+
+    /**
+     * Plan and apply in one call. Used when a class is deleted or an edit ends it.
      *
      * @param int $classid
      * @return string[]

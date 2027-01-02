@@ -1,0 +1,104 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_mhgradebook/total_page
+
+    The score of one student for a whole exam, typed over the parts or given back to them.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "nav": {"class": "Class A", "tabs": [{"name": "Whole class", "url": "#", "current": true}, {"name": "Exam 1", "url": "#"}]},
+        "backurl": "#",
+        "student": "Jordan Example",
+        "exam": "Exam 1",
+        "hasscore": true,
+        "score": "70",
+        "hassofar": true,
+        "drawn": "70",
+        "max": "100",
+        "source": "typed for the whole exam",
+        "hasparts": true,
+        "partspct": "80",
+        "partsdone": true,
+        "url": "#",
+        "sesskey": "abc",
+        "cantype": true,
+        "canreturn": true,
+        "reason": true
+    }
+}}
+<div class="mod-mhgradebook">
+    {{#nav}}{{> mod_mhgradebook/nav }}{{/nav}}
+    <h4>{{student}}, {{exam}}</h4>
+    <p><a href="{{backurl}}">{{#str}} backtoexam, mhgradebook {{/str}}</a></p>
+    <dl>
+        <dt>{{#str}} stands, mhgradebook {{/str}}</dt>
+        <dd>
+            {{#hasscore}}
+            {{#isflagged}}<s class="text-muted">{{score}}</s> <span class="badge text-bg-danger">
+                {{#str}} countszero, mhgradebook {{/str}}</span>{{/isflagged}}
+            {{^isflagged}}{{score}}{{/isflagged}}
+            {{#str}} outof, mhgradebook, {{max}} {{/str}}<div class="small text-muted">{{source}}</div>
+            {{/hasscore}}
+            {{^hasscore}}{{#str}} blank, mhgradebook {{/str}}{{/hasscore}}
+        </dd>
+        {{#hasparts}}
+        <dt>{{#str}} fromparts, mhgradebook {{/str}}</dt>
+        <dd>
+            {{#hassofar}}{{partspct}}%{{^partsdone}} <span class="small text-muted">
+                {{#str}} sofarword, mhgradebook {{/str}}</span>{{/partsdone}}{{/hassofar}}
+            {{^hassofar}}{{#str}} blank, mhgradebook {{/str}}{{/hassofar}}
+        </dd>
+        {{/hasparts}}
+    </dl>
+    {{#released}}<div class="alert alert-info">{{#str}} totalreleased, mhgradebook {{/str}}</div>{{/released}}
+    {{#cantype}}
+    <form method="post" action="{{url}}" class="mb-4">
+        <h5>{{#str}} typetotal, mhgradebook {{/str}}</h5>
+        {{#hasparts}}<p>{{#str}} typetotal_help, mhgradebook {{/str}}</p>{{/hasparts}}
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <input type="hidden" name="drawn" value="{{drawn}}">
+        <div class="mb-2">
+            <label class="form-label" for="score">{{#str}} scoreoutof, mhgradebook, {{max}} {{/str}}</label>
+            <input type="text" inputmode="decimal" autocomplete="off" class="form-control mod-mhgradebook-field" id="score"
+                name="score" value="{{drawn}}" required>
+        </div>
+        {{#reason}}
+        <div class="mb-2">
+            <label class="form-label" for="typereason">{{#str}} reasonlocked, mhgradebook {{/str}}</label>
+            <input type="text" class="form-control" id="typereason" name="reason" maxlength="255">
+        </div>
+        {{/reason}}
+        <button type="submit" class="btn btn-primary">{{#str}} savetotal, mhgradebook {{/str}}</button>
+    </form>
+    {{/cantype}}
+    {{#canreturn}}
+    <form method="post" action="{{url}}" class="mb-4">
+        <h5>{{#str}} giveback, mhgradebook {{/str}}</h5>
+        <p>{{#str}} giveback_help, mhgradebook {{/str}}</p>
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <input type="hidden" name="do" value="return">
+        <label class="form-label" for="returnreason">{{#str}} giveback_why, mhgradebook {{/str}}</label>
+        <input type="text" class="form-control mb-2" id="returnreason" name="reason" maxlength="255" required>
+        <button type="submit" class="btn btn-secondary">{{#str}} giveback, mhgradebook {{/str}}</button>
+    </form>
+    {{/canreturn}}
+    {{#flagurl}}<p><a href="{{flagurl}}">{{#str}} examflag, mhgradebook {{/str}}</a></p>{{/flagurl}}
+</div>

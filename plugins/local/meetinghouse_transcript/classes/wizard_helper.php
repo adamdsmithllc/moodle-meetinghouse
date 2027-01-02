@@ -25,33 +25,14 @@ namespace local_meetinghouse_transcript;
  */
 class wizard_helper {
     /**
-     * Check if a cohort already has a hub course (contains mhattendance).
+     * The transcript course a cohort has, or the one New intake made for it before.
      *
      * @param int $cohortid
      * @return object|null The course record if found, null otherwise.
      */
     public static function cohort_has_hub_course(int $cohortid): ?object {
-        global $DB;
-
-        // Find courses where this cohort is enrolled via cohort enrol. EXISTS
-        // rather than DISTINCT, which not every database takes over text columns.
-        $courses = $DB->get_records_sql(
-            "SELECT c.*
-               FROM {course} c
-              WHERE EXISTS (SELECT 1
-                              FROM {enrol} e
-                             WHERE e.courseid = c.id AND e.enrol = 'cohort' AND e.customint1 = :cohortid)
-           ORDER BY c.id ASC",
-            ['cohortid' => $cohortid]
-        );
-
-        foreach ($courses as $course) {
-            if (data_collector::course_has_module($course->id, 'mhattendance')) {
-                return $course;
-            }
-        }
-
-        return null;
+        $courseid = transcript_course_builder::find_course($cohortid)->courseid;
+        return $courseid ? get_course($courseid) : null;
     }
 
     /**

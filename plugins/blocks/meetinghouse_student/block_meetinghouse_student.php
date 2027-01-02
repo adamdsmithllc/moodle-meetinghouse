@@ -460,6 +460,13 @@ class block_meetinghouse_student extends block_base {
                 . ' ' . get_string('exam_schedule', 'block_meetinghouse_student') . '</a>';
         }
 
+        if (class_exists('\\local_meetinghouse_transcript\\rating_scales')) {
+            $html .= '<a href="' . (new moodle_url('/local/meetinghouse_transcript/scales.php'))->out(false)
+                . '" class="small d-block py-1">'
+                . $OUTPUT->pix_icon('i/scales', '', 'moodle', ['class' => 'icon', 'style' => 'width:14px'])
+                . ' ' . get_string('rscales', 'local_meetinghouse_transcript') . '</a>';
+        }
+
         $html .= '<a href="' . (new moodle_url('/grade/report/overview/index.php'))->out(false)
             . '" class="small d-block py-1">'
             . $OUTPUT->pix_icon('i/grades', '', 'moodle', ['class' => 'icon', 'style' => 'width:14px'])
@@ -590,7 +597,8 @@ class block_meetinghouse_student extends block_base {
                JOIN {mhattendance} ca ON ca.course = e.courseid
            GROUP BY cm.cohortid"
         );
-        $activeids = [];
+        // And those with a class on today, where the last of the dates does not say so.
+        $activeids = array_map('intval', array_keys(\mod_mhattendance\api::get_active_cohorts()));
         foreach ($cohortdates as $r) {
             if (
                 (int) $r->mindate > 0 && (int) $r->maxdate > 0
@@ -599,6 +607,7 @@ class block_meetinghouse_student extends block_base {
                 $activeids[] = (int) $r->cohortid;
             }
         }
+        $activeids = array_unique($activeids);
 
         if (empty($activeids)) {
             return '<p class="small text-muted">'

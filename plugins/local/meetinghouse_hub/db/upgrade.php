@@ -113,5 +113,10 @@ function xmldb_local_meetinghouse_hub_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120900, 'local', 'meetinghouse_hub');
     }
 
+    if ($oldversion < 2027010260) {
+        // No schema change: the new version makes Moodle read the task that ends classes.
+        upgrade_plugin_savepoint(true, 2027010260, 'local', 'meetinghouse_hub');
+    }
+
     return true;
 }

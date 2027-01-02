@@ -50,7 +50,7 @@ class early_warning {
 
         $warnings = [];
         foreach ($members as $userid) {
-            $studentwarnings = self::get_student_warnings($userid);
+            $studentwarnings = self::get_student_warnings($userid, $cohortid);
             if (!empty($studentwarnings)) {
                 $warnings[] = (object) [
                     'userid' => $userid,
@@ -85,9 +85,10 @@ class early_warning {
      * Get all warnings for a single student.
      *
      * @param int $userid
+     * @param int $cohortid The program that asks, so that an exam total of another school is not in the answer
      * @return array of warning objects with type, message, data.
      */
-    public static function get_student_warnings(int $userid): array {
+    public static function get_student_warnings(int $userid, int $cohortid = 0): array {
         global $DB;
         $warnings = [];
 
@@ -103,11 +104,14 @@ class early_warning {
                 $hubcourses[] = $cid;
             }
         }
+        // One absence, one warning: a level course the program's own course counts is read there.
+        $warncourses = class_exists('\mod_mhattendance\shared_register')
+            ? \mod_mhattendance\shared_register::without_counted_courses($hubcourses, $userid) : $hubcourses;
 
         // Attendance warnings.
         $attthreshold = (float) (get_config('local_meetinghouse_transcript', 'risk_attendance') ?: 80);
 
-        foreach ($hubcourses as $cid) {
+        foreach ($warncourses as $cid) {
             // The sessions recorded so far, as the at-risk count reads them (Adam, 2026-11-07): the
             // whole-course figure on the transcript hides early absences behind the weeks not yet
             // taught. Fewer than five recorded sessions say nothing yet.
@@ -162,11 +166,11 @@ class early_warning {
         $gradethreshold = (float) (get_config('local_meetinghouse_transcript', 'risk_grade') ?: 60);
 
         // The released scheme total is the figure on the transcript. A student who has one is judged on it.
-        $schemetotal = exam_scheme_engine::latest_released_totals([(int) $userid])[(int) $userid] ?? null;
+        $schemetotal = exam_scheme_engine::latest_released_totals([(int) $userid], $cohortid)[(int) $userid] ?? null;
         if ($schemetotal !== null && $schemetotal < $gradethreshold) {
             // During the next level, while its scheme is a draft, this total still belongs to the
             // level before, so the warning names the level it came from (Adam, 2026-11-07).
-            $level = exam_scheme_engine::latest_released_levels([(int) $userid])[(int) $userid] ?? null;
+            $level = exam_scheme_engine::latest_released_levels([(int) $userid], $cohortid)[(int) $userid] ?? null;
             $warnings[] = (object) [
                 'type' => 'grade_low',
                 'severity' => 'high',
@@ -217,7 +221,7 @@ class early_warning {
         // Behavior warnings.
         $behthreshold = (float) (get_config('local_meetinghouse_transcript', 'risk_behavior') ?: 90);
 
-        foreach ($hubcourses as $cid) {
+        foreach ($warncourses as $cid) {
             $beh = data_collector::get_course_behavior($cid, $userid);
 
             if ($beh->behavior_score < $behthreshold) {
@@ -269,12 +273,12 @@ class early_warning {
         $twoweeksago = $now - (14 * DAYSECS);
         $fourweeksago = $now - (28 * DAYSECS);
 
-        $instances = \mod_mhattendance\api::get_instances_in_course($courseid);
-        if (empty($instances)) {
+        $registerids = \mod_mhattendance\api::register_ids_for_course($courseid);
+        if (empty($registerids)) {
             return null;
         }
 
-        [$insql, $params] = $DB->get_in_or_equal(array_keys($instances), SQL_PARAMS_NAMED, 'i');
+        [$insql, $params] = $DB->get_in_or_equal($registerids, SQL_PARAMS_NAMED, 'i');
         $params['uid'] = $userid;
 
         // Recent 2 weeks.
@@ -334,20 +338,22 @@ class early_warning {
             return 0;
         }
 
-        $instances = \mod_mhattendance\api::get_instances_in_course($courseid);
-        if (empty($instances)) {
+        $registerids = \mod_mhattendance\api::register_ids_for_course($courseid);
+        if (empty($registerids)) {
             return 0;
         }
 
-        [$insql, $params] = $DB->get_in_or_equal(array_keys($instances), SQL_PARAMS_NAMED);
+        [$insql, $params] = $DB->get_in_or_equal($registerids, SQL_PARAMS_NAMED);
         $params['uid'] = $userid;
 
         // Every mark, newest first: a day recorded present, late or excused
         // between two absences ends the run, whatever the calendar gap.
+        // A mark on a day that became a holiday counts for nothing, here too.
+        $notholiday = \mod_mhattendance\api::not_on_holiday_sql('a');
         $rows = $DB->get_records_sql(
-            "SELECT id, sessdate, status FROM {mhattendance_records}
-              WHERE instanceid {$insql} AND userid = :uid
-           ORDER BY sessdate DESC, id DESC",
+            "SELECT a.id, a.sessdate, a.status FROM {mhattendance_records} a
+              WHERE a.instanceid {$insql} AND a.userid = :uid AND $notholiday
+           ORDER BY a.sessdate DESC, a.id DESC",
             $params
         );
         if (empty($rows)) {
@@ -394,12 +400,12 @@ class early_warning {
             return 0;
         }
 
-        $instances = \mod_mhattendance\api::get_instances_in_course($courseid);
-        if (empty($instances)) {
+        $registerids = \mod_mhattendance\api::register_ids_for_course($courseid);
+        if (empty($registerids)) {
             return 0;
         }
 
-        [$insql, $params] = $DB->get_in_or_equal(array_keys($instances), SQL_PARAMS_NAMED);
+        [$insql, $params] = $DB->get_in_or_equal($registerids, SQL_PARAMS_NAMED);
         $params['uid'] = $userid;
         $params['since'] = time() - ($days * DAYSECS);
 

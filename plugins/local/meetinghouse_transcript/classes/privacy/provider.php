@@ -30,6 +30,7 @@ use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\contextlist;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
+use local_meetinghouse_transcript\exam_integrity;
 
 /**
  * Privacy API implementation.
@@ -56,7 +57,7 @@ class provider implements
     private const PREFERENCE = 'local_meetinghouse_transcript_extexam_migdismissed';
 
     /** @var string[] File areas filed under the student's user id. */
-    private const USER_FILEAREAS = ['generated', 'certificates'];
+    private const USER_FILEAREAS = ['generated', 'certificates', 'issued'];
 
     /**
      * The tables handled by one shared set of rules, by short name.
@@ -94,8 +95,8 @@ class provider implements
         ],
         'exam_grades' => [
             'user' => 'userid',
-            'staff' => ['gradedby' => 0],
-            'fields' => ['examid', 'userid', 'score', 'gradedby', 'timegraded'],
+            'staff' => ['gradedby' => 0, 'flaggedby' => null],
+            'fields' => ['examid', 'userid', 'score', 'gradedby', 'timegraded', 'flagged', 'flaggedby', 'timeflagged', 'flagnote'],
         ],
         'exam_makeups' => [
             'user' => 'userid',
@@ -109,10 +110,25 @@ class provider implements
             'fields' => ['userid', 'route', 'fromcohortid', 'tocohortid', 'leftclass', 'classname', 'result', 'note', 'createdby',
                 'timecreated', 'placedby', 'timeplaced', 'placenote'],
         ],
+        'reissues' => [
+            'user' => 'userid',
+            'staff' => ['doneby' => 0],
+            'fields' => ['issueid', 'newissueid', 'userid', 'reason', 'doneby', 'timecreated'],
+        ],
         'exam_grade_history' => [
             'user' => 'userid',
             'staff' => ['changedby' => 0],
             'fields' => ['examid', 'userid', 'action', 'oldscore', 'newscore', 'changedby', 'note', 'timechanged'],
+        ],
+        'class_ratings' => [
+            'user' => 'userid',
+            'staff' => ['teacherid' => null],
+            'fields' => ['groupid', 'userid', 'teacherid', 'labelid', 'note', 'timemodified'],
+        ],
+        'class_rating_answers' => [
+            'user' => 'teacherid',
+            'staff' => [],
+            'fields' => ['requestid', 'teacherid', 'timecreated'],
         ],
         'examrev_attempt' => [
             'user' => 'userid',
@@ -140,10 +156,25 @@ class provider implements
             'staff' => ['createdby' => 0],
             'fields' => ['cohortid', 'createdby', 'timecreated'],
         ],
+        'scale_versions' => [
+            'user' => null,
+            'staff' => ['createdby' => 0, 'publishedby' => 0],
+            'fields' => ['createdby', 'timecreated', 'publishedby', 'timepublished'],
+        ],
         'exam_schemes' => [
             'user' => null,
             'staff' => ['createdby' => 0, 'releasedby' => null],
             'fields' => ['cohortid', 'createdby', 'releasedby', 'releasedat'],
+        ],
+        'class_rating_requests' => [
+            'user' => null,
+            'staff' => ['requestedby' => 0],
+            'fields' => ['groupid', 'requestedby', 'note', 'timecreated'],
+        ],
+        'report_notes' => [
+            'user' => null,
+            'staff' => ['usermodified' => 0],
+            'fields' => ['cohortid', 'groupid', 'note', 'usermodified', 'timemodified'],
         ],
         'examrev_flagged' => [
             'user' => null,
@@ -191,6 +222,10 @@ class provider implements
             'timecreated' => 'privacy:metadata:issues:timecreated',
             'docname'     => 'privacy:metadata:issues:docname',
             'docissuer'   => 'privacy:metadata:issues:docissuer',
+            'tenantid'    => 'privacy:metadata:issues:tenantid',
+            'coursesjson' => 'privacy:metadata:issues:coursesjson',
+            'supersededat' => 'privacy:metadata:issues:supersededat',
+            'reissueof'   => 'privacy:metadata:issues:reissueof',
         ], 'privacy:metadata:issues');
 
         $collection->add_database_table('local_meetinghouse_transcript_exam_sittings', [
@@ -632,15 +667,14 @@ class provider implements
                 $subcontext,
                 (object) ['records' => array_values($own), 'actedon' => $acted]
             );
-            if ($short === 'absences') {
-                foreach ($own as $absence) {
-                    writer::with_context($context)->export_area_files(
-                        array_merge($subcontext, [(string) $absence->id]),
-                        'local_meetinghouse_transcript',
-                        'absence_documentation',
-                        (int) $absence->id
-                    );
-                }
+            $area = ['absences' => 'absence_documentation', 'exam_grades' => exam_integrity::FILEAREA][$short] ?? null;
+            foreach ($area ? $own : [] as $record) {
+                writer::with_context($context)->export_area_files(
+                    array_merge($subcontext, [(string) $record->id]),
+                    'local_meetinghouse_transcript',
+                    $area,
+                    (int) $record->id
+                );
             }
         }
 
@@ -707,6 +741,7 @@ class provider implements
         foreach ($absenceids as $id) {
             $fs->delete_area_files($contextid, 'local_meetinghouse_transcript', 'absence_documentation', (int) $id);
         }
+        exam_integrity::delete_evidence("userid {$insql}", $params);
         foreach ($userids as $userid) {
             foreach (self::USER_FILEAREAS as $area) {
                 $fs->delete_area_files($contextid, 'local_meetinghouse_transcript', $area, (int) $userid);
@@ -873,7 +908,7 @@ class provider implements
                          SET userid = NULL, studentid = 0, generatedby = 0, docname = NULL");
 
         $fs = get_file_storage();
-        foreach (array_merge(self::USER_FILEAREAS, ['absence_documentation']) as $area) {
+        foreach (array_merge(self::USER_FILEAREAS, ['absence_documentation', exam_integrity::FILEAREA]) as $area) {
             $fs->delete_area_files($context->id, 'local_meetinghouse_transcript', $area);
         }
         foreach (self::TABLES as $short => $spec) {

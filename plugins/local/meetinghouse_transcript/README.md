@@ -1,6 +1,6 @@
 # Transcripts (local_meetinghouse_transcript)
 
-Part of Meetinghouse, a suite of twelve free plugins that runs a language school or an intensive language program inside Moodle.
+Part of Meetinghouse, a suite of thirteen free plugins that runs a language school or an intensive language program inside Moodle.
 
 Transcripts, certificates, exam schemes and schedules, cohort dashboards, client reports, early warnings and the guided wizards for cohort-based language programs.
 
@@ -8,16 +8,22 @@ Transcripts, certificates, exam schemes and schedules, cohort dashboards, client
 - **Transcripts**: PDF, on-screen and CSV, with configurable fields and branding
 - **Certificates**: single-page landscape PDF with key metrics
 - **Exam schemes**: weighted exams per cohort, grade entry with cell locks, release to students
+- **Academic integrity**: a flag on an exam score, with a note and evidence files; the score earned stays on record and counts as 0 everywhere until the flag is lifted
+- **Exam preview lock**: keeps exam papers closed to non-editing teachers; off until a site admin turns it on
 - **Makeup exams**: one student's own sitting of a missed exam, on the same quiz, a different quiz, on paper or oral; the class's quiz settings are not touched
 - **Bring a student back**: into the same program or a later one, where they left off, by a new placement test or by a verified outside score; every return is kept on record
 - **Student feedback**: what students said about a teacher in Moodle Feedback surveys, as figures only, never on fewer than three students
 - **Exam schedule**: sittings, rooms and invigilators built from the program schedule
+- **Rating scales**: the speaking and writing scales the school marks by, for every student and teacher to read before an exam; a ready-made set from Pre-A1 to B2, each school's own copies and scales, and every published version kept
 - **English exams register**: results from outside exams, with two-step verification
 - **Cohort dashboard**: attendance trend, grade distribution and placement results
-- **Client report**: Excel report per client, formative and summative
+- **Client report**: per client, formative and summative, as an Excel workbook or as a PDF with one class a page
+- **Issued documents**: every transcript and certificate that was issued; one can be given again as it was, or replaced by one with today's figures
+- **Class ratings and notes**: teachers rate the students of their classes in the school's own words and colors, the office asks for it by a date, and both print in the client report with the office's own notes
 - **Early warnings**: students at risk by attendance, grades and behavior
 - **Institutional analytics**: year-over-year figures and cohort comparison
 - **Wizards**: first-time setup, new intake, end-of-program closeout
+- **Transcript course**: one course that holds what is on record for a program, with a group, a section and an exam gradebook for each class, one attendance register, and a place for surveys about teachers; it follows moves, promotions, returns and changes of teacher by itself
 - **Group management**: move and promote students between classes, with grades carried over
 - **Schools**: each school sees its own cohorts only; site admins see every school
 - **Auto-generation**: scheduled task that issues transcripts when a program ends

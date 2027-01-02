@@ -73,6 +73,7 @@ class pm_roles {
                     'local/meetinghouse_transcript:viewexamreview_student',
                     'mod/mhcat:view',
                     'mod/mhcat:attempt',
+                    'mod/mhgradebook:view',
                 ],
                 'prohibit' => [
                     'mod/mhattendance:takeattendance',
@@ -101,7 +102,10 @@ class pm_roles {
                     'mod/mhattendance:viewall',
                     'mod/mhcat:view',
                     'mod/mhcat:viewallresults',
+                    'mod/mhgradebook:view',
+                    'mod/mhgradebook:viewgrades',
                     'local/meetinghouse_transcript:enterexamgrades',
+                    'local/meetinghouse_transcript:giveclassratings',
                     'local/meetinghouse_transcript:schedulemakeups',
                     'local/meetinghouse_transcript:viewexamgrades',
                     'local/meetinghouse_transcript:viewexamreview_teacher',
@@ -139,6 +143,9 @@ class pm_roles {
                 'allow' => [
                     'block/meetinghouse_coordinator:myaddinstance',
                     'mod/mhattendance:view',
+                    'mod/mhgradebook:view',
+                    'mod/mhgradebook:viewgrades',
+                    'mod/mhgradebook:viewallgroups',
                     'local/meetinghouse_transcript:generate',
                     'local/meetinghouse_transcript:viewall',
                     'local/meetinghouse_transcript:viewown',
@@ -191,6 +198,9 @@ class pm_roles {
                 'allow' => [
                     'block/meetinghouse_coordinator:myaddinstance',
                     'mod/mhattendance:view',
+                    'mod/mhgradebook:view',
+                    'mod/mhgradebook:viewgrades',
+                    'mod/mhgradebook:viewallgroups',
                     'local/meetinghouse_transcript:generate',
                     'local/meetinghouse_transcript:viewclientreport',
                     'local/meetinghouse_transcript:viewall',
@@ -243,6 +253,9 @@ class pm_roles {
                     'mod/mhattendance:markexcused',
                     'mod/mhattendance:audit',
                     'mod/mhattendance:logbehavior',
+                    'mod/mhgradebook:view',
+                    'mod/mhgradebook:viewgrades',
+                    'mod/mhgradebook:viewallgroups',
                     'local/meetinghouse_hub:reviewattendancerequests',
                     'local/meetinghouse_hub:viewclasses',
                     'local/meetinghouse_hub:viewown',
@@ -264,6 +277,9 @@ class pm_roles {
                     'local/meetinghouse_transcript:viewexamreview_teacher',
                     'local/meetinghouse_transcript:viewexamreview_coordinator',
                     'local/meetinghouse_transcript:viewcohortreports',
+                    // The lead teacher arranges the exams, so they can look at a paper the exam preview
+                    // lock closes to other teachers.
+                    'mod/quiz:preview',
                     'moodle/user:viewdetails',
                     'moodle/user:viewalldetails',
                     'moodle/site:accessallgroups',
@@ -316,6 +332,7 @@ class pm_roles {
                     'local/meetinghouse_transcript:viewown',
                     'local/meetinghouse_transcript:viewexamreview_student',
                     'mod/mhcat:view',
+                    'mod/mhgradebook:view',
                 ],
                 'prohibit' => [
                     'mod/mhattendance:takeattendance',

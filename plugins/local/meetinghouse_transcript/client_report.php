@@ -17,10 +17,8 @@
 /**
  * Client report.
  *
- * Pick a client, pick cohorts under that client, generate
- * a multi-page landscape PDF: dashboard page first, then one page per
- * class with ID number, name, native-language name, placement and exam
- * total grade. Admin-only.
+ * Pick a client, pick cohorts under that client, generate a workbook or
+ * a landscape PDF: the dashboard first, then one sheet or page per class.
  *
  * @package    local_meetinghouse_transcript
  * @copyright  2026 Adam D. Smith, LLC (New England Language Training)
@@ -29,6 +27,7 @@
 
 require_once(__DIR__ . '/../../config.php');
 
+use local_meetinghouse_transcript\class_ratings;
 use local_meetinghouse_transcript\school_scope;
 
 require_login();
@@ -156,6 +155,26 @@ foreach ($types as $val => $meta) {
 echo html_writer::end_div();
 echo html_writer::end_div();
 
+// The file: a workbook to go on with, or pages to send or print.
+echo html_writer::start_tag('fieldset', ['class' => 'mb-4']);
+echo html_writer::tag('legend', get_string('crp_file', 'local_meetinghouse_transcript'), ['class' => 'form-label fw-bold fs-6']);
+foreach (['xlsx', 'pdf'] as $val) {
+    echo html_writer::start_div('form-check');
+    echo html_writer::empty_tag('input', [
+        'class'   => 'form-check-input',
+        'type'    => 'radio',
+        'name'    => 'fileformat',
+        'id'      => 'cr-file-' . $val,
+        'value'   => $val,
+        'checked' => $val === 'xlsx' ? 'checked' : null,
+    ]);
+    echo html_writer::tag('label', get_string('crp_file_' . $val, 'local_meetinghouse_transcript'), [
+        'class' => 'form-check-label', 'for' => 'cr-file-' . $val,
+    ]);
+    echo html_writer::end_div();
+}
+echo html_writer::end_tag('fieldset');
+
 // English exams taken elsewhere: off unless ticked; verified results only (ruling X5).
 echo html_writer::start_div('mb-4 form-check');
 echo html_writer::empty_tag('input', [
@@ -220,6 +239,13 @@ echo html_writer::tag('button', get_string('cr_generate', 'local_meetinghouse_tr
     'class' => 'btn btn-primary',
     'id'    => 'cr-submit',
 ]);
+if (has_capability(class_ratings::MANAGE, $context)) {
+    echo ' ' . html_writer::tag('button', get_string('crnote_button', 'local_meetinghouse_transcript'), [
+        'type'  => 'submit',
+        'class' => 'btn btn-secondary',
+        'formaction' => (new moodle_url('/local/meetinghouse_transcript/client_report_notes.php'))->out(false),
+    ]);
+}
 echo html_writer::end_div();
 
 echo html_writer::end_tag('form');

@@ -33,7 +33,7 @@
         "placementurl": "#",
         "hasexams": true, "chart": "",
         "exams": [{
-            "name": "Midterm", "sub": "A2, weight 40", "result": {"value": "72", "low": false},
+            "name": "Midterm", "sub": "A2, weight 40", "result": {"value": "72", "low": false, "flagged": false},
             "class": {"none": false, "few": false, "value": "71.4", "range": "", "n": 12},
             "samestart": {"none": false, "few": true, "value": "", "range": "", "n": 3},
             "diff": "-", "percentile": "-"
@@ -96,7 +96,10 @@
                         <tr>
                             <td>{{{name}}}<span class="mh-cp-sub">{{sub}}</span></td>
                             <td class="mh-cp-num">
-                                {{#result}}<span {{#low}}class="text-danger fw-bold"{{/low}}>{{value}}</span>{{/result}}
+                                {{#result}}
+                                <span {{#low}}class="text-danger fw-bold"{{/low}}>{{value}}</span>
+                                {{#flagged}}<span class="mh-cp-sub">{{#str}}es_int_countszero, local_meetinghouse_transcript{{/str}}</span>{{/flagged}}
+                                {{/result}}
                             </td>
                             <td class="mh-cp-num">{{#class}}{{> block_meetinghouse_admin/class_progress_figure }}{{/class}}</td>
                             <td class="mh-cp-num">

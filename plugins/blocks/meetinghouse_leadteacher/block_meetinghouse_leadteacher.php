@@ -269,6 +269,17 @@ class block_meetinghouse_leadteacher extends block_base {
                 get_string('grade_entry', 'block_meetinghouse_leadteacher')
             );
         }
+        if (
+            class_exists('\\local_meetinghouse_transcript\\exam_integrity')
+            && \local_meetinghouse_transcript\exam_integrity::can_flag()
+        ) {
+            $grades .= $this->link(
+                '/local/meetinghouse_transcript/exam_integrity.php',
+                [],
+                'i/flagged',
+                get_string('es_int_all', 'local_meetinghouse_transcript')
+            );
+        }
         // The exam schedule arrived in a later transcript release than the
         // rest, so its class and capability are checked before use.
         if (
@@ -311,6 +322,15 @@ class block_meetinghouse_leadteacher extends block_base {
                 [],
                 'i/calendar',
                 get_string('makeups', 'local_meetinghouse_transcript')
+            );
+        }
+
+        if (class_exists('\\local_meetinghouse_transcript\\rating_scales')) {
+            $grades .= $this->link(
+                '/local/meetinghouse_transcript/scales.php',
+                [],
+                'i/scales',
+                get_string('rscales', 'local_meetinghouse_transcript')
             );
         }
 

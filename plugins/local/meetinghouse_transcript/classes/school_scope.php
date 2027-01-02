@@ -129,6 +129,35 @@ class school_scope {
     }
 
     /**
+     * Those of some cohorts that are in the same school as another one. Without a viewer: for work that reads a student's
+     * results in several programs, and must not take one school's into another. Cohorts in no school go together.
+     *
+     * @param int $cohortid
+     * @param int[] $cohortids
+     * @return int[]
+     */
+    public static function of_same_school(int $cohortid, array $cohortids): array {
+        global $DB;
+        $cohortids = array_values(array_unique(array_map('intval', $cohortids)));
+        [$insql, $params] = $DB->get_in_or_equal(array_merge($cohortids, [$cohortid]));
+        $schools = [];
+        foreach (
+            $DB->get_records_select(
+                'local_meetinghouse_transcript_tenant_cohorts',
+                "cohortid $insql",
+                $params,
+                '',
+                'id, cohortid, tenantid'
+            ) as $row
+        ) {
+            $schools[(int)$row->cohortid][] = (int)$row->tenantid;
+        }
+        $own = $schools[$cohortid] ?? [];
+        return array_values(array_filter($cohortids, static fn($id) => $id === $cohortid
+            || ($own ? (bool)array_intersect($own, $schools[$id] ?? []) : !isset($schools[$id]))));
+    }
+
+    /**
      * Whether a scoped viewer has nothing to see at all, so a page should
      * print the notice and stop.
      */

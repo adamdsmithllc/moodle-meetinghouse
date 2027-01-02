@@ -38,6 +38,8 @@ require_once($GLOBALS['CFG']->libdir . '/pdflib.php');
  * @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
  */
 class transcript_pdf extends \pdf {
+    use output\pdf_scripts;
+
     /** @var string Institution name from settings. */
     private string $institution = '';
 
@@ -56,6 +58,9 @@ class transcript_pdf extends \pdf {
     /** @var string Verification code for current transcript. */
     private string $verifycode = '';
 
+    /** @var int|null The school that issues the current transcript, as for branding_for(). */
+    private ?int $schoolid = null;
+
     /** @var array Transcript data from data_collector. */
     private array $data = [];
 
@@ -71,13 +76,15 @@ class transcript_pdf extends \pdf {
      * @param array $data Transcript data from data_collector.
      * @param array $fields Active field keys.
      * @param string $verifycode Verification code.
+     * @param int|null $schoolid The school that issues it, as for branding_for()
      */
-    public function __construct(array $data, array $fields, string $verifycode) {
+    public function __construct(array $data, array $fields, string $verifycode, ?int $schoolid = null) {
         parent::__construct('P', 'mm', 'A4');
 
         $this->data = $data;
         $this->fields = $fields;
         $this->verifycode = $verifycode;
+        $this->schoolid = $schoolid;
 
         $this->apply_branding((int) ($data['student']->userid ?? 0));
 
@@ -170,7 +177,7 @@ class transcript_pdf extends \pdf {
      * @return string PDF content as string.
      */
     public function render(): string {
-        $this->add_student($this->data, $this->verifycode);
+        $this->add_student($this->data, $this->verifycode, $this->schoolid);
         return $this->Output('', 'S');
     }
 
@@ -181,13 +188,15 @@ class transcript_pdf extends \pdf {
      *
      * @param array $data Transcript data from data_collector.
      * @param string $verifycode Verification code for this student.
+     * @param int|null $schoolid The school that issues it, as for branding_for()
      */
-    public function add_student(array $data, string $verifycode): void {
+    public function add_student(array $data, string $verifycode, ?int $schoolid = null): void {
         // A page's footer is drawn when the page closes, so the previous
         // student's last page must close before its code is replaced.
         $this->endPage();
         $this->data = $data;
         $this->verifycode = $verifycode;
+        $this->schoolid = $schoolid;
         $this->apply_branding((int) ($data['student']->userid ?? 0));
 
         $this->startPageGroup();
@@ -214,6 +223,7 @@ class transcript_pdf extends \pdf {
             $this->render_overall_summary();
             $this->render_end_levels();
         }
+        $this->render_integrity();
         $this->render_issue_info();
     }
 
@@ -645,6 +655,35 @@ class transcript_pdf extends \pdf {
     }
 
     /**
+     * Exams of the printed total that count as zero for an academic integrity breach, each with the score
+     * earned, the finding and its date. Nothing is printed when there are none, or when no grade is.
+     */
+    private function render_integrity(): void {
+        $component = 'local_meetinghouse_transcript';
+        $flags = $this->has_field('final_grade') ? ($this->data['exam_scheme_total']->integrity ?? []) : [];
+        if (!$flags) {
+            return;
+        }
+        $this->check_page_break(28);
+        $this->section_heading(get_string('es_int_title', $component));
+        foreach ($flags as $flag) {
+            $this->check_page_break(14);
+            $this->SetFont('helvetica', 'B', 9);
+            $this->Cell(0, 5, format_string(trim($flag->level . ' ' . $flag->examname), true, ['escape' => false])
+                . ': ' . get_string('es_int_countszero', $component), 0, 1, 'L');
+            $this->SetFont('helvetica', '', 8);
+            $this->Cell(0, 4, get_string('es_int_pdfline', $component, (object) [
+                'score' => format_float((float) $flag->score, 2, true, true),
+                'max' => format_float((float) $flag->maxscore, 2, true, true),
+                'date' => userdate((int) $flag->timeflagged, get_string('strftimedate', 'langconfig')),
+            ]), 0, 1, 'L');
+            $this->SetFont('helvetica', 'I', 8);
+            $this->MultiCell(0, 4, (string) $flag->flagnote, 0, 'L', false, 1);
+            $this->Ln(1.5);
+        }
+    }
+
+    /**
      * How the program ended, in one line: one figure each for attendance, grade, and level.
      */
     private function render_results(): void {
@@ -1030,7 +1069,7 @@ class transcript_pdf extends \pdf {
      * @param int $userid
      */
     private function apply_branding(int $userid): void {
-        $branding = self::branding_for($userid);
+        $branding = self::branding_for($userid, $this->schoolid);
         $this->institution = $branding->institution;
         $this->headercolor = $branding->headercolor;
         $this->accentcolor = $branding->accentcolor;
@@ -1040,16 +1079,32 @@ class transcript_pdf extends \pdf {
     // Static helpers.
 
     /**
-     * The branding a student's documents carry: their school's name, colours and footer
-     * when they belong to one, the site settings otherwise. With the setting samebranding every
+     * The branding a student's documents carry: the name, colours and footer of the school that
+     * issues them, the site settings when there is none. With the setting samebranding every
      * document has the site's own, and none says which client a student came from.
      *
      * @param int $userid
+     * @param int|null $schoolid The school the document is on record under, 0 for none. Null for a page that is no
+     *     issued document: the school the student joined last
      * @return \stdClass institution, headercolor, accentcolor, footertext
      */
-    public static function branding_for(int $userid): \stdClass {
-        $same = (bool) get_config('local_meetinghouse_transcript', 'samebranding');
-        $school = $userid > 0 && !$same ? tenant_manager::get_user_school($userid) : null;
+    public static function branding_for(int $userid, ?int $schoolid = null): \stdClass {
+        if (get_config('local_meetinghouse_transcript', 'samebranding')) {
+            return self::branding_of(null);
+        }
+        if ($schoolid !== null) {
+            return self::branding_of($schoolid ? tenant_manager::get_tenant($schoolid) : null);
+        }
+        return self::branding_of($userid > 0 ? tenant_manager::get_user_school($userid) : null);
+    }
+
+    /**
+     * The branding of one school: what it has set, and the site settings for the rest.
+     *
+     * @param \stdClass|null $school Null for the site's own
+     * @return \stdClass institution, headercolor, accentcolor, footertext
+     */
+    public static function branding_of(?\stdClass $school): \stdClass {
         $setting = fn(string $name) => (string) (get_config('local_meetinghouse_transcript', $name) ?: '');
 
         $branding = new \stdClass();
@@ -1163,9 +1218,10 @@ class transcript_pdf extends \pdf {
      * @param int $userid
      * @param string $format
      * @param array $fields Active field keys, empty for all of them
+     * @param int|null $schoolid The school that issues it, as for branding_for()
      * @return array docname (empty when the document has no name on it) and docissuer
      */
-    public static function issue_details(int $userid, string $format, array $fields): array {
+    public static function issue_details(int $userid, string $format, array $fields, ?int $schoolid = null): array {
         global $CFG;
         require_once($CFG->dirroot . '/user/profile/lib.php');
 
@@ -1178,7 +1234,7 @@ class transcript_pdf extends \pdf {
         }
         return [
             'docname' => \core_text::substr($name, 0, 255),
-            'docissuer' => \core_text::substr(self::branding_for($userid)->institution, 0, 255),
+            'docissuer' => \core_text::substr(self::branding_for($userid, $schoolid)->institution, 0, 255),
         ];
     }
 

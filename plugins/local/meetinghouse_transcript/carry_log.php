@@ -27,6 +27,7 @@
 
 require_once(__DIR__ . '/../../config.php');
 
+use local_meetinghouse_transcript\exam_integrity;
 use local_meetinghouse_transcript\grade_transfer_engine;
 use local_meetinghouse_transcript\school_scope;
 
@@ -75,15 +76,22 @@ if ($scopesql !== '') {
     $where[] = $scopesql;
     $sqlparams += $scopeparams;
 }
+// A student of two schools has rows in both: the program a grade was moved in says whose row it is.
+[$scopesql, $scopeparams] = school_scope::cohort_in_sql('ds.cohortid', 'cd');
+if ($scopesql !== '') {
+    $where[] = "EXISTS (SELECT 1 FROM {local_meetinghouse_transcript_exam_schemes} ds WHERE ds.id = c.dstschemeid AND $scopesql)";
+    $sqlparams += $scopeparams;
+}
 $wheresql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
 $userfields = \core_user\fields::for_name()->get_sql('u', false, 'u_', '', true)->selects;
 $byfields = \core_user\fields::for_name()->get_sql('b', false, 'b_', '', true)->selects;
 $rows = $DB->get_records_sql(
-    "SELECT c.*, fg.name AS fromgroupname, tg.name AS togroupname $userfields $byfields
+    "SELECT c.*, COALESCE(eg.flagged, 0) AS flagged, fg.name AS fromgroupname, tg.name AS togroupname $userfields $byfields
        FROM {local_meetinghouse_transcript_grade_carry} c
        JOIN {user} u ON u.id = c.userid
   LEFT JOIN {user} b ON b.id = c.carriedby
+  LEFT JOIN {local_meetinghouse_transcript_exam_grades} eg ON eg.examid = c.srcexamid AND eg.userid = c.userid
   LEFT JOIN {groups} fg ON fg.id = c.fromgroupid
   LEFT JOIN {groups} tg ON tg.id = c.togroupid
      $wheresql
@@ -194,7 +202,8 @@ foreach ($rows as $r) {
             ['userid' => $r->userid]
         ), s(fullname($student))),
         $from,
-        grade_transfer_engine::fmt($r->srcscore) . '/' . grade_transfer_engine::fmt($r->srcmax),
+        exam_integrity::score_html((object) ['score' => $r->srcscore, 'flagged' => $r->flagged])
+            . '/' . grade_transfer_engine::fmt($r->srcmax),
         $to,
         $outcome,
         $r->carriedby ? s(fullname($actor)) : '',

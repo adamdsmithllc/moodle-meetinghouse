@@ -59,7 +59,7 @@ if (!$canteach && !$canviewall) {
 // Resolve the group to show.
 $requestedgroupid = optional_param('groupid', -1, PARAM_INT);
 $resolverequest = ($requestedgroupid === -1) ? 0 : $requestedgroupid;
-$groupid = \mod_mhattendance\api::resolve_group_selection(
+$groupid = \mod_mhattendance\api::resolve_class(
     $instance->id,
     $USER->id,
     $resolverequest
@@ -90,8 +90,12 @@ if ($ym >= 190001 && $ym <= 999912) {
     $focusmonth = (int) userdate($seldate, '%m');
 } else {
     $anchor = $today;
-    if ((int) $instance->enddate > 0 && (int) $instance->enddate < $today) {
-        $anchor = (int) $instance->enddate;
+    $lastday = (int) $instance->enddate;
+    if ($groupid > 0 && ($classrow = \mod_mhattendance\shared_register::row_now($instance->id, $groupid))) {
+        $lastday = (int) $classrow->enddate;
+    }
+    if ($lastday > 0 && $lastday < $today) {
+        $anchor = $lastday;
     }
     $focusyear = (int) userdate($anchor, '%Y');
     $focusmonth = (int) userdate($anchor, '%m');
@@ -102,6 +106,7 @@ $daysinmonth = (int) date('t', $firstts);
 $leadblanks = (int) date('w', $firstts); // 0 = Sunday.
 
 // Sessions (time definitions) and holidays for the whole month in one pass.
+$shared = \mod_mhattendance\shared_register::is_shared($instance->id);
 $sessions = \mod_mhattendance\api::get_sessions($instance->id);
 $monthstart = $firstts;
 $monthend = make_timestamp($focusyear, $focusmonth, $daysinmonth, 0, 0, 0);
@@ -109,6 +114,30 @@ $holidays = mhattendance_get_holiday_set($monthstart, $monthend, (int) $instance
 $activedays = array_map('intval', explode(',', $instance->days_of_week));
 $inststart = (int) $instance->startdate > 0 ? usergetmidnight((int) $instance->startdate) : 0;
 $instend = (int) $instance->enddate > 0 ? usergetmidnight((int) $instance->enddate) : 0;
+
+// What a class has on a day. On a shared register the class chosen has its own dates, days and times.
+$dayinfo = function (int $dayts) use (
+    $instance,
+    $groupid,
+    $shared,
+    $sessions,
+    $holidays,
+    $activedays,
+    $inststart,
+    $instend
+): stdClass {
+    if ($shared) {
+        $day = \mod_mhattendance\shared_register::day_of_class($instance->id, $groupid, $dayts);
+        return (object) ['inrange' => (bool) $day->row, 'active' => $day->active, 'holiday' => $day->holiday,
+            'sessions' => $day->row ? \mod_mhattendance\shared_register::sessions($day->row) : []];
+    }
+    return (object) [
+        'inrange' => ($inststart === 0 || $dayts >= $inststart) && ($instend === 0 || $dayts <= $instend),
+        'active' => in_array((int) date('w', $dayts), $activedays, true),
+        'holiday' => isset($holidays[$dayts]),
+        'sessions' => $sessions,
+    ];
+};
 
 // Classify one session on one day into a state + colour.
 $sessionstate = function (int $dayts, int $sessionnumber) use ($instance, $groupid, $today) {
@@ -203,22 +232,20 @@ for ($i = 0; $i < $leadblanks; $i++) {
 
 for ($day = 1; $day <= $daysinmonth; $day++) {
     $dayts = make_timestamp($focusyear, $focusmonth, $day, 0, 0, 0);
-    $inrange = ($inststart === 0 || $dayts >= $inststart)
-        && ($instend === 0 || $dayts <= $instend);
-    $isactive = in_array((int) date('w', $dayts), $activedays, true);
-    $isholiday = isset($holidays[$dayts]);
+    $info = $dayinfo($dayts);
+    $inrange = $info->inrange;
 
     $inner = html_writer::tag('div', (string) $day, ['class' => 'fw-semibold small text-muted']);
 
-    if ($inrange && $isholiday) {
+    if ($inrange && $info->holiday) {
         $inner .= html_writer::tag(
             'div',
             get_string('cal_holiday', 'mhattendance'),
             ['class' => 'badge text-bg-light border text-muted mt-1']
         );
-    } else if ($inrange && $isactive && !empty($sessions)) {
+    } else if ($inrange && $info->active && !empty($info->sessions)) {
         $dots = '';
-        foreach ($sessions as $sess) {
+        foreach ($info->sessions as $sess) {
             [$state, $badgeclass] = $sessionstate($dayts, (int) $sess->sessionnumber);
             $dots .= html_writer::tag(
                 'span',
@@ -297,15 +324,16 @@ if ($seldate > 0) {
             return '';
         }
         if (!array_key_exists($uid, $takenbycache)) {
-            $u = $DB->get_record('user', ['id' => $uid], 'id, firstname, lastname');
+            $u = \core_user::get_user($uid);
             $takenbycache[$uid] = $u ? fullname($u) : '';
         }
         return $takenbycache[$uid];
     };
 
+    $sessions = $dayinfo($seldate)->sessions;
     if (empty($sessions)) {
         echo $OUTPUT->notification(
-            get_string('no_sessions_configured', 'mhattendance'),
+            get_string($shared ? 'class_notonday' : 'no_sessions_configured', 'mhattendance'),
             'info'
         );
     } else {

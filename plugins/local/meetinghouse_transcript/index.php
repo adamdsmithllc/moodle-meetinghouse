@@ -103,6 +103,11 @@ echo html_writer::link(
     get_string('generate_transcript', 'local_meetinghouse_transcript'),
     ['class' => 'btn btn-primary']
 );
+echo html_writer::link(
+    new moodle_url('/local/meetinghouse_transcript/documents.php'),
+    get_string('docs_title', 'local_meetinghouse_transcript'),
+    ['class' => 'btn btn-outline-primary']
+);
 if (has_capability('local/meetinghouse_transcript:manage', $context) || $tc->is_tenant_admin()) {
     // Check if first-time setup is needed (super admin only).
     if ($tc->is_super_admin() && !get_config('local_meetinghouse_transcript', 'setup_complete')) {
@@ -150,8 +155,8 @@ if (has_capability('local/meetinghouse_transcript:manage', $context) || $tc->is_
     }
 
     echo html_writer::link(
-        new moodle_url('/local/meetinghouse_transcript/setup.php'),
-        get_string('setup_wizard', 'local_meetinghouse_transcript'),
+        new moodle_url('/local/meetinghouse_transcript/transcript_course.php'),
+        get_string('tcourse_title', 'local_meetinghouse_transcript'),
         ['class' => 'btn btn-outline-primary']
     );
 
@@ -224,20 +229,13 @@ echo html_writer::end_div();
 
 // Recent transcript issues  -  scoped to visible students.
 global $DB;
-$visiblestudents = $tc->get_visible_student_ids();
-if (!empty($visiblestudents)) {
-    [$insql, $params] = $DB->get_in_or_equal($visiblestudents, SQL_PARAMS_NAMED);
-    $issues = $DB->get_records_sql(
-        "SELECT * FROM {local_meetinghouse_transcript_issues} WHERE userid {$insql} ORDER BY timecreated DESC",
-        $params,
-        0,
-        50
-    );
-} else if ($tc->is_super_admin()) {
-    $issues = $DB->get_records('local_meetinghouse_transcript_issues', null, 'timecreated DESC', '*', 0, 50);
-} else {
-    $issues = [];
-}
+[$reachsql, $params] = \local_meetinghouse_transcript\issued_documents::reach_sql('i');
+$issues = $DB->get_records_sql(
+    "SELECT i.* FROM {local_meetinghouse_transcript_issues} i WHERE {$reachsql} ORDER BY i.timecreated DESC",
+    $params,
+    0,
+    50
+);
 
 if ($issues) {
     echo $OUTPUT->heading(get_string('recent_transcripts', 'local_meetinghouse_transcript'), 4);
@@ -254,7 +252,10 @@ if ($issues) {
     foreach ($issues as $issue) {
         // Look up from Moodle user table.
         $user = $DB->get_record('user', ['id' => $issue->userid, 'deleted' => 0]);
-        $name = $user ? s(fullname($user)) : get_string('unknown', 'local_meetinghouse_transcript');
+        $name = $user ? html_writer::link(
+            new moodle_url('/local/meetinghouse_transcript/documents.php', ['userid' => $user->id]),
+            s(fullname($user))
+        ) : get_string('unknown', 'local_meetinghouse_transcript');
 
         $verifylink = html_writer::link(
             new moodle_url('/local/meetinghouse_transcript/verify.php', ['code' => $issue->verifycode]),

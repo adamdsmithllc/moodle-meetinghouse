@@ -1,0 +1,76 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/document_again
+
+    One issued document, to give again as it was or to replace by one with today's figures.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "facts": [{"label": "Student", "value": "Casey Sample"}],
+        "replaced": "",
+        "notdocument": false,
+        "form": true,
+        "action": "#",
+        "sesskey": "abc",
+        "error": "",
+        "reason": "",
+        "choices": [{"value": "same", "label": "The same document again", "checked": true, "disabled": false,
+            "help": "Exactly as it was issued, with the same code."}],
+        "back": "#"
+    }
+}}
+<table class="table table-striped w-auto">
+    <tbody>
+        {{#facts}}<tr><th scope="row">{{label}}</th><td>{{value}}</td></tr>{{/facts}}
+    </tbody>
+</table>
+{{#replaced}}<div class="alert alert-warning" role="status">{{replaced}}</div>{{/replaced}}
+{{#error}}<div class="alert alert-danger" role="alert">{{error}}</div>{{/error}}
+{{#form}}
+<form method="post" action="{{action}}">
+    <input type="hidden" name="sesskey" value="{{sesskey}}">
+    <fieldset class="mb-3">
+        <legend class="visually-hidden">{{#str}} docs_what, local_meetinghouse_transcript {{/str}}</legend>
+        {{#choices}}
+        <div class="form-check mb-2">
+            <input class="form-check-input" type="radio" name="action" id="mh-docs-{{value}}" value="{{value}}" required
+                aria-describedby="mh-docs-{{value}}-help"{{#checked}} checked{{/checked}}{{#disabled}} disabled{{/disabled}}>
+            <label class="form-check-label fw-bold" for="mh-docs-{{value}}">{{label}}</label>
+            <div class="text-muted" id="mh-docs-{{value}}-help">{{help}}</div>
+        </div>
+        {{/choices}}
+    </fieldset>
+    <div class="mb-3">
+        <label class="form-label fw-bold" for="mh-docs-reason">{{#str}} docs_reason, local_meetinghouse_transcript {{/str}}</label>
+        <textarea class="form-control" name="reason" id="mh-docs-reason" rows="2" maxlength="1000" required
+            aria-describedby="mh-docs-reason-help">{{reason}}</textarea>
+        <div class="form-text" id="mh-docs-reason-help">{{#str}} docs_reason_help, local_meetinghouse_transcript {{/str}}</div>
+    </div>
+    <button type="submit" class="btn btn-primary">{{#str}} docs_download, local_meetinghouse_transcript {{/str}}</button>
+</form>
+{{/form}}
+{{^form}}
+<p>
+    {{#notdocument}}{{#str}} docs_err_format, local_meetinghouse_transcript {{/str}}{{/notdocument}}
+    {{^notdocument}}{{#choices}}{{help}} {{/choices}}{{/notdocument}}
+</p>
+{{/form}}
+<p class="mt-3"><a href="{{back}}">{{#str}} docs_back, local_meetinghouse_transcript {{/str}}</a></p>

@@ -1,0 +1,87 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_mhgradebook/mark_page
+
+    One mark on one part of an exam: flag, lift, unlock.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "nav": {"class": "Class A", "tabs": [{"name": "Whole class", "url": "#", "current": true}, {"name": "Exam 1", "url": "#"}]},
+        "backurl": "#",
+        "student": "Jordan Example",
+        "exam": "Exam 1",
+        "part": "Reading",
+        "mark": {"value": "40", "words": ["Quiz"]},
+        "max": "50",
+        "url": "#",
+        "sesskey": "abc",
+        "canflag": true,
+        "canunlock": true
+    }
+}}
+<div class="mod-mhgradebook">
+    {{#nav}}{{> mod_mhgradebook/nav }}{{/nav}}
+    <h4>{{student}}</h4>
+    <p><a href="{{backurl}}">{{#str}} backtoexam, mhgradebook {{/str}}</a></p>
+    <dl>
+        <dt>{{exam}}, {{part}} ({{#str}} outof, mhgradebook, {{max}} {{/str}})</dt>
+        <dd>{{#mark}}{{> mod_mhgradebook/mark }}{{/mark}}</dd>
+        {{#isflagged}}
+        <dt>{{#str}} finding, mhgradebook {{/str}}</dt>
+        <dd>{{note}}<div class="small text-muted">{{by}}, {{when}}</div></dd>
+        {{/isflagged}}
+    </dl>
+    {{#why}}<div class="alert alert-info">{{why}}{{#examflagurl}} <a href="{{examflagurl}}">
+        {{#str}} examflag, mhgradebook {{/str}}</a>{{/examflagurl}}</div>{{/why}}
+    {{#canflag}}
+    <form method="post" action="{{url}}" class="mb-4">
+        <h5>{{#str}} flagtitle, mhgradebook {{/str}}</h5>
+        <p>{{#str}} flaghelp, mhgradebook {{/str}}{{#released}} {{#str}} flagreleased, mhgradebook {{/str}}{{/released}}</p>
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <input type="hidden" name="do" value="flag">
+        <label class="form-label" for="flagnote">{{#str}} finding, mhgradebook {{/str}}</label>
+        <textarea class="form-control mb-2" id="flagnote" name="note" rows="3" required></textarea>
+        <button type="submit" class="btn btn-danger">{{#str}} flagbutton, mhgradebook {{/str}}</button>
+    </form>
+    {{/canflag}}
+    {{#canlift}}
+    <form method="post" action="{{url}}" class="mb-4">
+        <h5>{{#str}} liftlink, mhgradebook {{/str}}</h5>
+        <p>{{#str}} lifthelp, mhgradebook {{/str}}{{#released}} {{#str}} flagreleased, mhgradebook {{/str}}{{/released}}</p>
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <input type="hidden" name="do" value="lift">
+        <label class="form-label" for="liftnote">{{#str}} liftnote, mhgradebook {{/str}}</label>
+        <textarea class="form-control mb-2" id="liftnote" name="note" rows="3" required></textarea>
+        <button type="submit" class="btn btn-primary">{{#str}} liftlink, mhgradebook {{/str}}</button>
+    </form>
+    {{/canlift}}
+    {{#canunlock}}
+    <form method="post" action="{{url}}" class="mb-4">
+        <h5>{{#str}} unlocktitle, mhgradebook {{/str}}</h5>
+        <p>{{#str}} unlockhelp, mhgradebook {{/str}}</p>
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <input type="hidden" name="do" value="unlock">
+        <label class="form-label" for="unlocknote">{{#str}} unlockwhy, mhgradebook {{/str}}</label>
+        <input type="text" class="form-control mb-2" id="unlocknote" name="note" maxlength="255">
+        <button type="submit" class="btn btn-secondary">{{#str}} unlocktitle, mhgradebook {{/str}}</button>
+    </form>
+    {{/canunlock}}
+</div>

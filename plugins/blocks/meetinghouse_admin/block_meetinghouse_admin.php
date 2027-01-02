@@ -390,13 +390,16 @@ class block_meetinghouse_admin extends block_base {
             $pages = [
                 '/blocks/meetinghouse_admin/class_progress.php',
                 '/blocks/meetinghouse_admin/cohort_psychometrics.php',
+                '/local/meetinghouse_transcript/class_rating_requests.php',
                 '/local/meetinghouse_transcript/dismissals.php',
                 '/local/meetinghouse_transcript/returns.php',
+                '/local/meetinghouse_transcript/scales_manage.php',
             ];
             if (\block_meetinghouse_admin\local\current_courses::can_view()) {
                 $pages[] = '/blocks/meetinghouse_admin/current_courses.php';
             }
             $lists = [
+                'section_assessment' => $this->get_assessment_links(),
                 'section_manage_classes' => $this->get_manage_classes_links(),
                 'section_manage_students' => $this->get_manage_students_links(),
             ];
@@ -575,7 +578,7 @@ class block_meetinghouse_admin extends block_base {
                 'class' => '',
             ],
             [
-                'url' => '/local/meetinghouse_transcript/setup.php',
+                'url' => '/local/meetinghouse_transcript/transcript_course.php',
                 'label' => get_string('link_cohort_setup', 'block_meetinghouse_admin'),
                 'icon' => 'i/settings',
                 'class' => '',
@@ -732,6 +735,16 @@ class block_meetinghouse_admin extends block_base {
                 'url' => '/local/meetinghouse_transcript/exam_makeups.php',
                 'label' => get_string('makeups', 'local_meetinghouse_transcript'),
                 'icon' => 'i/calendar',
+                'class' => '',
+            ];
+        }
+
+        if (class_exists('\\local_meetinghouse_transcript\\rating_scales')) {
+            $links[] = [
+                'url' => \local_meetinghouse_transcript\rating_scales::manager_schools()
+                    ? '/local/meetinghouse_transcript/scales_manage.php' : '/local/meetinghouse_transcript/scales.php',
+                'label' => get_string('rscales', 'local_meetinghouse_transcript'),
+                'icon' => 'i/scales',
                 'class' => '',
             ];
         }
@@ -988,6 +1001,19 @@ class block_meetinghouse_admin extends block_base {
             ];
         }
 
+        // Asking teachers for the ratings and notes that the client report prints.
+        if (
+            get_capability_info('local/meetinghouse_transcript:manageclassratings')
+                && has_capability('local/meetinghouse_transcript:manageclassratings', \context_system::instance())
+        ) {
+            $groups['classes'][] = [
+                'url' => '/local/meetinghouse_transcript/class_rating_requests.php',
+                'label' => get_string('link_class_rating_requests', 'block_meetinghouse_admin'),
+                'icon' => 't/message',
+                'class' => '',
+            ];
+        }
+
         // Cohort comparison.
         $groups['classes'][] = [
             'url' => '/local/meetinghouse_transcript/cohort_comparison.php',
@@ -1035,12 +1061,10 @@ class block_meetinghouse_admin extends block_base {
         $showaudit = is_siteadmin();
         if (!$showaudit) {
             try {
-                $running = $DB->get_records_select(
-                    'mhattendance',
-                    'startdate <= :t1 AND enddate >= :t2',
-                    ['t1' => time(), 't2' => time()],
-                    '',
-                    'id, course',
+                [$runningsql, $runningparams] = \mod_mhattendance\shared_register::running_sql('ca', time());
+                $running = $DB->get_records_sql(
+                    "SELECT ca.id, ca.course FROM {mhattendance} ca WHERE $runningsql",
+                    $runningparams,
                     0,
                     20
                 );
@@ -1240,10 +1264,28 @@ class block_meetinghouse_admin extends block_base {
             ];
         }
 
+        if (
+            get_capability_info('local/meetinghouse_transcript:flagintegrity')
+                && has_capability('local/meetinghouse_transcript:flagintegrity', $syscontext)
+        ) {
+            $links[] = [
+                'url' => '/local/meetinghouse_transcript/exam_integrity.php',
+                'label' => get_string('es_int_all', 'local_meetinghouse_transcript'),
+                'icon' => 'i/flagged',
+                'class' => '',
+            ];
+        }
+
         $links[] = [
             'url' => '/local/meetinghouse_transcript/generate.php',
             'label' => get_string('link_generate', 'block_meetinghouse_admin'),
             'icon' => 'a/download_all',
+            'class' => '',
+        ];
+        $links[] = [
+            'url' => '/local/meetinghouse_transcript/documents.php',
+            'label' => get_string('link_issued_documents', 'block_meetinghouse_admin'),
+            'icon' => 'i/files',
             'class' => '',
         ];
         $links[] = [

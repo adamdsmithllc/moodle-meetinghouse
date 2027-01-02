@@ -1,0 +1,192 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_mhgradebook/setup_page
+
+    The parts of an exam and the quizzes and assignments that mark them. Names of courses and activities are formatted already.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "nav": {"class": "Class A", "tabs": [{"name": "Whole class", "url": "#", "current": true}, {"name": "Exam 1", "url": "#"}]},
+        "name": "Exam 1",
+        "backurl": "#",
+        "url": "#",
+        "sesskey": "abc",
+        "hasparts": true,
+        "sharesok": false,
+        "sum": "60",
+        "lines": [{"i": 0, "line": "Line 1", "id": 3, "order": 1, "code": "R", "name": "Reading", "maxscore": "50", "share": "60"}],
+        "links": {
+            "hasrows": true,
+            "rows": [
+                {
+                    "key": "quiz-4",
+                    "name": "Reading paper",
+                    "kind": "Quiz",
+                    "course": "English A2",
+                    "max": "50",
+                    "proposed": true,
+                    "options": [{"id": 3, "name": "Reading", "selected": true}]
+                }
+            ]
+        }
+    }
+}}
+<div class="mod-mhgradebook">
+    {{#nav}}{{> mod_mhgradebook/nav }}{{/nav}}
+    <h4>{{#str}} setuptitle, mhgradebook, {{name}} {{/str}}</h4>
+    <p><a href="{{backurl}}">{{#str}} backtoexam, mhgradebook {{/str}}</a></p>
+    {{#released}}<div class="alert alert-info">{{#str}} err_released, mhgradebook {{/str}}</div>{{/released}}
+
+    <h5>{{#str}} parts, mhgradebook {{/str}}</h5>
+    <p>{{#str}} partshelp, mhgradebook {{/str}}</p>
+    {{#proposed}}<div class="alert alert-info">{{#str}} proposednote, mhgradebook {{/str}}</div>{{/proposed}}
+    {{#missing}}
+    <div class="alert alert-info">{{#str}} missingparts, mhgradebook, {{missing}} {{/str}}
+        <a href="{{proposeurl}}">{{#str}} addthem, mhgradebook {{/str}}</a></div>
+    {{/missing}}
+    <form method="post" action="{{url}}" id="mhgradebook-parts">
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <div class="table-responsive">
+            <table class="table table-sm mod-mhgradebook-parts">
+                <caption class="visually-hidden">{{#str}} parts, mhgradebook {{/str}}</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">{{#str}} order, mhgradebook {{/str}}</th>
+                        <th scope="col">{{#str}} code, mhgradebook {{/str}}</th>
+                        <th scope="col">{{#str}} partname, mhgradebook {{/str}}</th>
+                        <th scope="col">{{#str}} maximum, mhgradebook {{/str}}</th>
+                        <th scope="col">{{#str}} share, mhgradebook {{/str}}</th>
+                        {{^released}}<th scope="col">{{#str}} remove, mhgradebook {{/str}}</th>{{/released}}
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#lines}}
+                    <tr>
+                        {{#released}}
+                        <td>{{order}}</td><td>{{code}}</td><td>{{name}}</td><td>{{maxscore}}</td><td>{{share}}</td>
+                        {{/released}}
+                        {{^released}}
+                        <td>
+                            <input type="hidden" name="pid[{{i}}]" value="{{id}}">
+                            <input type="text" inputmode="numeric" class="form-control form-control-sm mod-mhgradebook-field"
+                                name="porder[{{i}}]" value="{{order}}"
+                                aria-label="{{line}}, {{#str}} order, mhgradebook {{/str}}">
+                        </td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm mod-mhgradebook-code" maxlength="30"
+                                name="pcode[{{i}}]" value="{{code}}"
+                                aria-label="{{line}}, {{#str}} code, mhgradebook {{/str}}">
+                            {{#proposed}}<span class="small text-muted">{{#str}} proposed, mhgradebook {{/str}}</span>{{/proposed}}
+                        </td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm mod-mhgradebook-partname" maxlength="255"
+                                name="pname[{{i}}]" value="{{name}}"
+                                aria-label="{{line}}, {{#str}} partname, mhgradebook {{/str}}">
+                        </td>
+                        <td>
+                            <input type="text" inputmode="decimal" class="form-control form-control-sm mod-mhgradebook-field"
+                                name="pmaxscore[{{i}}]" value="{{maxscore}}"
+                                aria-label="{{line}}, {{#str}} maximum, mhgradebook {{/str}}">
+                        </td>
+                        <td>
+                            <input type="text" inputmode="decimal" class="form-control form-control-sm mod-mhgradebook-field"
+                                name="pshare[{{i}}]" value="{{share}}" data-share
+                                aria-label="{{line}}, {{#str}} share, mhgradebook {{/str}}">
+                        </td>
+                        <td>
+                            {{#id}}
+                            <input type="checkbox" name="premoved[{{i}}]" value="1" data-remove {{#removed}}checked{{/removed}}
+                                aria-label="{{line}}, {{#str}} remove, mhgradebook {{/str}}">
+                            {{/id}}
+                        </td>
+                        {{/released}}
+                    </tr>
+                    {{/lines}}
+                </tbody>
+            </table>
+        </div>
+        <p class="mt-2" role="status" data-region="mhgradebook-sum">
+            {{#hasparts}}
+            {{#sharesok}}{{#str}} sharesok, mhgradebook {{/str}}{{/sharesok}}
+                {{^sharesok}}{{#str}} sharesbad, mhgradebook, {{sum}} {{/str}}{{/sharesok}}
+            {{/hasparts}}
+        </p>
+        {{^released}}<button type="submit" class="btn btn-primary">{{#str}} saveparts, mhgradebook {{/str}}</button>{{/released}}
+    </form>
+
+    {{#links}}
+    <h5 class="mt-4">{{#str}} links, mhgradebook {{/str}}</h5>
+    <p>{{#str}} linkshelp, mhgradebook {{/str}}</p>
+    {{#proposed}}<div class="alert alert-info">{{#str}} linksproposed, mhgradebook {{/str}}</div>{{/proposed}}
+    {{^hasrows}}<p>{{#str}} noactivities, mhgradebook {{/str}}</p>{{/hasrows}}
+    {{#hasrows}}
+    {{#filter}}
+    <input type="text" class="form-control w-auto mb-2" data-mh-filter=".mod-mhgradebook-links tbody tr"
+        placeholder="{{#str}} findactivity, mhgradebook {{/str}}" aria-label="{{#str}} findactivity, mhgradebook {{/str}}">
+    {{/filter}}
+    <form method="post" action="{{url}}">
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <input type="hidden" name="links" value="1">
+        <div class="table-responsive">
+            <table class="table table-sm mod-mhgradebook-links">
+                <caption class="visually-hidden">{{#str}} links, mhgradebook {{/str}}</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">{{#str}} activity, mhgradebook {{/str}}</th>
+                        <th scope="col">{{#str}} course {{/str}}</th>
+                        <th scope="col">{{#str}} maximum, mhgradebook {{/str}}</th>
+                        <th scope="col">{{#str}} marksthepart, mhgradebook {{/str}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#rows}}
+                    <tr>
+                        <th scope="row" class="fw-normal">{{{name}}} <span class="small text-muted">{{kind}}</span></th>
+                        <td>{{{course}}}</td>
+                        <td>{{max}}</td>
+                        <td>
+                            {{#taken}}{{taken}}{{/taken}}
+                            {{^taken}}
+                            {{#released}}{{part}}{{/released}}
+                            {{^released}}
+                            <select class="form-select form-select-sm w-auto" name="link[{{key}}]"
+                                aria-label="{{#str}} marksthepart, mhgradebook {{/str}}: {{{name}}}">
+                                <option value="0">{{#str}} nopart, mhgradebook {{/str}}</option>
+                                {{#options}}<option value="{{id}}"{{#selected}} selected{{/selected}}>{{name}}</option>{{/options}}
+                            </select>
+                            {{#proposed}}<span class="small text-muted">{{#str}} proposed, mhgradebook {{/str}}</span>{{/proposed}}
+                            {{/released}}
+                            {{/taken}}
+                        </td>
+                    </tr>
+                    {{/rows}}
+                </tbody>
+            </table>
+        </div>
+        {{^released}}
+        <button type="submit" class="btn btn-primary mt-3">{{#str}} savelinks, mhgradebook {{/str}}</button>
+        {{/released}}
+    </form>
+    {{/hasrows}}
+    {{/links}}
+    {{#sync}}<div class="mt-3">{{> mod_mhgradebook/sync }} <span class="small text-muted">
+        {{#str}} syncnow_help, mhgradebook {{/str}}</span></div>{{/sync}}
+</div>

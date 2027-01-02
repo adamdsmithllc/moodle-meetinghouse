@@ -113,6 +113,20 @@ if (!empty($members)) {
         $inparams
     );
 
+    // A program's shared register counts what its classes have on registers of their own, so those are not
+    // added beside it. The latest mark is looked for on all of them.
+    $counted = [];
+    foreach ($instances as $inst) {
+        if (\mod_mhattendance\shared_register::is_shared((int) $inst->instanceid)) {
+            $others = array_diff(
+                \mod_mhattendance\shared_register::registers_on_record((int) $inst->instanceid),
+                [(int) $inst->instanceid]
+            );
+            $counted += array_fill_keys($others, true);
+        }
+    }
+    $summed = array_diff_key($instances, $counted);
+
     // Build row per student, aggregating across instances.
     foreach ($members as $userid) {
         $user = $DB->get_record(
@@ -139,7 +153,7 @@ if (!empty($members)) {
         $late = 0;
         $excused = 0;
         $latest = null;
-        foreach ($instances as $inst) {
+        foreach ($summed as $inst) {
             $summary = \mod_mhattendance\api::get_attendance_summary(
                 (int) $inst->instanceid,
                 (int) $userid
@@ -149,7 +163,8 @@ if (!empty($members)) {
             $absent += $summary->absent;
             $late += $summary->late;
             $excused += $summary->excused;
-
+        }
+        foreach ($instances as $inst) {
             $rec = \mod_mhattendance\api::get_latest_session(
                 (int) $inst->instanceid,
                 (int) $userid
@@ -175,7 +190,7 @@ if (!empty($members)) {
         // Behavior summary (aggregate across instances).
         $behdeduction = 0;
         $behincidents = 0;
-        foreach ($instances as $inst) {
+        foreach ($summed as $inst) {
             $beh = \mod_mhattendance\api::get_behavior_summary(
                 (int) $inst->instanceid,
                 (int) $userid

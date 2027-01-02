@@ -834,6 +834,10 @@ echo $OUTPUT->header();
 // Printed inline rather than in styles.css: Moodle serves every plugin
 // stylesheet on every page, and @page cannot be scoped by selector.
 echo '<style>@media print { @page { size: landscape; margin: 1cm; } }</style>';
+echo '<p class="d-print-none">' . html_writer::link(
+    \local_meetinghouse_transcript\rating_scales::reading_url(max(0, $cohortid)),
+    get_string('rscales_howmarked', $component)
+) . '</p>';
 
 echo '<form method="get" class="d-flex flex-wrap align-items-center gap-2 mb-3 d-print-none">';
 if ($canviewall) {

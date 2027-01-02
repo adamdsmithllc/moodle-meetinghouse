@@ -248,6 +248,8 @@ class provider implements
         self::export_rows($system, 'privacy:path:holidayscreated', array_map(function (\stdClass $r): \stdClass {
             return (object) [
                 'cohortid' => $r->cohortid,
+                'schoolid' => $r->tenantid,
+                'classgroupid' => $r->classgroupid,
                 'type' => $r->type,
                 'name' => $r->name,
                 'timestart' => transform::date($r->timestart),

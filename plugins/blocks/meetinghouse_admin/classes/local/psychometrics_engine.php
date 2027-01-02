@@ -65,12 +65,12 @@ class psychometrics_engine {
      * Read what the analysis needs.
      *
      * @param int $cohortid
-     * @return \stdClass students, placement, partnames, exams, grades, classes, classnames, attendance, sections
+     * @return \stdClass students, placement, partnames, exams, grades, voided, classes, classnames, attendance, sections
      */
     public static function collect(int $cohortid): \stdClass {
         global $DB;
 
-        $data = (object) ['students' => [], 'placement' => [], 'partnames' => [], 'exams' => [], 'grades' => [],
+        $data = (object) ['students' => [], 'placement' => [], 'partnames' => [], 'exams' => [], 'grades' => [], 'voided' => [],
             'classes' => [], 'classnames' => [], 'attendance' => [], 'sections' => [],
             'attendancewarning' => \mod_mhattendance\api::attendance_warning()];
 
@@ -122,6 +122,9 @@ class psychometrics_engine {
      * The cohort's exams, results and classes. Unreleased results count: the
      * page is for staff, and most results are released only when a level ends.
      * An exam without weight or maximum adds nothing to a total and is left out.
+     * So is a result under an academic integrity flag: the zero it counts is a
+     * penalty, and the score earned is in doubt, so neither measures the student's
+     * English. Only when it was given is kept, for the order of events.
      *
      * @param \stdClass $data filled in place
      * @param int $cohortid
@@ -132,7 +135,7 @@ class psychometrics_engine {
         global $DB;
 
         $rows = $DB->get_recordset_sql(
-            "SELECT eg.id, eg.userid, eg.examid, eg.score, eg.timegraded, e.schemeid, e.name, e.level, e.weight,
+            "SELECT eg.id, eg.userid, eg.examid, eg.score, eg.flagged, eg.timegraded, e.schemeid, e.name, e.level, e.weight,
                     e.maxscore, e.sortorder
                FROM {local_meetinghouse_transcript_exam_grades} eg
                JOIN {local_meetinghouse_transcript_exams} e ON e.id = eg.examid
@@ -142,6 +145,10 @@ class psychometrics_engine {
         );
         $begun = [];
         foreach ($rows as $row) {
+            if ((int) $row->flagged === 1) {
+                $data->voided[(int) $row->userid][] = (int) $row->timegraded;
+                continue;
+            }
             $examid = (int) $row->examid;
             $data->exams[$examid] = $data->exams[$examid] ?? (object) [
                 'schemeid' => (int) $row->schemeid,
@@ -219,7 +226,10 @@ class psychometrics_engine {
             $theta = (float) $row->currenttheta;
             $gse = $row->gselevel !== null ? (float) $row->gselevel : \mod_mhcat\api::theta_to_gse($theta);
             $level = cefr_mapper::gse_to_level($gse, $row->reportceiling);
-            $results = array_filter(array_column($data->grades[$userid] ?? [], 'time'));
+            $results = array_filter(array_merge(
+                array_column($data->grades[$userid] ?? [], 'time'),
+                $data->voided[$userid] ?? []
+            ));
             $bound = strand_profile::bound($theta, (float) $row->mintheta, (float) $row->maxtheta);
 
             $why = [];
@@ -305,7 +315,8 @@ class psychometrics_engine {
     /**
      * Each student's percent on the sections of the exams delivered as quizzes,
      * from the exam review cache: the best attempt of each quiz on a course of
-     * the cohort's classes. The quizzes behind a figure are kept, because only
+     * the cohort's classes, leaving out the papers of an exam whose score is
+     * under an academic integrity flag. The quizzes behind a figure are kept, because only
      * students measured on the same ones can be compared.
      *
      * @param \stdClass $data filled in place
@@ -325,6 +336,13 @@ class psychometrics_engine {
                                      JOIN {local_meetinghouse_transcript_exam_scheme_groups} sg ON sg.groupid = g.id
                                      JOIN {local_meetinghouse_transcript_exam_schemes} s ON s.id = sg.schemeid
                                     WHERE s.cohortid = :cohortid)
+                AND NOT EXISTS (SELECT 1
+                                  FROM {local_meetinghouse_transcript_exam_grades} eg
+                                  JOIN {local_meetinghouse_transcript_exam_sittings} st ON st.examid = eg.examid
+                                  JOIN {groups_members} gm ON gm.groupid = st.groupid AND gm.userid = eg.userid
+                                  JOIN {course_modules} cm ON cm.id = st.cmid
+                                  JOIN {modules} m ON m.id = cm.module AND m.name = 'quiz'
+                                 WHERE eg.userid = a.userid AND eg.flagged = 1 AND cm.instance = a.quizid)
            ORDER BY a.id",
             ['cohortid' => $cohortid] + $params
         );

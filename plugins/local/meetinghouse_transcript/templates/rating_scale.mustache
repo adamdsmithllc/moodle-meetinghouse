@@ -1,0 +1,229 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/rating_scale
+
+    The reading page of the rating scales: level and skill to choose, then one scale with its rules.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "action": "https://example.com/local/meetinghouse_transcript/scales.php",
+        "hasschools": true,
+        "schools": [{"value": 1, "label": "Sample School", "selected": true}],
+        "level": "B1",
+        "skill": "writing",
+        "levels": [{"label": "B1", "current": true, "url": "#"}],
+        "skills": [{"label": "Writing", "current": true, "url": "#"}],
+        "hasscales": true,
+        "manageurl": "#",
+        "scale": {
+            "label": "Writing, B1",
+            "note": "GSE 43 to 58",
+            "owner": "Ready-made set",
+            "line": "Version 1, in use since 2 January 2027",
+            "draft": false,
+            "ended": false,
+            "currenturl": "",
+            "permalink": "https://example.com/local/meetinghouse_transcript/scales.php?v=8",
+            "language": "en",
+            "direction": "ltr",
+            "uilanguage": "en",
+            "overall": "The overall score is the average of the criteria.",
+            "bands": [{"score": "5", "name": "Excellent"}],
+            "bandcount": 1,
+            "criteria": [{"name": "Grammar", "about": "Range and accuracy",
+                "cells": [{"score": "5", "name": "Excellent", "text": "Uses a wide range of structures."}]}],
+            "hasgroups": true,
+            "groups": [{"name": "Basic language", "about": "Errors are serious.", "covers": "Past simple",
+                "examples": ["He don't agree."]}],
+            "groupnote": "",
+            "hasrules": true,
+            "rules": ["Weigh errors; do not count them."],
+            "haszero": true,
+            "zerolead": "A 0 applies to the whole response.",
+            "conditions": [{"name": "No response", "text": "The work is blank."}],
+            "haszeronotes": true,
+            "zeronotes": ["Ask the student first."],
+            "hassources": true,
+            "sources": [{"name": "Grammar", "text": "CEFR grammatical accuracy"}],
+            "credit": "Sample School",
+            "hashistory": true,
+            "history": [{"url": "#", "line": "Version 1, in use from 1 May 2026 to 2 January 2027"}]
+        }
+    }
+}}
+<div class="local-meetinghouse-transcript-rscale">
+    {{#hasschools}}
+    <form method="get" action="{{action}}" class="d-flex flex-wrap gap-2 align-items-end mb-3 d-print-none">
+        <input type="hidden" name="level" value="{{level}}">
+        <input type="hidden" name="skill" value="{{skill}}">
+        <div>
+            <label class="form-label" for="mh-rscale-school">{{#str}} rscale_school, local_meetinghouse_transcript {{/str}}</label>
+            <select class="form-select" name="school" id="mh-rscale-school">
+                {{#schools}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{{label}}}</option>{{/schools}}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-secondary">{{#str}} rscale_show, local_meetinghouse_transcript {{/str}}</button>
+    </form>
+    {{/hasschools}}
+    {{#hasscales}}
+    <nav class="mb-2" aria-label="{{#str}} rscale_f_level, local_meetinghouse_transcript {{/str}}">
+        <ul class="nav nav-pills">
+            {{#levels}}
+            <li class="nav-item">
+                <a class="nav-link{{#current}} active{{/current}}"
+                    href="{{url}}"{{#current}} aria-current="true"{{/current}}>{{label}}</a>
+            </li>
+            {{/levels}}
+        </ul>
+    </nav>
+    <nav class="mb-3" aria-label="{{#str}} rscale_skill, local_meetinghouse_transcript {{/str}}">
+        <ul class="nav nav-pills">
+            {{#skills}}
+            <li class="nav-item">
+                <a class="nav-link{{#current}} active{{/current}}"
+                    href="{{url}}"{{#current}} aria-current="true"{{/current}}>{{label}}</a>
+            </li>
+            {{/skills}}
+        </ul>
+    </nav>
+    {{/hasscales}}
+    {{^scale}}
+    <p class="alert alert-info">{{#str}} rscale_none, local_meetinghouse_transcript {{/str}}</p>
+    {{#manageurl}}
+    <p><a href="{{manageurl}}">{{#str}} rscale_manage, local_meetinghouse_transcript {{/str}}</a></p>
+    {{/manageurl}}
+    {{/scale}}
+    {{#scale}}
+    {{#draft}}
+    <p class="alert alert-warning">{{#str}} rscale_notice_draft, local_meetinghouse_transcript {{/str}}</p>
+    {{/draft}}
+    {{#ended}}
+    <p class="alert alert-warning">
+        {{#str}} rscale_notice_ended, local_meetinghouse_transcript {{/str}}
+        {{#currenturl}}
+        <a href="{{currenturl}}" class="alert-link">{{#str}} rscale_opencurrent, local_meetinghouse_transcript {{/str}}</a>
+        {{/currenturl}}
+    </p>
+    {{/ended}}
+    <h3 class="mb-1">{{label}}</h3>
+    <p class="text-muted mb-2">{{#note}}{{{note}}}. {{/note}}{{{owner}}}. {{line}}.</p>
+    <p class="d-print-none">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-mh-print="1">
+            {{#str}} rscale_print, local_meetinghouse_transcript {{/str}}
+        </button>
+        {{#permalink}}
+        <a class="btn btn-link btn-sm" href="{{permalink}}">{{#str}} rscale_permalink, local_meetinghouse_transcript {{/str}}</a>
+        {{/permalink}}
+        {{#manageurl}}
+        <a class="btn btn-link btn-sm" href="{{manageurl}}">{{#str}} rscale_manage, local_meetinghouse_transcript {{/str}}</a>
+        {{/manageurl}}
+    </p>
+    <div lang="{{language}}" dir="{{direction}}">
+        {{#overall}}<p>{{{overall}}}</p>{{/overall}}
+        {{! On a phone each cell is a block under its criterion and names its band, so the page reads
+            in order even in a browser that stops treating a restyled table as one. }}
+        <table class="table mh-rscale-table" aria-label="{{label}}">
+            <thead>
+                <tr>
+                    <th scope="col" lang="{{uilanguage}}">
+                        {{#str}} rscale_f_criterion, local_meetinghouse_transcript {{/str}}
+                    </th>
+                    {{#bands}}
+                    <th scope="col"><span class="mh-rscale-score">{{{score}}}</span> {{{name}}}</th>
+                    {{/bands}}
+                </tr>
+            </thead>
+            <tbody>
+                {{#criteria}}
+                <tr>
+                    <th scope="row">
+                        {{{name}}}{{#about}}<span class="mh-rscale-about">{{{about}}}</span>{{/about}}
+                    </th>
+                    {{#cells}}
+                    <td><span class="mh-rscale-band">{{{score}}} {{{name}}}</span>{{{text}}}</td>
+                    {{/cells}}
+                </tr>
+                {{/criteria}}
+                {{#haszero}}
+                <tr lang="{{uilanguage}}">
+                    <th scope="row">{{#str}} rscale_nocredit, local_meetinghouse_transcript {{/str}}</th>
+                    <td colspan="{{bandcount}}">
+                        {{#str}} rscale_nocredit_desc, local_meetinghouse_transcript {{/str}}
+                        <a href="#mh-rscale-zero">{{#str}} rscale_zero, local_meetinghouse_transcript {{/str}}</a>
+                    </td>
+                </tr>
+                {{/haszero}}
+            </tbody>
+        </table>
+        {{#hasgroups}}
+        <h4 lang="{{uilanguage}}">{{#str}} rscale_errors, local_meetinghouse_transcript {{/str}}</h4>
+        <table class="table mh-rscale-table mh-rscale-groups">
+            <thead>
+                <tr lang="{{uilanguage}}">
+                    <th scope="col">{{#str}} rscale_f_language, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} rscale_f_covers, local_meetinghouse_transcript {{/str}}</th>
+                    <th scope="col">{{#str}} rscale_f_examples, local_meetinghouse_transcript {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#groups}}
+                <tr>
+                    <th scope="row">
+                        {{{name}}}{{#about}}<span class="mh-rscale-about">{{{about}}}</span>{{/about}}
+                    </th>
+                    <td>{{{covers}}}</td>
+                    <td><ul class="list-unstyled fst-italic mb-0">{{#examples}}<li>{{{.}}}</li>{{/examples}}</ul></td>
+                </tr>
+                {{/groups}}
+            </tbody>
+        </table>
+        {{#groupnote}}<p>{{{groupnote}}}</p>{{/groupnote}}
+        {{/hasgroups}}
+        {{#hasrules}}
+        <h4 lang="{{uilanguage}}">{{#str}} rscale_f_rules, local_meetinghouse_transcript {{/str}}</h4>
+        <ol>{{#rules}}<li>{{{.}}}</li>{{/rules}}</ol>
+        {{/hasrules}}
+        {{#haszero}}
+        <h4 id="mh-rscale-zero" lang="{{uilanguage}}">{{#str}} rscale_zero, local_meetinghouse_transcript {{/str}}</h4>
+        <p>{{{zerolead}}}</p>
+        <ul>{{#conditions}}<li><strong>{{{name}}}:</strong> {{{text}}}</li>{{/conditions}}</ul>
+        {{#haszeronotes}}
+        <p lang="{{uilanguage}}">{{#str}} rscale_f_zeronotes, local_meetinghouse_transcript {{/str}}:</p>
+        <ul>{{#zeronotes}}<li>{{{.}}}</li>{{/zeronotes}}</ul>
+        {{/haszeronotes}}
+        {{/haszero}}
+        {{#hassources}}
+        <h4 lang="{{uilanguage}}">{{#str}} rscale_f_sources, local_meetinghouse_transcript {{/str}}</h4>
+        <ul>{{#sources}}<li><strong>{{{name}}}:</strong> {{{text}}}</li>{{/sources}}</ul>
+        {{/hassources}}
+        {{#credit}}<p class="small text-muted">{{{credit}}}</p>{{/credit}}
+    </div>
+    {{#permalink}}
+    <p class="small mh-rscale-printed">{{line}}: {{permalink}}</p>
+    {{/permalink}}
+    {{#hashistory}}
+    <details class="d-print-none">
+        <summary>{{#str}} rscale_history, local_meetinghouse_transcript {{/str}}</summary>
+        <ul>{{#history}}<li><a href="{{url}}">{{line}}</a></li>{{/history}}</ul>
+    </details>
+    {{/hashistory}}
+    {{/scale}}
+</div>

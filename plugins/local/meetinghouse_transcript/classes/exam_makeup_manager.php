@@ -240,7 +240,7 @@ class exam_makeup_manager {
      * what each already has on it.
      *
      * @param stdClass $paper
-     * @return stdClass[] userid => user carrying attempts and score (null for none)
+     * @return stdClass[] userid => user carrying attempts and grade (the row with score and flagged, null for none)
      */
     public static function students(stdClass $paper): array {
         global $DB;
@@ -260,16 +260,16 @@ class exam_makeup_manager {
             $users,
             student_status::inactive_in_course((int)$paper->courseid, $ids, (int)$paper->cohortid)
         );
-        $scores = $DB->get_records_menu(
+        $grades = $DB->get_records(
             'local_meetinghouse_transcript_exam_grades',
             ['examid' => (int)$paper->examid],
             '',
-            'userid, score'
+            'userid, score, flagged'
         );
         $cm = self::quiz_module((int)$paper->cmid);
         foreach ($users as $id => $user) {
             $user->attempts = $cm ? self::attempts_used((int)$cm->instance, (int)$id) : 0;
-            $user->score = isset($scores[$id]) ? (float)$scores[$id] : null;
+            $user->grade = $grades[$id] ?? null;
         }
         return $users;
     }
@@ -361,6 +361,9 @@ class exam_makeup_manager {
         } catch (\Throwable $e) {
             // The rollback throws the exception it is given.
             $tx->rollback($e);
+        }
+        if ($computer && exam_preview_lock::is_on()) {
+            exam_preview_lock::reconcile();
         }
         notify::makeup_safe($before, $new);
         return $new;

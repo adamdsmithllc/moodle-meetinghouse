@@ -54,12 +54,34 @@ namespace local_meetinghouse_transcript;
  * every later grade up a slot. Each destination exam takes at most one
  * grade, and the newest grade for an exam wins when a student moved more
  * than once. Scores are rescaled when source and destination maxscore
- * differ.
+ * differ. An academic integrity flag comes along with its note and its
+ * evidence, so a move never gives a voided score back. Only results of
+ * the school the new class belongs to are carried.
  *
  * Carried rows are written locked, like an entered grade, so a later
  * entry or sync cannot overwrite them without the unlock capability. The
- * engine never overwrites an existing grade row (uq_exam_user would
- * block it anyway) and never modifies the source row.
+ * source row is never modified.
+ *
+ * The student can have a row there already, above all after a return to
+ * an earlier class. Then the newer of the two copies stands:
+ *
+ * none              the score goes across as carried; as parts when some
+ *                   are still missing, one is flagged, or some are
+ *                   marked there
+ * computed          part by part: empty parts are filled, newer marks and
+ *                   flags replace older ones, and the score follows. A
+ *                   newer typed or carried score is written over it
+ * typed or carried  a newer score that differs is written over it
+ * flagged           stays as it is, unless the newer word is that the flag
+ *                   was lifted; a flag newer than an unflagged row goes on
+ * released scheme   a score or mark that stands does not change and an
+ *                   empty part is filled; a flag goes on or off all the same
+ *
+ * When the row there is the newer one it stays as it is.
+ *
+ * An exam can also be half marked, when the exam gradebook holds marks on
+ * some of its parts. It is matched in the same way, and its parts go across
+ * instead of a score, so that the class the student joins can mark the rest.
  */
 class grade_transfer_engine {
     /** Outcome codes recorded per source grade. */
@@ -72,6 +94,13 @@ class grade_transfer_engine {
     const OUTCOME_EXISTING = 'existing';
     /** The destination scheme is released and the grade was never released. */
     const OUTCOME_RELEASED = 'released';
+    /** The destination exam already holds the grade, and is under the newer integrity flag now. */
+    const OUTCOME_FLAGGED  = 'flagged';
+    /** The destination exam already holds the grade, and its integrity flag was lifted since. */
+    const OUTCOME_LIFTED   = 'lifted';
+
+    /** What the history writes when it is known of a copy whether it is flagged. */
+    private const FLAG_ACTIONS = ['integrity_flag', 'integrity_lift', 'grade_carry', 'parts_carry'];
 
     /**
      * Core: carry the user's scheme-displaced grades into one of the
@@ -86,9 +115,10 @@ class grade_transfer_engine {
      *   unmatched: stdClass[]  per-grade plan of what was left behind, with a reason
      *   dst_schemeid: int      scheme that received the grades (0 when nothing to do)
      *   skipped_inscheme: int  grade not displaced (user still in scheme)
-     *   skipped_existing: int  destination already has a grade row
+     *   skipped_existing: int  destination already has a grade row, which stays
      *   skipped_unmatched: int no matching exam in the destination scheme
-     *   inserted: int          rows actually inserted (0 when !execute)
+     *   inserted: int          scores actually written (0 when !execute)
+     *   partly: stdClass[]     per-exam plan of exams whose parts go across, and the score follows from them
      * }
      */
     public static function carry_over_to_schemes(
@@ -107,6 +137,7 @@ class grade_transfer_engine {
             'skipped_existing'  => 0,
             'skipped_unmatched' => 0,
             'inserted'          => 0,
+            'partly'            => [],
         ];
 
         if (empty($destschemeids)) {
@@ -114,29 +145,50 @@ class grade_transfer_engine {
         }
 
         // 1. All exam grades the user owns, with scheme + exam context.
-        // Newest first: when the student has moved before, the copy made on
-        // the last move (or a grade changed since) outranks the original in
-        // the first class, so it claims the destination exam first.
         $grades = $DB->get_records_sql(
             "SELECT eg.id AS gradeid, eg.examid, eg.score, eg.timegraded,
+                    eg.source, eg.flagged, eg.flaggedby, eg.timeflagged, eg.flagnote,
                     e.name AS examname, e.sortorder, e.maxscore AS srcmax,
-                    s.id AS schemeid, s.state AS srcstate
+                    s.id AS schemeid, s.state AS srcstate, s.cohortid
                FROM {local_meetinghouse_transcript_exam_grades}   eg
                JOIN {local_meetinghouse_transcript_exams}         e ON e.id = eg.examid
                JOIN {local_meetinghouse_transcript_exam_schemes}  s ON s.id = e.schemeid
-              WHERE eg.userid = :uid
-           ORDER BY eg.timegraded DESC, eg.id DESC",
+              WHERE eg.userid = :uid",
             ['uid' => $userid]
         );
+        $halfmarked = exam_parts::half_marked($userid);
+        $grades = self::with_half_marked($grades, $halfmarked);
         if (empty($grades)) {
             return $r;
         }
 
-        // 2. Of those schemes, which ones is the user still in (any group)?
-        $gradeschemeids = array_values(array_unique(array_map(
-            fn($g) => (int)$g->schemeid,
-            $grades
-        )));
+        // 2. One destination scheme takes all of the student's grades, those of its own school: what
+        // the person earned in another school is not this one's to read.
+        $schemesof = static fn($rows) => array_values(array_unique(array_map(fn($g) => (int)$g->schemeid, $rows)));
+        $destschemeids = array_values(array_unique(array_map('intval', $destschemeids)));
+        sort($destschemeids);
+        $destschemeid = self::pick_destination_scheme($userid, $destschemeids, $schemesof($grades));
+        $r->dst_schemeid = $destschemeid;
+        $destscheme = $DB->get_record('local_meetinghouse_transcript_exam_schemes', ['id' => $destschemeid], 'id, cohortid, state');
+        $deststate = (string) ($destscheme->state ?? '');
+        $school = school_scope::of_same_school(
+            (int) ($destscheme->cohortid ?? 0),
+            array_map(static fn($g) => (int)$g->cohortid, $grades)
+        );
+        $grades = array_filter($grades, static fn($g) => in_array((int)$g->cohortid, $school, true));
+        if (!$grades) {
+            return $r;
+        }
+        $gradeschemeids = $schemesof($grades);
+
+        // Newest first: when the student has moved before, the copy made on
+        // the last move (or a grade or a flag changed since) outranks the
+        // original in the first class, so it claims the destination exam first.
+        $said = self::flag_times($userid);
+        $order = static fn($g) => [max((int)$g->timegraded, $said[(int)$g->examid] ?? 0), (int)$g->gradeid];
+        usort($grades, static fn($a, $b) => $order($b) <=> $order($a));
+
+        // 3. Of those schemes, which ones is the user still in (any group)?
         [$sin, $sparams] = $DB->get_in_or_equal(
             $gradeschemeids,
             SQL_PARAMS_NAMED,
@@ -154,12 +206,6 @@ class grade_transfer_engine {
         foreach ($covered as $c) {
             $coveredset[(int)$c->schemeid] = true;
         }
-
-        // 3. One destination scheme takes all of the student's grades.
-        $destschemeids = array_values(array_unique(array_map('intval', $destschemeids)));
-        sort($destschemeids);
-        $destschemeid = self::pick_destination_scheme($userid, $destschemeids, $gradeschemeids);
-        $r->dst_schemeid = $destschemeid;
 
         // Every exam of the schemes involved, with its position and a name
         // key folded the same way for every alphabet.
@@ -187,7 +233,7 @@ class grade_transfer_engine {
         }
         $destexams = $byscheme[$destschemeid] ?? [];
         $taken = [];
-        $deststate = (string) $DB->get_field('local_meetinghouse_transcript_exam_schemes', 'state', ['id' => $destschemeid]);
+        $existing = self::rows_on($userid, array_map(static fn($exam) => (int)$exam->id, $destexams));
 
         $now = time();
         foreach ($grades as $g) {
@@ -209,7 +255,7 @@ class grade_transfer_engine {
                 'src_examid'   => (int)$g->examid,
                 'src_examname' => (string)$g->examname,
                 'src_sortorder' => (int)$g->sortorder,
-                'src_score'    => (float)$g->score,
+                'src_score'    => $g->score === null ? null : (float)$g->score,
                 'src_max'      => (float)$g->srcmax,
                 'dst_schemeid' => $destschemeid,
                 'dst_examid'   => null,
@@ -218,14 +264,6 @@ class grade_transfer_engine {
                 'dst_score'    => null,
                 'outcome'      => self::OUTCOME_NOEXAM,
             ];
-            // A grade still in a draft scheme was never released. Carried into a
-            // released scheme it would be published, locked, by the move alone.
-            if ($deststate === 'released' && (string)$g->srcstate !== 'released') {
-                $plan->outcome = self::OUTCOME_RELEASED;
-                $r->skipped_unmatched++;
-                $r->unmatched[] = $plan;
-                continue;
-            }
             $free = array_values(array_filter($destexams, static fn($de) => !isset($taken[(int)$de->id])));
             // Same naming family: the two schemes share at least one name.
             $family = count(array_intersect_key($count[$srcscheme] ?? [], $count[$destschemeid] ?? [])) > 0;
@@ -296,6 +334,19 @@ class grade_transfer_engine {
                 }
             }
 
+            // A grade still in a draft scheme was never released. Carried into a
+            // released scheme it would be published, locked, by the move alone.
+            $unpublished = $deststate === 'released' && (string)$g->srcstate !== 'released';
+            $there = $match ? $existing[(int)$match->id] ?? null : null;
+            if ($unpublished && !$there) {
+                $plan->outcome = self::OUTCOME_RELEASED;
+                $r->skipped_unmatched++;
+                $r->unmatched[] = $plan;
+                if ($match && $execute) {
+                    exam_parts::copy((int)$g->examid, (int)$match->id, $userid, $actorid, true);
+                }
+                continue;
+            }
             if (!$match) {
                 // A free exam of this name or position existed before a newer
                 // grade claimed it: report that, not a missing exam.
@@ -310,24 +361,51 @@ class grade_transfer_engine {
             $plan->dst_examname = (string)$match->name;
             $plan->dst_max = (float)$match->maxscore;
 
-            if (
-                $DB->record_exists(
-                    'local_meetinghouse_transcript_exam_grades',
-                    ['examid' => (int)$match->id, 'userid' => $userid]
-                )
-            ) {
-                $plan->outcome = self::OUTCOME_EXISTING;
-                $r->skipped_existing++;
+            $asparts = self::goes_as_parts($g, $there, (int)$match->id, $userid, isset($halfmarked[(int)$g->examid]));
+            if ($there) {
+                $change = self::compare($g, $there, $plan, $asparts, $deststate === 'released', $said);
+                if ($execute) {
+                    self::bring_in_line($g, $there, $plan, $change, $asparts, $actorid);
+                    if (!$there->flagged || $change->flag) {
+                        exam_parts::copy((int)$g->examid, (int)$match->id, $userid, $actorid, $unpublished);
+                    }
+                    $r->inserted += (int)($change->score && !$asparts);
+                }
+                if ($change->flag) {
+                    $plan->outcome = $g->flagged ? self::OUTCOME_FLAGGED : self::OUTCOME_LIFTED;
+                    $r->unmatched[] = $plan;
+                } else if ($asparts && !$there->flagged && !$unpublished) {
+                    $r->partly[] = $plan;
+                } else if ($change->score) {
+                    $plan->outcome = self::OUTCOME_CARRIED;
+                    $r->transfers[] = $plan;
+                } else {
+                    $plan->outcome = $unpublished ? self::OUTCOME_RELEASED : self::OUTCOME_EXISTING;
+                    $r->skipped_existing++;
+                    $r->unmatched[] = $plan;
+                }
+                continue;
+            }
+            // The parts go across, and the score follows from them in the new class. Under a flag the score goes too: it
+            // is what the flag voids, and it is worked out again when the flag is lifted.
+            if ($asparts && !$g->flagged) {
+                $r->partly[] = $plan;
+                if ($execute) {
+                    if ($g->gradeid) {
+                        $note = self::origin_note($plan);
+                        self::log_history((int)$match->id, $userid, $destschemeid, $actorid, 'parts_carry', null, null, $note);
+                    }
+                    exam_parts::copy((int)$g->examid, (int)$match->id, $userid, $actorid);
+                }
+                continue;
+            }
+            if ($g->score === null) {
+                $r->skipped_unmatched++;
                 $r->unmatched[] = $plan;
                 continue;
             }
 
-            $score = (float)$g->score;
-            $srcmax = (float)$g->srcmax;
-            $dstmax = (float)$match->maxscore;
-            if ($srcmax > 0 && abs($dstmax - $srcmax) > 0.001) {
-                $score = round($score * ($dstmax / $srcmax), 2);
-            }
+            $score = self::rescaled($plan);
             $plan->dst_score = $score;
             $plan->outcome = self::OUTCOME_CARRIED;
             $r->transfers[] = $plan;
@@ -343,23 +421,257 @@ class grade_transfer_engine {
                 $rec->timegraded   = $now;
                 $rec->locked       = 1;
                 $rec->lockedat     = $now;
+                $rec->source       = $asparts ? exam_scheme_engine::SOURCE_PARTS : exam_scheme_engine::SOURCE_CARRIED;
+                $rec->flagged      = (int)$g->flagged;
+                $rec->flaggedby    = $g->flaggedby;
+                $rec->timeflagged  = $g->timeflagged;
+                $rec->flagnote     = $g->flagnote;
                 $rec->timecreated  = $now;
                 $rec->timemodified = $now;
-                $DB->insert_record('local_meetinghouse_transcript_exam_grades', $rec);
+                try {
+                    exam_scheme_engine::together(static function () use ($DB, $rec, $g, $plan, $actorid): void {
+                        $newid = (int)$DB->insert_record('local_meetinghouse_transcript_exam_grades', $rec);
+                        self::log_carry($plan, $rec->userid, $actorid, null);
+                        if ((int)$g->flagged === 1) {
+                            self::log_flag($g, $plan, $rec->userid, $actorid, $rec->score);
+                            exam_integrity::copy_evidence((int)$g->gradeid, $newid);
+                        }
+                    });
+                } catch (\dml_write_exception $e) {
+                    // Somebody typed a score there since it was read, and the other students still have to be moved.
+                    if (!self::rows_on($userid, [(int)$match->id])) {
+                        throw $e;
+                    }
+                    array_pop($r->transfers);
+                    $plan->dst_score = null;
+                    $plan->outcome = self::OUTCOME_EXISTING;
+                    $r->skipped_existing++;
+                    $r->unmatched[] = $plan;
+                    continue;
+                }
+                exam_parts::copy((int)$g->examid, (int)$match->id, $userid, $actorid);
                 $r->inserted++;
-                self::log_history(
-                    (int)$match->id,
-                    $userid,
-                    $destschemeid,
-                    $actorid,
-                    $score,
-                    'carried from exam ' . (int)$g->examid . ' (' . $plan->src_examname
-                    . ', scheme ' . $srcscheme . '), score ' . $plan->src_score . '/' . $srcmax
-                );
             }
         }
 
         return $r;
+    }
+
+    /**
+     * Does an exam go across as the marks on its parts, from which the new class works out the score?
+     *
+     * So that a part that is still missing can be marked there, a flag on a part lifted, and a newer mark that is there
+     * already counts. A half-marked exam whose score students have seen goes across as it is.
+     *
+     * @param \stdClass $g The grade, with a null score when there are only marks on some parts
+     * @param \stdClass|null $there The student's row on the other exam
+     * @param int $toexamid
+     * @param int $userid
+     * @param bool $half Are some parts without a mark?
+     * @return bool
+     */
+    private static function goes_as_parts(\stdClass $g, ?\stdClass $there, int $toexamid, int $userid, bool $half): bool {
+        if ($g->score !== null && $g->source !== exam_scheme_engine::SOURCE_PARTS) {
+            return false;
+        }
+        $fromexamid = (int)$g->examid;
+        if ($g->score === null || ($there && $there->source === exam_scheme_engine::SOURCE_PARTS)) {
+            return exam_parts::fits($fromexamid, $toexamid, $userid);
+        }
+        return $half ? (string)$g->srcstate !== 'released' && exam_parts::fits($fromexamid, $toexamid, $userid)
+            : (exam_parts::has_marks($fromexamid, $userid, true) || exam_parts::has_marks($toexamid, $userid))
+                && exam_parts::fits($fromexamid, $toexamid, $userid, true);
+    }
+
+    /**
+     * What of a grade is newer than the row the student already has on the other exam.
+     *
+     * @param \stdClass $g
+     * @param \stdClass $there
+     * @param \stdClass $plan
+     * @param bool $asparts
+     * @param bool $released Is the other scheme released?
+     * @param int[] $said From flag_times()
+     * @return \stdClass {flag: the flag or its lifting comes across, score: the score does}
+     */
+    private static function compare(
+        \stdClass $g,
+        \stdClass $there,
+        \stdClass $plan,
+        bool $asparts,
+        bool $released,
+        array $said
+    ): \stdClass {
+        $when = static fn($row) => max((int)$row->timeflagged, $said[(int)$row->examid] ?? 0);
+        $flag = $g->gradeid && $when($g) >= $when($there) && ((int)$g->flagged !== (int)$there->flagged
+            || ((int)$g->flagged === 1 && (int)$g->timeflagged !== (int)$there->timeflagged));
+        $score = $g->score !== null && !$released && ($flag || !$there->flagged) && (int)$g->timegraded >= (int)$there->timegraded;
+        if ($score) {
+            $computed = $there->source === exam_scheme_engine::SOURCE_PARTS;
+            $same = self::same_result(
+                (float)$g->score,
+                (float)$g->srcmax,
+                (float)$there->score,
+                $plan->dst_max,
+                $g->source === exam_scheme_engine::SOURCE_CARRIED
+            );
+            // Two computed scores: the marks are compared one by one and the score follows, unless a flag holds it still.
+            $score = $asparts && $computed ? !$same && (int)$g->flagged === 1 : !$same || $asparts;
+        }
+        return (object)['flag' => $flag, 'score' => $score];
+    }
+
+    /**
+     * Write what compare() found newer into the row the student already has.
+     *
+     * @param \stdClass $g
+     * @param \stdClass $there
+     * @param \stdClass $plan
+     * @param \stdClass $change From compare()
+     * @param bool $asparts
+     * @param int $actorid
+     */
+    private static function bring_in_line(
+        \stdClass $g,
+        \stdClass $there,
+        \stdClass $plan,
+        \stdClass $change,
+        bool $asparts,
+        int $actorid
+    ): void {
+        if (!$change->flag && !$change->score) {
+            return;
+        }
+        $now = time();
+        $rec = (object)['id' => $there->id, 'timemodified' => $now];
+        if ($change->score) {
+            $plan->dst_score = $rec->score = self::rescaled($plan);
+            $rec->source = $asparts ? exam_scheme_engine::SOURCE_PARTS : exam_scheme_engine::SOURCE_CARRIED;
+            $rec->gradedby = $actorid;
+            $rec->timegraded = $now;
+            $rec->locked = 1;
+            $rec->lockedat = $now;
+        }
+        if ($change->flag) {
+            foreach (['flagged', 'flaggedby', 'timeflagged', 'flagnote'] as $field) {
+                $rec->$field = $g->$field;
+            }
+        }
+        exam_scheme_engine::together(static function () use ($rec, $g, $there, $plan, $change, $actorid): void {
+            global $DB;
+            $DB->update_record('local_meetinghouse_transcript_exam_grades', $rec);
+            if ($change->score) {
+                self::log_carry($plan, (int)$there->userid, $actorid, (float)$there->score);
+            }
+            if ($change->flag) {
+                self::log_flag($g, $plan, (int)$there->userid, $actorid, (float)($rec->score ?? $there->score));
+                exam_integrity::copy_evidence((int)$g->gradeid, (int)$there->id);
+            }
+        });
+    }
+
+    /**
+     * A student's rows on some exams.
+     *
+     * @param int $userid
+     * @param int[] $examids
+     * @return \stdClass[] exam id => row
+     */
+    private static function rows_on(int $userid, array $examids): array {
+        global $DB;
+        [$insql, $params] = $DB->get_in_or_equal($examids, SQL_PARAMS_NAMED, 'ex', true, 0);
+        return $DB->get_records_select(
+            'local_meetinghouse_transcript_exam_grades',
+            "userid = :uid AND examid $insql",
+            $params + ['uid' => $userid],
+            '',
+            'examid, id, userid, score, source, timegraded, flagged, flaggedby, timeflagged, flagnote'
+        );
+    }
+
+    /**
+     * When it was last said of each of a student's exams whether it is flagged: by a flag, by lifting it, or by a copy,
+     * which has the flag as it was then.
+     *
+     * @param int $userid
+     * @return int[] exam id => time
+     */
+    private static function flag_times(int $userid): array {
+        global $DB;
+        [$insql, $params] = $DB->get_in_or_equal(self::FLAG_ACTIONS, SQL_PARAMS_NAMED, 'ac');
+        return array_map('intval', $DB->get_records_sql_menu(
+            "SELECT examid, MAX(timechanged) AS latest
+               FROM {local_meetinghouse_transcript_exam_grade_history}
+              WHERE userid = :uid AND examid IS NOT NULL AND action $insql
+           GROUP BY examid",
+            $params + ['uid' => $userid]
+        ));
+    }
+
+    /**
+     * Are two scores the same result, each out of its own maximum?
+     *
+     * A copy of a copy can be off by what each maximum on its way rounded, and must not replace the score it came from.
+     *
+     * @param float $score
+     * @param float $max
+     * @param float $other
+     * @param float $othermax
+     * @param bool $copied Is the first a copy from an earlier class?
+     * @return bool
+     */
+    public static function same_result(float $score, float $max, float $other, float $othermax, bool $copied): bool {
+        if ($max <= 0 || $othermax <= 0) {
+            return abs($score - $other) < 0.005;
+        }
+        $rounding = $copied || abs($max - $othermax) > 0.001 ? 0.0051 / $max + 0.0051 / $othermax : 0.004 / $max;
+        return abs($score / $max - $other / $othermax) < $rounding + ($copied ? 0.001 : 0.0);
+    }
+
+    /**
+     * The score of a plan on the new exam's maximum.
+     *
+     * @param \stdClass $plan
+     * @return float
+     */
+    private static function rescaled(\stdClass $plan): float {
+        return $plan->src_max > 0 && abs($plan->dst_max - $plan->src_max) > 0.001
+            ? round($plan->src_score * ($plan->dst_max / $plan->src_max), 2) : $plan->src_score;
+    }
+
+    /**
+     * Add the exams a student has only some parts of, which have no score yet, to the scores to carry.
+     *
+     * @param array $grades Scores
+     * @param int[] $halfmarked From exam_parts::half_marked()
+     * @return array The same with a row without a score for each such exam
+     */
+    private static function with_half_marked(array $grades, array $halfmarked): array {
+        global $DB;
+
+        $without = array_diff_key($halfmarked, array_flip(array_map(static fn($g) => (int)$g->examid, $grades)));
+        if (!$without) {
+            return $grades;
+        }
+        [$insql, $params] = $DB->get_in_or_equal(array_keys($without));
+        $exams = $DB->get_records_sql(
+            "SELECT e.id AS examid, e.name AS examname, e.sortorder, e.maxscore AS srcmax,
+                    s.id AS schemeid, s.state AS srcstate, s.cohortid
+               FROM {local_meetinghouse_transcript_exams} e
+               JOIN {local_meetinghouse_transcript_exam_schemes} s ON s.id = e.schemeid
+              WHERE e.id $insql",
+            $params
+        );
+        foreach ($exams as $exam) {
+            $exam->gradeid = 0;
+            $exam->score = null;
+            $exam->source = exam_scheme_engine::SOURCE_PARTS;
+            $exam->flagged = 0;
+            $exam->timeflagged = null;
+            $exam->timegraded = $without[(int)$exam->examid];
+            $grades[] = $exam;
+        }
+        return $grades;
     }
 
     /**
@@ -458,14 +770,93 @@ class grade_transfer_engine {
     }
 
     /**
+     * Where a plan's grade comes from, for the history.
+     *
+     * @param \stdClass $plan
+     * @return string
+     */
+    private static function origin_note(\stdClass $plan): string {
+        return 'carried from exam ' . $plan->src_examid . ' (' . $plan->src_examname . ', scheme ' . $plan->src_schemeid
+            . '), score ' . $plan->src_score . '/' . $plan->src_max;
+    }
+
+    /**
+     * The history's line for a carried score.
+     *
+     * @param \stdClass $plan
+     * @param int $userid
+     * @param int $actorid
+     * @param float|null $old The score it was written over
+     */
+    private static function log_carry(\stdClass $plan, int $userid, int $actorid, ?float $old): void {
+        self::log_history(
+            $plan->dst_examid,
+            $userid,
+            $plan->dst_schemeid,
+            $actorid,
+            'grade_carry',
+            $old,
+            $plan->dst_score,
+            self::origin_note($plan)
+        );
+    }
+
+    /**
+     * The history's line for a flag, or the lifting of one, that came along.
+     *
+     * @param \stdClass $g
+     * @param \stdClass $plan
+     * @param int $userid
+     * @param int $actorid
+     * @param float $score The score on the new exam
+     */
+    private static function log_flag(\stdClass $g, \stdClass $plan, int $userid, int $actorid, float $score): void {
+        $on = (int)$g->flagged === 1;
+        self::log_history(
+            $plan->dst_examid,
+            $userid,
+            $plan->dst_schemeid,
+            $actorid,
+            $on ? 'integrity_flag' : 'integrity_lift',
+            $on ? $score : 0.0,
+            $on ? 0.0 : $score,
+            $on ? (string)$g->flagnote : self::lift_note((int)$g->examid, $userid, $plan)
+        );
+    }
+
+    /**
+     * Why a flag was lifted in the class the student comes from.
+     *
+     * @param int $examid
+     * @param int $userid
+     * @param \stdClass $plan
+     * @return string
+     */
+    private static function lift_note(int $examid, int $userid, \stdClass $plan): string {
+        global $DB;
+        $rows = $DB->get_records(
+            'local_meetinghouse_transcript_exam_grade_history',
+            ['examid' => $examid, 'userid' => $userid, 'action' => 'integrity_lift'],
+            'id DESC',
+            'id, note',
+            0,
+            1
+        );
+        return $rows ? (string)reset($rows)->note : self::origin_note($plan);
+    }
+
+    /**
      * Carried grades appear in the exam grade audit trail next to the
-     * entered ones. Never blocks the carry itself.
+     * entered ones, and a flag that came along as a flag of its own. Never
+     * blocks the carry itself.
      *
      * @param int $examid
      * @param int $userid
      * @param int $schemeid
      * @param int $actorid
-     * @param float $score
+     * @param string $action
+     * @param float|null $old
+     * @param float|null $new
      * @param string $note
      */
     private static function log_history(
@@ -473,7 +864,9 @@ class grade_transfer_engine {
         int $userid,
         int $schemeid,
         int $actorid,
-        float $score,
+        string $action,
+        ?float $old,
+        ?float $new,
         string $note
     ): void {
         global $DB;
@@ -482,9 +875,9 @@ class grade_transfer_engine {
                 'examid'      => $examid,
                 'userid'      => $userid,
                 'schemeid'    => $schemeid,
-                'action'      => 'grade_carry',
-                'oldscore'    => null,
-                'newscore'    => $score,
+                'action'      => $action,
+                'oldscore'    => $old,
+                'newscore'    => $new,
                 'changedby'   => $actorid,
                 'note'        => $note,
                 'timechanged' => time(),
@@ -519,6 +912,10 @@ class grade_transfer_engine {
         global $DB;
         $now = time();
         foreach (array_merge($r->transfers, $r->unmatched) as $p) {
+            if ($p->src_score === null) {
+                // Marks on parts only: the exam gradebook keeps their history.
+                continue;
+            }
             $DB->insert_record('local_meetinghouse_transcript_grade_carry', (object)[
                 'batch'       => $batch,
                 'action'      => $action,
@@ -550,8 +947,9 @@ class grade_transfer_engine {
 
     /**
      * The notice text for grades left behind in one submit, student by
-     * student and exam by exam, with the reason, followed by a link to the
-     * record. Empty string when every grade was carried.
+     * student and exam by exam, with the reason, and for integrity flags that
+     * changed on a grade the student already had there, followed by a link to
+     * the record. Empty string when every grade was carried.
      *
      * Older copies superseded by a newer grade for the same exam
      * (OUTCOME_TAKEN) are not "left behind": the newer grade went across,
@@ -566,7 +964,7 @@ class grade_transfer_engine {
      */
     public static function left_behind_notice(array $leftbehind, string $batch): string {
         global $DB;
-        $items = [];
+        $lists = ['carry_flags' => [], 'carry_left_behind' => []];
         foreach ($leftbehind as $userid => $plans) {
             $plans = array_filter($plans, fn($p) => $p->outcome !== self::OUTCOME_TAKEN);
             if (!$plans) {
@@ -576,22 +974,31 @@ class grade_transfer_engine {
             $name = $user ? fullname($user) : get_string('unknownuser');
             $exams = [];
             foreach ($plans as $p) {
-                $exams[] = get_string('carry_left_item', 'local_meetinghouse_transcript', (object)[
+                $list = in_array($p->outcome, [self::OUTCOME_FLAGGED, self::OUTCOME_LIFTED], true)
+                    ? 'carry_flags' : 'carry_left_behind';
+                $exams[$list][] = get_string('carry_left_item', 'local_meetinghouse_transcript', (object)[
                     'exam'   => format_string($p->src_examname),
-                    'score'  => self::fmt($p->src_score) . '/' . self::fmt($p->src_max),
+                    'score'  => $p->src_score === null
+                        ? get_string('carry_left_parts', 'local_meetinghouse_transcript')
+                        : self::fmt($p->src_score) . '/' . self::fmt($p->src_max),
                     'reason' => get_string('carry_reason_' . $p->outcome, 'local_meetinghouse_transcript'),
                 ]);
             }
-            $items[] = \html_writer::tag('li', s($name) . ': ' . implode('; ', $exams));
+            foreach ($exams as $list => $items) {
+                $lists[$list][] = \html_writer::tag('li', s($name) . ': ' . implode('; ', $items));
+            }
         }
-        if (!$items) {
+        $lists = array_filter($lists);
+        if (!$lists) {
             return '';
+        }
+        $text = '';
+        foreach ($lists as $key => $items) {
+            $text .= get_string($key, 'local_meetinghouse_transcript') . \html_writer::tag('ul', implode('', $items));
         }
         $url = new \moodle_url('/local/meetinghouse_transcript/carry_log.php', ['batch' => $batch]);
         return \html_writer::div(
-            get_string('carry_left_behind', 'local_meetinghouse_transcript')
-            . \html_writer::tag('ul', implode('', $items))
-            . \html_writer::link($url, get_string('carry_record_link', 'local_meetinghouse_transcript')),
+            $text . \html_writer::link($url, get_string('carry_record_link', 'local_meetinghouse_transcript')),
             'mt-2'
         );
     }

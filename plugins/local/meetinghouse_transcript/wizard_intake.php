@@ -26,6 +26,8 @@ require_once(__DIR__ . '/../../config.php');
 require_once($CFG->dirroot . '/cohort/lib.php');
 
 use local_meetinghouse_transcript\school_scope;
+use local_meetinghouse_transcript\transcript_course_builder;
+
 require_login();
 
 $context = context_system::instance();
@@ -106,18 +108,24 @@ if (data_submitted() && confirm_sesskey()) {
             }
             break;
 
-        case 2: // Create transcript course (delegates to setup_helper).
-            // Re-running intake on a cohort that has one simply moves on.
+        case 2: // Create transcript course.
+            // A cohort that has one gets what the page listed as missing from it.
             if (\local_meetinghouse_transcript\wizard_helper::cohort_has_hub_course($cohortid)) {
-                redirect(new moodle_url(
-                    '/local/meetinghouse_transcript/wizard_intake.php',
-                    ['step' => 3, 'cohortid' => $cohortid]
-                ));
+                $result = transcript_course_builder::build($cohortid);
+                redirect(
+                    new moodle_url('/local/meetinghouse_transcript/wizard_intake.php', ['step' => 3, 'cohortid' => $cohortid]),
+                    implode(' ', $result->errors),
+                    null,
+                    \core\output\notification::NOTIFY_WARNING
+                );
             }
             $data = new stdClass();
             $data->cohortid = $cohortid;
             $data->coursename = optional_param('coursename', '', PARAM_TEXT);
             $data->categoryid = required_param('categoryid', PARAM_INT);
+            if (!isset(school_scope::course_categories()[$data->categoryid])) {
+                throw new moodle_exception('unknowncategory');
+            }
             $data->startdate = required_param('startdate', PARAM_INT);
             $data->enddate = required_param('enddate', PARAM_INT);
             // A picked date is stored as that day's UTC midnight, the value the
@@ -150,20 +158,22 @@ if (data_submitted() && confirm_sesskey()) {
                 $data->{"session_{$i}_end"} = optional_param("session_{$i}_end", '', PARAM_TEXT);
             }
 
-            $result = \local_meetinghouse_transcript\setup_helper::create_cohort_hub($data);
+            $result = transcript_course_builder::build($cohortid, $data);
 
-            if ($result->success) {
-                redirect(new moodle_url(
-                    '/local/meetinghouse_transcript/wizard_intake.php',
-                    ['step' => 3, 'cohortid' => $cohortid]
-                ));
+            if ($result->courseid) {
+                redirect(
+                    new moodle_url('/local/meetinghouse_transcript/wizard_intake.php', ['step' => 3, 'cohortid' => $cohortid]),
+                    implode(' ', $result->errors),
+                    null,
+                    \core\output\notification::NOTIFY_WARNING
+                );
             } else {
                 redirect(
                     new moodle_url(
                         '/local/meetinghouse_transcript/wizard_intake.php',
                         ['step' => 2, 'cohortid' => $cohortid]
                     ),
-                    $result->error,
+                    implode(' ', $result->errors),
                     null,
                     \core\output\notification::NOTIFY_ERROR
                 );
@@ -304,14 +314,13 @@ switch ($step) {
             format_string($cohort->name ?? '')
         ), ['class' => 'text-muted']);
 
-        // Check if hub course already exists.
-        $hubexists = \local_meetinghouse_transcript\wizard_helper::cohort_has_hub_course($cohortid);
-        if ($hubexists) {
-            echo $OUTPUT->notification(get_string(
-                'hub_already_exists',
-                'local_meetinghouse_transcript',
-                format_string($hubexists->fullname)
-            ), 'success');
+        $plan = transcript_course_builder::plan($cohortid);
+        $planview = new \local_meetinghouse_transcript\output\transcript_course_plan($plan);
+        echo $OUTPUT->render_from_template(
+            'local_meetinghouse_transcript/transcript_course_plan',
+            $planview->export_for_template($PAGE->get_renderer('core'))
+        );
+        if ($plan->courseid) {
             echo html_writer::tag(
                 'p',
                 get_string('hub_skip_or_create', 'local_meetinghouse_transcript'),

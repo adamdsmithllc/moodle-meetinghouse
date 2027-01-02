@@ -15,11 +15,11 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Client report XLSX endpoint.
+ * Client report download.
  *
  * POSTs from client_report.php hit here;
  * the dataset is collected and streamed as a multi-sheet Excel workbook
- * (dashboard + one sheet per class).
+ * (dashboard + one sheet per class), or as a PDF (dashboard + one page per class).
  *
  * @package    local_meetinghouse_transcript
  * @copyright  2026 Adam D. Smith, LLC (New England Language Training)
@@ -40,6 +40,7 @@ $clientid   = required_param('clientid', PARAM_INT);
 $cohortids  = optional_param_array('cohortids', [], PARAM_INT);
 $reporttype = optional_param('reporttype', 'formative', PARAM_ALPHA);
 $extexams   = optional_param('extexams', false, PARAM_BOOL);
+$pdf        = optional_param('fileformat', 'xlsx', PARAM_ALPHA) === 'pdf';
 
 if (!in_array($reporttype, ['formative', 'summative'], true)) {
     $reporttype = 'formative';
@@ -90,5 +91,7 @@ if (empty($cohortids)) {
 }
 
 $data = \local_meetinghouse_transcript\client_report_data::collect($clientid, $cohortids);
-$xlsx = new \local_meetinghouse_transcript\output\client_report_xlsx($data, $reporttype, (bool) $extexams);
-$xlsx->generate_and_stream();
+$report = $pdf
+    ? new \local_meetinghouse_transcript\output\client_report_pdf($data, $reporttype, (bool) $extexams)
+    : new \local_meetinghouse_transcript\output\client_report_xlsx($data, $reporttype, (bool) $extexams);
+$report->generate_and_stream();

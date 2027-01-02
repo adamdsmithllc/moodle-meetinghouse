@@ -894,7 +894,7 @@ function local_meetinghouse_transcript_groups_for_cohort(int $cohortid): array {
            JOIN {course} c ON c.id = g.courseid
            JOIN {groups_members} gm ON gm.groupid = g.id
            JOIN {cohort_members} cm ON cm.userid = gm.userid
-          WHERE cm.cohortid = ?
+          WHERE cm.cohortid = ? AND " . \local_meetinghouse_transcript\transcript_course::not_record_group_sql('g.id') . "
        ORDER BY c.shortname ASC, g.name ASC",
         [$cohortid]
     );

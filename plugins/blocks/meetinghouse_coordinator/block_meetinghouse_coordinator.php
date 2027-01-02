@@ -398,6 +398,13 @@ class block_meetinghouse_coordinator extends block_base {
                 . ' ' . get_string('placement_results', 'block_meetinghouse_coordinator') . '</a>';
         }
 
+        if (class_exists('\\local_meetinghouse_transcript\\rating_scales')) {
+            $html .= '<a href="' . (new moodle_url('/local/meetinghouse_transcript/scales.php'))->out(false)
+                . '" class="small d-block py-1 text-decoration-none">'
+                . $OUTPUT->pix_icon('i/scales', '', 'moodle', ['class' => 'icon', 'style' => 'width:14px'])
+                . ' ' . get_string('rscales', 'local_meetinghouse_transcript') . '</a>';
+        }
+
         $html .= '<a href="' . (new moodle_url('/local/meetinghouse_transcript/index.php'))->out(false)
             . '" class="small d-block py-1 text-decoration-none">'
             . $OUTPUT->pix_icon('i/report', '', 'moodle', ['class' => 'icon', 'style' => 'width:14px'])

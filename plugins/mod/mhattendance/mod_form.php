@@ -94,6 +94,17 @@ class mod_mhattendance_mod_form extends moodleform_mod {
         );
         $mform->addHelpButton('groupid', 'group', 'mhattendance');
 
+        // Several classes on one register bring their own dates and times from Class Management, and the
+        // register cannot be held to one of them. What is set here is each class's teaching days.
+        $instanceid = (int) ($this->current->instance ?? 0);
+        if ($instanceid && \mod_mhattendance\shared_register::is_shared($instanceid)) {
+            $mform->removeElement('groupid');
+            $this->class_elements($instanceid);
+            $this->standard_coursemodule_elements();
+            $this->add_action_buttons();
+            return;
+        }
+
         // Schedule.
         $mform->addElement(
             'header',
@@ -118,26 +129,7 @@ class mod_mhattendance_mod_form extends moodleform_mod {
         $mform->setDefault('enddate', time());
 
         // Days of week checkboxes.
-        $daynames = [
-            0 => get_string('sun', 'mhattendance'),
-            1 => get_string('mon', 'mhattendance'),
-            2 => get_string('tue', 'mhattendance'),
-            3 => get_string('wed', 'mhattendance'),
-            4 => get_string('thu', 'mhattendance'),
-            5 => get_string('fri', 'mhattendance'),
-            6 => get_string('sat', 'mhattendance'),
-        ];
-        $daychecks = [];
-        foreach ($daynames as $num => $label) {
-            $daychecks[] = $mform->createElement('advcheckbox', $num, '', $label);
-        }
-        $mform->addGroup(
-            $daychecks,
-            'days',
-            get_string('days_of_week', 'mhattendance'),
-            '&nbsp;&nbsp;',
-            true
-        );
+        $this->days_element('days', get_string('days_of_week', 'mhattendance'));
         // Default: the site's teaching week from the core plugin's setting.
         foreach (\mod_mhattendance\api::default_days() as $d) {
             $mform->setDefault("days[{$d}]", 1);
@@ -207,6 +199,57 @@ class mod_mhattendance_mod_form extends moodleform_mod {
     }
 
     /**
+     * The days of the week, as one row of checkboxes.
+     *
+     * @param string $name Group name
+     * @param string $label
+     */
+    private function days_element(string $name, string $label): void {
+        $mform = $this->_form;
+        $checks = [];
+        foreach (['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as $num => $key) {
+            $checks[] = $mform->createElement('advcheckbox', $num, '', get_string($key, 'mhattendance'));
+        }
+        $mform->addGroup($checks, $name, $label, '&nbsp;&nbsp;', true);
+    }
+
+    /**
+     * The teaching days of each class on a shared register, with its dates and times for information.
+     *
+     * @param int $instanceid
+     */
+    private function class_elements(int $instanceid): void {
+        global $DB;
+        $mform = $this->_form;
+        $mform->addElement('header', 'classes_header', get_string('register_classes', 'mhattendance'));
+        $mform->addElement('static', 'classes_intro', '', get_string('register_classes_intro', 'mhattendance'));
+        $format = get_string('strftimedatefullshort', 'langconfig');
+        foreach (\mod_mhattendance\shared_register::rows($instanceid) as $row) {
+            $times = array_map(
+                static fn($s) => s($s->starttime . '-' . $s->endtime),
+                \mod_mhattendance\shared_register::sessions($row)
+            );
+            $name = (string) $DB->get_field('groups', 'name', ['id' => $row->groupid]);
+            $mform->addElement(
+                'static',
+                'class_' . $row->id,
+                format_string($name),
+                get_string('register_class_info', 'mhattendance', (object) [
+                    'start' => \local_meetinghouse_core\schedule_day::format((int) $row->startdate, $format),
+                    'end' => $row->enddate ? \local_meetinghouse_core\schedule_day::format((int) $row->enddate, $format)
+                        : get_string('register_class_open', 'mhattendance'),
+                    'times' => implode(', ', $times),
+                ])
+            );
+            $this->days_element('classdays_' . $row->id, get_string('days_of_week', 'mhattendance'));
+            $days = array_map('intval', explode(',', $row->days_of_week));
+            for ($d = 0; $d <= 6; $d++) {
+                $mform->setDefault("classdays_{$row->id}[{$d}]", in_array($d, $days, true) ? 1 : 0);
+            }
+        }
+    }
+
+    /**
      * Pre-process form data for editing.
      *
      * @param array $defaultvalues
@@ -230,7 +273,7 @@ class mod_mhattendance_mod_form extends moodleform_mod {
         if (!empty($defaultvalues['id'])) {
             $sessions = $DB->get_records(
                 'mhattendance_sessions',
-                ['instanceid' => $defaultvalues['id']],
+                ['instanceid' => $defaultvalues['id'], 'regclassid' => 0],
                 'sessionnumber ASC'
             );
             foreach ($sessions as $s) {
@@ -259,6 +302,16 @@ class mod_mhattendance_mod_form extends moodleform_mod {
                 && !\mod_mhattendance\school_guard::can_see_cohort($cohortid)
         ) {
             $errors['cohortid'] = get_string('cohort_notyours', 'mhattendance');
+        }
+
+        // A shared register posts the days of its classes only.
+        if (!isset($data['sessions_per_day'])) {
+            foreach ($data as $key => $days) {
+                if (str_starts_with($key, 'classdays_') && !array_filter((array) $days)) {
+                    $errors[$key] = get_string('error_no_days', 'mhattendance');
+                }
+            }
+            return $errors;
         }
 
         if ($data['enddate'] && $data['startdate'] >= $data['enddate']) {

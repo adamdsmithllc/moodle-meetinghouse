@@ -104,10 +104,26 @@ if (empty($code)) {
             \core\output\notification::NOTIFY_ERROR
         );
     } else {
-        if ($issue) {
+        // Staff of one school see a document of another school as a visitor does.
+        $office = $office && $issue && \local_meetinghouse_transcript\issued_documents::can_reach($issue);
+        if ($issue && $issue->supersededat) {
+            // What became of it, and nothing of what was on it: the new document has a code of its own.
+            echo $OUTPUT->notification(
+                get_string(
+                    'verify_replaced',
+                    'local_meetinghouse_transcript',
+                    userdate((int) $issue->supersededat, get_string('strftimedate', 'langconfig'))
+                ),
+                \core\output\notification::NOTIFY_WARNING
+            );
+            if ($office && has_capability('local/meetinghouse_transcript:generate', context_system::instance())) {
+                echo html_writer::tag('p', html_writer::link(
+                    new moodle_url('/local/meetinghouse_transcript/documents.php', ['userid' => $issue->userid]),
+                    get_string('docs_ofstudent', 'local_meetinghouse_transcript')
+                ));
+            }
+        } else if ($issue) {
             $student = $DB->get_record('user', ['id' => (int) $issue->userid, 'deleted' => 0]);
-            // Staff of one school see a document of another school as a visitor does.
-            $office = $office && (!$student || \local_meetinghouse_transcript\school_scope::can_see_user((int) $student->id));
 
             // Older rows do not say who issued the document, and the school of today may be another one.
             echo $OUTPUT->notification(

@@ -64,6 +64,7 @@ class provider implements
             'remarks' => 'privacy:metadata:attendance:remarks',
             'takenby' => 'privacy:metadata:attendance:takenby',
             'finalized' => 'privacy:metadata:attendance:finalized',
+            'groupid' => 'privacy:metadata:attendance:groupid',
             'timecreated' => 'privacy:metadata:attendance:timecreated',
             'timefinalized' => 'privacy:metadata:attendance:timefinalized',
         ], 'privacy:metadata:attendance');
@@ -166,6 +167,7 @@ class provider implements
             'status' => $status,
             'remarks' => (string) ($record->remarks ?? ''),
             'final' => transform::yesno($record->finalized),
+            'class' => empty($record->groupid) ? '' : format_string((string) groups_get_group_name($record->groupid)),
             'timecreated' => transform::datetime($record->timecreated),
             'timefinalized' => $record->timefinalized ? transform::datetime($record->timefinalized) : '',
         ];

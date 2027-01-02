@@ -163,7 +163,8 @@ function local_meetinghouse_transcript_pluginfile($course, $cm, $context, $filea
     if ($context->contextlevel != CONTEXT_SYSTEM) {
         return false;
     }
-    if (!in_array($filearea, ['logo', 'certlogo', 'generated', 'certificates', 'absence_documentation', 'extexam_report'], true)) {
+    $areas = ['logo', 'certlogo', 'generated', 'certificates', 'absence_documentation', 'extexam_report', 'integrity_evidence'];
+    if (!in_array($filearea, $areas, true)) {
         return false;
     }
 
@@ -178,6 +179,7 @@ function local_meetinghouse_transcript_pluginfile($course, $cm, $context, $filea
         // view-all and the student's school.
         $own = $itemid === (int) $USER->id
             && has_capability('local/meetinghouse_transcript:viewown', $context);
+        $staffreader = !$own;
         if (
             !$own && (!has_capability('local/meetinghouse_transcript:viewall', $context)
                 || !$scope::can_see_user($itemid))
@@ -213,6 +215,14 @@ function local_meetinghouse_transcript_pluginfile($course, $cm, $context, $filea
         }
     }
 
+    // Statements and screenshots name other people too: the student sees the finding, never these files.
+    if ($filearea === 'integrity_evidence') {
+        require_login();
+        if (!\local_meetinghouse_transcript\exam_integrity::can_open_evidence($itemid)) {
+            return false;
+        }
+    }
+
     array_shift($args);
     $filename = array_pop($args);
     $filepath = $args ? '/' . implode('/', $args) . '/' : '/';
@@ -224,7 +234,12 @@ function local_meetinghouse_transcript_pluginfile($course, $cm, $context, $filea
         return false;
     }
 
-    if ($filearea === 'extexam_report') {
+    // A student who was at two schools has documents of both, and each school's staff open their own.
+    if (!empty($staffreader) && !\local_meetinghouse_transcript\issued_documents::can_reach_file($file)) {
+        return false;
+    }
+
+    if ($filearea === 'extexam_report' || $filearea === 'integrity_evidence') {
         send_stored_file($file, 0, 0, true);
     }
     send_stored_file($file, 0, 0, $forcedownload, $options);

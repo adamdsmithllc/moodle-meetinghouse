@@ -1,0 +1,1726 @@
+{
+  "format": "meetinghouse-rating-scales",
+  "formatversion": 1,
+  "scales": [
+    {
+      "skill": "speaking",
+      "level": "Pre-A1",
+      "note": "GSE 10 to 22",
+      "language": "en",
+      "credit": "New England Language Training. The wording is ours. The points are set by judgment and need checking against real student work.",
+      "overall": "Four criteria, 0 to 5 points each. The overall score is the average of the four criteria, out of 5, with one decimal. A 3.0 passes. No single criterion has a minimum.",
+      "bands": [
+        {
+          "score": "5",
+          "name": "Excellent"
+        },
+        {
+          "score": "4",
+          "name": "Good"
+        },
+        {
+          "score": "3",
+          "name": "Satisfactory"
+        },
+        {
+          "score": "2",
+          "name": "Limited"
+        },
+        {
+          "score": "1",
+          "name": "Minimal"
+        }
+      ],
+      "criteria": [
+        {
+          "name": "Task Achievement",
+          "about": "Completeness, accuracy, and relevance of the content",
+          "descriptors": {
+            "5": "Addresses every content point fully and accurately.",
+            "4": "Addresses nearly every content point accurately.",
+            "3": "Addresses most content points. Some information is missing or inaccurate, but the main message is clear.",
+            "2": "Addresses some content points. Important information is missing or inaccurate.",
+            "1": "Very little relevant content."
+          }
+        },
+        {
+          "name": "Lexis and Grammar",
+          "about": "Range, accuracy, and ambition of vocabulary and structure",
+          "descriptors": {
+            "5": "Vocabulary covers the whole task. Uses complete short sentences throughout. Basic language is accurate, and target language is well controlled. Any errors are minor and occur mainly in ambitious language.",
+            "4": "Basic language is accurate, with a rare slip. Target language is usually accurate. Ambitious attempts may contain errors, but the meaning is clear.",
+            "3": "Uses short sentences, most of them complete. Basic language is mostly accurate. Target language is only partly accurate, with recurring errors, but the meaning is clear.",
+            "2": "Language is too narrow for the task; or errors in basic language are repeated; or target language is rarely accurate.",
+            "1": "Fragments or single words."
+          }
+        },
+        {
+          "name": "Pronunciation",
+          "about": "Intelligibility of words, letters, and numbers",
+          "descriptors": {
+            "5": "Clear and easy to understand throughout. Any difficulty is limited to longer or unfamiliar words.",
+            "4": "Clear, with an occasional word, letter, or number that takes effort to understand.",
+            "3": "Generally intelligible. Some familiar words, letters, or numbers are unclear, but the message comes through.",
+            "2": "Familiar words, letters, or numbers are often unclear, and some information is lost.",
+            "1": "Largely unintelligible."
+          }
+        },
+        {
+          "name": "Fluency",
+          "about": "Pace, hesitation, and continuity",
+          "descriptors": {
+            "5": "Speaks at a steady pace. Pauses are natural or come from planning more difficult language.",
+            "4": "Speaks at a mostly steady pace, with occasional hesitation.",
+            "3": "Hesitates often, but completes sentences.",
+            "2": "Long pauses, even in familiar phrases, and many sentences are left incomplete.",
+            "1": "Isolated words separated by long pauses."
+          }
+        }
+      ],
+      "errors": {
+        "groups": [
+          {
+            "name": "Basic language",
+            "about": "Covered before this level. Errors are serious.",
+            "covers": "Letters, numbers, names, and the first everyday words",
+            "examples": [
+              "tow for two",
+              "nubmer for number",
+              "no capital letter on the student's own name"
+            ]
+          },
+          {
+            "name": "Target language",
+            "about": "Covered at this level. Some errors are expected.",
+            "covers": "The phrases of this level, such as I'm, he's, she's, his, her, What's your ...?",
+            "examples": [
+              "I from Egypt",
+              "he for she",
+              "How old you are?",
+              "first name written for last name"
+            ]
+          },
+          {
+            "name": "Ambitious language",
+            "about": "Beyond this level. Attempts earn credit.",
+            "covers": "Joined sentences, new verbs, and words beyond this level",
+            "examples": [
+              "He come from India and he's 62.",
+              "my nieghbor"
+            ]
+          }
+        ],
+        "note": "In an exam on part of a level, target language is what that part covers. Basic language is what came before it. Ambitious language is what comes after it. Where the table names other grammar, this line decides."
+      },
+      "rules": [
+        "Weigh errors; do not count them. An error in basic language is serious. An error in target language is expected at times and separates the middle scores. A minor error in ambitious language does not lower the score. An error is minor when it affects the form (finded) but not the meaning.",
+        "Credit ambition. A student who attempts more difficult language and is mostly correct can score as high as, or higher than, a student who uses only safe, simple sentences.",
+        "Judge patterns. The same error repeated shows a gap in control; a single slip does not. An error inside an ambitious attempt counts as ambitious unless the student makes the same error elsewhere.",
+        "Clear meaning does not raise a score of 2. Repeated basic errors stay at 2 even when the reader can guess the meaning.",
+        "Penalize each error under one criterion only. Word forms, endings, word order, and word choice count under Lexis and Grammar, including he/she and his/her. Sounds and stress count under Pronunciation, and linking words count under Fluency. Spelling does not count.",
+        "Target vocabulary means the words that this level covers.",
+        "At Pre-A1 and A1, when the task asks for sentences, information given only as notes or single words is partly addressed.",
+        "When a response leaves out part of the task or falls well short of the required length, no criterion may score more than 1 point above Task Achievement."
+      ],
+      "zero": {
+        "lead": "A 0 applies to the whole response, on every criterion, when any one of these is true.",
+        "conditions": [
+          {
+            "name": "No response",
+            "text": "The student is absent, or the work is blank or nearly blank."
+          },
+          {
+            "name": "Off topic",
+            "text": "The response does not address the task."
+          },
+          {
+            "name": "Unexplained level",
+            "text": "The language is well above the student's level without justification, and the student cannot explain it."
+          },
+          {
+            "name": "Shared work",
+            "text": "Large sections of the student's own wording are identical or nearly identical to another student's response."
+          },
+          {
+            "name": "Cheating",
+            "text": "The student used unauthorized tools or tactics."
+          },
+          {
+            "name": "Outside memorization",
+            "text": "The response was memorized in advance from an outside source."
+          }
+        ],
+        "notes": [
+          "Above-level language is not a 0 by itself. Ask the student to explain it first. A student who can explain it earns credit for it as ambitious language.",
+          "For shared work, speak with both students first. Compare the student's own wording, not facts or sentences that the task supplies.",
+          "Phrases that this level covers are not outside memorization."
+        ]
+      },
+      "sources": [
+        {
+          "name": "Task Achievement",
+          "text": "CEFR overall written and oral production, propositional precision; GSE speaking and writing descriptors in each band"
+        },
+        {
+          "name": "Grammar and Lexis",
+          "text": "CEFR general linguistic range, vocabulary range, grammatical accuracy, vocabulary control; GSE grammar inventory for the three groups of language"
+        },
+        {
+          "name": "Pronunciation",
+          "text": "CEFR overall phonological control. It starts at A1, so the Pre-A1 descriptors are ours, one step below it"
+        },
+        {
+          "name": "Fluency",
+          "text": "CEFR fluency, Pre-A1 to B2"
+        }
+      ]
+    },
+    {
+      "skill": "writing",
+      "level": "Pre-A1",
+      "note": "GSE 10 to 22",
+      "language": "en",
+      "credit": "New England Language Training. The wording is ours. The points are set by judgment and need checking against real student work.",
+      "overall": "Four criteria, 0 to 5 points each. The overall score is the average of the four criteria, out of 5, with one decimal. A 3.0 passes. No single criterion has a minimum.",
+      "bands": [
+        {
+          "score": "5",
+          "name": "Excellent"
+        },
+        {
+          "score": "4",
+          "name": "Good"
+        },
+        {
+          "score": "3",
+          "name": "Satisfactory"
+        },
+        {
+          "score": "2",
+          "name": "Limited"
+        },
+        {
+          "score": "1",
+          "name": "Minimal"
+        }
+      ],
+      "criteria": [
+        {
+          "name": "Task Achievement",
+          "about": "Completeness, accuracy, and relevance of the content",
+          "descriptors": {
+            "5": "Addresses every content point fully and accurately.",
+            "4": "Addresses nearly every content point accurately.",
+            "3": "Addresses most content points. Some information is missing or inaccurate, but the main message is clear.",
+            "2": "Addresses some content points. Important information is missing or inaccurate.",
+            "1": "Very little relevant content."
+          }
+        },
+        {
+          "name": "Grammar",
+          "about": "Range, accuracy, and ambition of sentence structure",
+          "descriptors": {
+            "5": "Writes complete short sentences throughout. Basic language is accurate, and target grammar is well controlled. Any errors are minor and occur mainly in ambitious language.",
+            "4": "Basic language is accurate, with a rare slip. Target grammar is usually accurate. Ambitious attempts may contain errors, but the meaning is clear.",
+            "3": "Writes short sentences, most of them complete. Basic language is mostly accurate. Target grammar is only partly accurate, with recurring errors, but the meaning is clear.",
+            "2": "Structures are too few or too simple for the task; or errors in basic language are repeated; or target grammar is rarely accurate.",
+            "1": "Fragments, single words, or text copied from the prompt."
+          }
+        },
+        {
+          "name": "Lexis",
+          "about": "Range, accuracy, and ambition of vocabulary, with spelling and pronouns (he/she, his/her)",
+          "descriptors": {
+            "5": "Vocabulary covers the whole task. Basic language is accurate, and target vocabulary is well controlled. Any errors are minor and occur mainly in ambitious language.",
+            "4": "Basic language is accurate, with a rare slip. Target vocabulary is usually accurate. Ambitious attempts may contain errors, but the meaning is clear.",
+            "3": "Vocabulary is adequate but basic. Basic language is mostly accurate. Target vocabulary is only partly accurate, with recurring errors, but the meaning is clear.",
+            "2": "Vocabulary is narrow and repetitive for the task; or errors in basic language are repeated; or target vocabulary is rarely accurate.",
+            "1": "Only a few words are recognizable."
+          }
+        },
+        {
+          "name": "Mechanics",
+          "about": "Capitalization, punctuation, and formats",
+          "descriptors": {
+            "5": "Capitalization, periods, apostrophes, phone numbers, and email addresses are accurate and consistent.",
+            "4": "Accurate, with an occasional slip.",
+            "3": "Generally accurate. Lapses are noticeable, but the text is easy to read.",
+            "2": "Inconsistent. Basic conventions are often missed (names, sentence endings).",
+            "1": "Little or no control of capitalization and punctuation."
+          }
+        }
+      ],
+      "errors": {
+        "groups": [
+          {
+            "name": "Basic language",
+            "about": "Covered before this level. Errors are serious.",
+            "covers": "Letters, numbers, names, and the first everyday words",
+            "examples": [
+              "tow for two",
+              "nubmer for number",
+              "no capital letter on the student's own name"
+            ]
+          },
+          {
+            "name": "Target language",
+            "about": "Covered at this level. Some errors are expected.",
+            "covers": "The phrases of this level, such as I'm, he's, she's, his, her, What's your ...?",
+            "examples": [
+              "I from Egypt",
+              "he for she",
+              "How old you are?",
+              "first name written for last name"
+            ]
+          },
+          {
+            "name": "Ambitious language",
+            "about": "Beyond this level. Attempts earn credit.",
+            "covers": "Joined sentences, new verbs, and words beyond this level",
+            "examples": [
+              "He come from India and he's 62.",
+              "my nieghbor"
+            ]
+          }
+        ],
+        "note": "In an exam on part of a level, target language is what that part covers. Basic language is what came before it. Ambitious language is what comes after it. Where the table names other grammar, this line decides."
+      },
+      "rules": [
+        "Weigh errors; do not count them. An error in basic language is serious. An error in target language is expected at times and separates the middle scores. A minor error in ambitious language does not lower the score. An error is minor when it affects the form (finded) but not the meaning.",
+        "Credit ambition. A student who attempts more difficult language and is mostly correct can score as high as, or higher than, a student who uses only safe, simple sentences.",
+        "Judge patterns. The same error repeated shows a gap in control; a single slip does not. An error inside an ambitious attempt counts as ambitious unless the student makes the same error elsewhere.",
+        "Clear meaning does not raise a score of 2. Repeated basic errors stay at 2 even when the reader can guess the meaning.",
+        "Penalize each error under one criterion only. Word forms, endings, and word order count under Grammar. Spelling and word choice count under Lexis, including he/she and his/her. From A2, linking words count under Coherence and Cohesion.",
+        "Target vocabulary means the words that this level covers.",
+        "At Pre-A1 and A1, when the task asks for sentences, information given only as notes or single words is partly addressed.",
+        "When a response leaves out part of the task or falls well short of the required length, no criterion may score more than 1 point above Task Achievement."
+      ],
+      "zero": {
+        "lead": "A 0 applies to the whole response, on every criterion, when any one of these is true.",
+        "conditions": [
+          {
+            "name": "No response",
+            "text": "The student is absent, or the work is blank or nearly blank."
+          },
+          {
+            "name": "Off topic",
+            "text": "The response does not address the task."
+          },
+          {
+            "name": "Unexplained level",
+            "text": "The language is well above the student's level without justification, and the student cannot explain it."
+          },
+          {
+            "name": "Shared work",
+            "text": "Large sections of the student's own wording are identical or nearly identical to another student's response."
+          },
+          {
+            "name": "Cheating",
+            "text": "The student used unauthorized tools or tactics."
+          },
+          {
+            "name": "Outside memorization",
+            "text": "The response was memorized in advance from an outside source."
+          }
+        ],
+        "notes": [
+          "Above-level language is not a 0 by itself. Ask the student to explain it first. A student who can explain it earns credit for it as ambitious language.",
+          "For shared work, speak with both students first. Compare the student's own wording, not facts or sentences that the task supplies.",
+          "Phrases that this level covers are not outside memorization."
+        ]
+      },
+      "sources": [
+        {
+          "name": "Task Achievement",
+          "text": "CEFR overall written and oral production, propositional precision; GSE speaking and writing descriptors in each band"
+        },
+        {
+          "name": "Grammar and Lexis",
+          "text": "CEFR general linguistic range, vocabulary range, grammatical accuracy, vocabulary control; GSE grammar inventory for the three groups of language"
+        },
+        {
+          "name": "Mechanics",
+          "text": "CEFR orthographic control; GSE writing 24 (capital letters) and 26 (basic punctuation)"
+        }
+      ]
+    },
+    {
+      "skill": "speaking",
+      "level": "A1",
+      "note": "GSE 22 to 29",
+      "language": "en",
+      "credit": "New England Language Training. The wording is ours. The points are set by judgment and need checking against real student work.",
+      "overall": "Four criteria, 0 to 5 points each. The overall score is the average of the four criteria, out of 5, with one decimal. A 3.0 passes. No single criterion has a minimum.",
+      "bands": [
+        {
+          "score": "5",
+          "name": "Excellent"
+        },
+        {
+          "score": "4",
+          "name": "Good"
+        },
+        {
+          "score": "3",
+          "name": "Satisfactory"
+        },
+        {
+          "score": "2",
+          "name": "Limited"
+        },
+        {
+          "score": "1",
+          "name": "Minimal"
+        }
+      ],
+      "criteria": [
+        {
+          "name": "Task Achievement",
+          "about": "Completeness, accuracy, and relevance of the content",
+          "descriptors": {
+            "5": "Addresses every content point, with a relevant detail where the task asks for one.",
+            "4": "Addresses every content point, though a detail is thin or inaccurate.",
+            "3": "Addresses most content points in a simple way. The main message is clear.",
+            "2": "Addresses some content points, or is well short of the required length. Important information is missing or unclear.",
+            "1": "Very little relevant content."
+          }
+        },
+        {
+          "name": "Lexis and Grammar",
+          "about": "Range, accuracy, and ambition of vocabulary and structure",
+          "descriptors": {
+            "5": "Vocabulary covers the whole task, with some variety. Uses varied simple sentences, with some joined by <i>and</i> or <i>but</i>. Basic language is accurate, and target language is well controlled. Any errors are minor and occur mainly in ambitious language.",
+            "4": "Basic language is accurate, with a rare slip. Target language is usually accurate. Ambitious attempts may contain errors, but the meaning is clear.",
+            "3": "Uses simple sentences, with little variety. Basic language is mostly accurate. Target language is only partly accurate, with recurring errors, but the meaning is clear.",
+            "2": "Language is too narrow for the task; or errors in basic language are repeated; or target language is rarely accurate.",
+            "1": "Mostly fragments or memorized phrases."
+          }
+        },
+        {
+          "name": "Pronunciation",
+          "about": "Intelligibility, sounds, stress, and intonation",
+          "descriptors": {
+            "5": "Familiar words and phrases are clear throughout, with word endings audible (<i>works, books</i>).",
+            "4": "Mostly clear. An occasional word takes effort to understand.",
+            "3": "Intelligible with some effort. Some sounds or word endings are missing, but the message comes through.",
+            "2": "Often difficult to understand, even in familiar phrases.",
+            "1": "Largely unintelligible."
+          }
+        },
+        {
+          "name": "Fluency",
+          "about": "Pace, hesitation, and continuity",
+          "descriptors": {
+            "5": "Produces short sentences at a steady pace. Pauses come between ideas or in planning more difficult language.",
+            "4": "Produces short sentences with occasional hesitation.",
+            "3": "Pauses often to search for words, but completes most sentences.",
+            "2": "Long pauses interrupt familiar language, and many sentences are left incomplete.",
+            "1": "Isolated words or phrases only."
+          }
+        }
+      ],
+      "errors": {
+        "groups": [
+          {
+            "name": "Basic language",
+            "about": "Covered before this level. Errors are serious.",
+            "covers": "Pre-A1: am, is, are; my, your, his, her; numbers, dates, and personal details",
+            "examples": [
+              "She nurse.",
+              "I'm have 29 years",
+              "tow for two",
+              "Wensday"
+            ]
+          },
+          {
+            "name": "Target language",
+            "about": "Covered at this level. Some errors are expected.",
+            "covers": "Present simple, do and does, have and has, plurals, a and an, there is and there are, can, and joining with and or but",
+            "examples": [
+              "He work at a hospital.",
+              "two childs",
+              "She is teacher.",
+              "an apartement"
+            ]
+          },
+          {
+            "name": "Ambitious language",
+            "about": "Beyond this level. Attempts earn credit.",
+            "covers": "Past forms, because, comparisons, future plans",
+            "examples": [
+              "Yesterday I goed to the clinic because my back hurts.",
+              "an intresting museum"
+            ]
+          }
+        ],
+        "note": "In an exam on part of a level, target language is what that part covers. Basic language is what came before it. Ambitious language is what comes after it. Where the table names other grammar, this line decides."
+      },
+      "rules": [
+        "Weigh errors; do not count them. An error in basic language is serious. An error in target language is expected at times and separates the middle scores. A minor error in ambitious language does not lower the score. An error is minor when it affects the form (finded) but not the meaning.",
+        "Credit ambition. A student who attempts more difficult language and is mostly correct can score as high as, or higher than, a student who uses only safe, simple sentences.",
+        "Judge patterns. The same error repeated shows a gap in control; a single slip does not. An error inside an ambitious attempt counts as ambitious unless the student makes the same error elsewhere.",
+        "Clear meaning does not raise a score of 2. Repeated basic errors stay at 2 even when the reader can guess the meaning.",
+        "Penalize each error under one criterion only. Word forms, endings, word order, and word choice count under Lexis and Grammar, including he/she and his/her. Sounds and stress count under Pronunciation, and linking words count under Fluency. Spelling does not count.",
+        "Target vocabulary means the words that this level covers.",
+        "At Pre-A1 and A1, when the task asks for sentences, information given only as notes or single words is partly addressed.",
+        "When a response leaves out part of the task or falls well short of the required length, no criterion may score more than 1 point above Task Achievement."
+      ],
+      "zero": {
+        "lead": "A 0 applies to the whole response, on every criterion, when any one of these is true.",
+        "conditions": [
+          {
+            "name": "No response",
+            "text": "The student is absent, or the work is blank or nearly blank."
+          },
+          {
+            "name": "Off topic",
+            "text": "The response does not address the task."
+          },
+          {
+            "name": "Unexplained level",
+            "text": "The language is well above the student's level without justification, and the student cannot explain it."
+          },
+          {
+            "name": "Shared work",
+            "text": "Large sections of the student's own wording are identical or nearly identical to another student's response."
+          },
+          {
+            "name": "Cheating",
+            "text": "The student used unauthorized tools or tactics."
+          },
+          {
+            "name": "Outside memorization",
+            "text": "The response was memorized in advance from an outside source."
+          }
+        ],
+        "notes": [
+          "Above-level language is not a 0 by itself. Ask the student to explain it first. A student who can explain it earns credit for it as ambitious language.",
+          "For shared work, speak with both students first. Compare the student's own wording, not facts or sentences that the task supplies.",
+          "Phrases that this level covers are not outside memorization."
+        ]
+      },
+      "sources": [
+        {
+          "name": "Task Achievement",
+          "text": "CEFR overall written and oral production, propositional precision; GSE speaking and writing descriptors in each band"
+        },
+        {
+          "name": "Grammar and Lexis",
+          "text": "CEFR general linguistic range, vocabulary range, grammatical accuracy, vocabulary control; GSE grammar inventory for the three groups of language"
+        },
+        {
+          "name": "Pronunciation",
+          "text": "CEFR overall phonological control. It starts at A1, so the Pre-A1 descriptors are ours, one step below it"
+        },
+        {
+          "name": "Fluency",
+          "text": "CEFR fluency, Pre-A1 to B2"
+        }
+      ]
+    },
+    {
+      "skill": "writing",
+      "level": "A1",
+      "note": "GSE 22 to 29",
+      "language": "en",
+      "credit": "New England Language Training. The wording is ours. The points are set by judgment and need checking against real student work.",
+      "overall": "Four criteria, 0 to 5 points each. The overall score is the average of the four criteria, out of 5, with one decimal. A 3.0 passes. No single criterion has a minimum.",
+      "bands": [
+        {
+          "score": "5",
+          "name": "Excellent"
+        },
+        {
+          "score": "4",
+          "name": "Good"
+        },
+        {
+          "score": "3",
+          "name": "Satisfactory"
+        },
+        {
+          "score": "2",
+          "name": "Limited"
+        },
+        {
+          "score": "1",
+          "name": "Minimal"
+        }
+      ],
+      "criteria": [
+        {
+          "name": "Task Achievement",
+          "about": "Completeness, accuracy, and relevance of the content",
+          "descriptors": {
+            "5": "Addresses every content point, with a relevant detail where the task asks for one.",
+            "4": "Addresses every content point, though a detail is thin or inaccurate.",
+            "3": "Addresses most content points in a simple way. The main message is clear.",
+            "2": "Addresses some content points, or is well short of the required length. Important information is missing or unclear.",
+            "1": "Very little relevant content."
+          }
+        },
+        {
+          "name": "Grammar",
+          "about": "Range, accuracy, and ambition of sentence structure",
+          "descriptors": {
+            "5": "Writes varied simple sentences, with some joined by <i>and</i> or <i>but</i>. Basic language is accurate, and target grammar is well controlled. Any errors are minor and occur mainly in ambitious language.",
+            "4": "Basic language is accurate, with a rare slip. Target grammar is usually accurate. Ambitious attempts may contain errors, but the meaning is clear.",
+            "3": "Writes simple sentences, with little variety. Basic language is mostly accurate. Target grammar is only partly accurate, with recurring errors, but the meaning is clear.",
+            "2": "Structures are too few or too simple for the task; or errors in basic language are repeated; or target grammar is rarely accurate.",
+            "1": "Mostly fragments or memorized phrases."
+          }
+        },
+        {
+          "name": "Lexis",
+          "about": "Range, accuracy, and ambition of vocabulary, with spelling and pronouns (he/she, his/her)",
+          "descriptors": {
+            "5": "Vocabulary covers the whole task, with some variety. Basic language is accurate, and target vocabulary is well controlled. Any errors are minor and occur mainly in ambitious language.",
+            "4": "Basic language is accurate, with a rare slip. Target vocabulary is usually accurate. Ambitious attempts may contain errors, but the meaning is clear.",
+            "3": "Vocabulary is adequate but repetitive. Basic language is mostly accurate. Target vocabulary is only partly accurate, with recurring errors, but the meaning is clear.",
+            "2": "Vocabulary is narrow and repetitive for the task; or errors in basic language are repeated; or target vocabulary is rarely accurate.",
+            "1": "Isolated everyday words only."
+          }
+        },
+        {
+          "name": "Mechanics",
+          "about": "Capitalization, punctuation, and formats",
+          "descriptors": {
+            "5": "Capitalization, end punctuation, apostrophes, dates, and times are accurate and consistent.",
+            "4": "Accurate, with an occasional slip.",
+            "3": "Generally accurate at the start and end of sentences. Lapses occur in dates, times, or apostrophes.",
+            "2": "Inconsistent. Sentence boundaries or names are often unmarked.",
+            "1": "Little or no control of capitalization and punctuation."
+          }
+        }
+      ],
+      "errors": {
+        "groups": [
+          {
+            "name": "Basic language",
+            "about": "Covered before this level. Errors are serious.",
+            "covers": "Pre-A1: am, is, are; my, your, his, her; numbers, dates, and personal details",
+            "examples": [
+              "She nurse.",
+              "I'm have 29 years",
+              "tow for two",
+              "Wensday"
+            ]
+          },
+          {
+            "name": "Target language",
+            "about": "Covered at this level. Some errors are expected.",
+            "covers": "Present simple, do and does, have and has, plurals, a and an, there is and there are, can, and joining with and or but",
+            "examples": [
+              "He work at a hospital.",
+              "two childs",
+              "She is teacher.",
+              "an apartement"
+            ]
+          },
+          {
+            "name": "Ambitious language",
+            "about": "Beyond this level. Attempts earn credit.",
+            "covers": "Past forms, because, comparisons, future plans",
+            "examples": [
+              "Yesterday I goed to the clinic because my back hurts.",
+              "an intresting museum"
+            ]
+          }
+        ],
+        "note": "In an exam on part of a level, target language is what that part covers. Basic language is what came before it. Ambitious language is what comes after it. Where the table names other grammar, this line decides."
+      },
+      "rules": [
+        "Weigh errors; do not count them. An error in basic language is serious. An error in target language is expected at times and separates the middle scores. A minor error in ambitious language does not lower the score. An error is minor when it affects the form (finded) but not the meaning.",
+        "Credit ambition. A student who attempts more difficult language and is mostly correct can score as high as, or higher than, a student who uses only safe, simple sentences.",
+        "Judge patterns. The same error repeated shows a gap in control; a single slip does not. An error inside an ambitious attempt counts as ambitious unless the student makes the same error elsewhere.",
+        "Clear meaning does not raise a score of 2. Repeated basic errors stay at 2 even when the reader can guess the meaning.",
+        "Penalize each error under one criterion only. Word forms, endings, and word order count under Grammar. Spelling and word choice count under Lexis, including he/she and his/her. From A2, linking words count under Coherence and Cohesion.",
+        "Target vocabulary means the words that this level covers.",
+        "At Pre-A1 and A1, when the task asks for sentences, information given only as notes or single words is partly addressed.",
+        "When a response leaves out part of the task or falls well short of the required length, no criterion may score more than 1 point above Task Achievement."
+      ],
+      "zero": {
+        "lead": "A 0 applies to the whole response, on every criterion, when any one of these is true.",
+        "conditions": [
+          {
+            "name": "No response",
+            "text": "The student is absent, or the work is blank or nearly blank."
+          },
+          {
+            "name": "Off topic",
+            "text": "The response does not address the task."
+          },
+          {
+            "name": "Unexplained level",
+            "text": "The language is well above the student's level without justification, and the student cannot explain it."
+          },
+          {
+            "name": "Shared work",
+            "text": "Large sections of the student's own wording are identical or nearly identical to another student's response."
+          },
+          {
+            "name": "Cheating",
+            "text": "The student used unauthorized tools or tactics."
+          },
+          {
+            "name": "Outside memorization",
+            "text": "The response was memorized in advance from an outside source."
+          }
+        ],
+        "notes": [
+          "Above-level language is not a 0 by itself. Ask the student to explain it first. A student who can explain it earns credit for it as ambitious language.",
+          "For shared work, speak with both students first. Compare the student's own wording, not facts or sentences that the task supplies.",
+          "Phrases that this level covers are not outside memorization."
+        ]
+      },
+      "sources": [
+        {
+          "name": "Task Achievement",
+          "text": "CEFR overall written and oral production, propositional precision; GSE speaking and writing descriptors in each band"
+        },
+        {
+          "name": "Grammar and Lexis",
+          "text": "CEFR general linguistic range, vocabulary range, grammatical accuracy, vocabulary control; GSE grammar inventory for the three groups of language"
+        },
+        {
+          "name": "Mechanics",
+          "text": "CEFR orthographic control; GSE writing 24 (capital letters) and 26 (basic punctuation)"
+        }
+      ]
+    },
+    {
+      "skill": "speaking",
+      "level": "A2",
+      "note": "GSE 30 to 42",
+      "language": "en",
+      "credit": "New England Language Training. The wording is ours. The points are set by judgment and need checking against real student work.",
+      "overall": "Four criteria, 0 to 5 points each. The overall score is the average of the four criteria, out of 5, with one decimal. A 3.0 passes. No single criterion has a minimum.",
+      "bands": [
+        {
+          "score": "5",
+          "name": "Excellent"
+        },
+        {
+          "score": "4",
+          "name": "Good"
+        },
+        {
+          "score": "3",
+          "name": "Satisfactory"
+        },
+        {
+          "score": "2",
+          "name": "Limited"
+        },
+        {
+          "score": "1",
+          "name": "Minimal"
+        }
+      ],
+      "criteria": [
+        {
+          "name": "Task Achievement",
+          "about": "Completeness, accuracy, and relevance of the content",
+          "descriptors": {
+            "5": "Addresses every content point with the details, reasons, or examples that the task asks for.",
+            "4": "Addresses every content point, some with limited detail.",
+            "3": "Addresses the main content points. Detail is limited or partly irrelevant.",
+            "2": "Addresses the task only in part, or is well short of the required length. Key points are missing or undeveloped.",
+            "1": "Barely relevant to the task."
+          }
+        },
+        {
+          "name": "Lexis and Grammar",
+          "about": "Range, accuracy, and ambition of vocabulary and structure",
+          "descriptors": {
+            "5": "Vocabulary is varied enough to give details on everyday topics. Combines simple and joined sentences, with the present, past, and future forms the task requires. Basic language is accurate, and target language is well controlled. Any errors are minor and occur mainly in ambitious language.",
+            "4": "Basic language is accurate, with a rare slip. Target language is usually accurate. Ambitious attempts may contain errors, but the meaning is clear.",
+            "3": "Relies on simple sentences, with some joined ones. Basic language is mostly accurate. Target language is only partly accurate, with recurring errors, but the meaning is clear.",
+            "2": "Language is too narrow for the task; or errors in basic language are repeated; or target language is rarely accurate.",
+            "1": "Sentence structure is rarely controlled, and time reference is lost."
+          }
+        },
+        {
+          "name": "Pronunciation",
+          "about": "Intelligibility, sounds, stress, and intonation",
+          "descriptors": {
+            "5": "Clear throughout. Word stress is accurate in familiar words, and past endings are audible.",
+            "4": "Clear, with occasional errors in sounds or word stress.",
+            "3": "Generally clear. The listener sometimes needs a repetition.",
+            "2": "Errors in sounds or stress often force the listener to ask for a repetition.",
+            "1": "Mostly unintelligible beyond isolated phrases."
+          }
+        },
+        {
+          "name": "Fluency",
+          "about": "Pace, hesitation, and continuity",
+          "descriptors": {
+            "5": "Keeps a short talk going with little hesitation and links ideas simply.",
+            "4": "Keeps going, with some hesitation or false starts.",
+            "3": "Pauses and false starts are evident, but the message continues.",
+            "2": "Frequent long pauses break up the message, even on familiar topics.",
+            "1": "Cannot sustain more than a sentence at a time."
+          }
+        }
+      ],
+      "errors": {
+        "groups": [
+          {
+            "name": "Basic language",
+            "about": "Covered before this level. Errors are serious.",
+            "covers": "Pre-A1 and A1: present simple with -s, questions with do and does, plurals, a and an, everyday spelling",
+            "examples": [
+              "She work every day.",
+              "Where he lives?",
+              "two book",
+              "an apartement"
+            ]
+          },
+          {
+            "name": "Target language",
+            "about": "Covered at this level. Some errors are expected.",
+            "covers": "Past simple, comparisons, going to and will, should and have to, some and any, because and so, first uses of the present perfect",
+            "examples": [
+              "I didn't went.",
+              "more cheaper",
+              "many informations",
+              "I did a mistake."
+            ]
+          },
+          {
+            "name": "Ambitious language",
+            "about": "Beyond this level. Attempts earn credit.",
+            "covers": "Conditionals, relative clauses, the passive, reported speech",
+            "examples": [
+              "If it will rain, we stay home.",
+              "The man which lives next door",
+              "an unforgetable trip"
+            ]
+          }
+        ],
+        "note": "In an exam on part of a level, target language is what that part covers. Basic language is what came before it. Ambitious language is what comes after it. Where the table names other grammar, this line decides."
+      },
+      "rules": [
+        "Weigh errors; do not count them. An error in basic language is serious. An error in target language is expected at times and separates the middle scores. A minor error in ambitious language does not lower the score. An error is minor when it affects the form (finded) but not the meaning.",
+        "Credit ambition. A student who attempts more difficult language and is mostly correct can score as high as, or higher than, a student who uses only safe, simple sentences.",
+        "Judge patterns. The same error repeated shows a gap in control; a single slip does not. An error inside an ambitious attempt counts as ambitious unless the student makes the same error elsewhere.",
+        "Clear meaning does not raise a score of 2. Repeated basic errors stay at 2 even when the reader can guess the meaning.",
+        "Penalize each error under one criterion only. Word forms, endings, word order, and word choice count under Lexis and Grammar, including he/she and his/her. Sounds and stress count under Pronunciation, and linking words count under Fluency. Spelling does not count.",
+        "Target vocabulary means the words that this level covers.",
+        "At Pre-A1 and A1, when the task asks for sentences, information given only as notes or single words is partly addressed.",
+        "When a response leaves out part of the task or falls well short of the required length, no criterion may score more than 1 point above Task Achievement."
+      ],
+      "zero": {
+        "lead": "A 0 applies to the whole response, on every criterion, when any one of these is true.",
+        "conditions": [
+          {
+            "name": "No response",
+            "text": "The student is absent, or the work is blank or nearly blank."
+          },
+          {
+            "name": "Off topic",
+            "text": "The response does not address the task."
+          },
+          {
+            "name": "Unexplained level",
+            "text": "The language is well above the student's level without justification, and the student cannot explain it."
+          },
+          {
+            "name": "Shared work",
+            "text": "Large sections of the student's own wording are identical or nearly identical to another student's response."
+          },
+          {
+            "name": "Cheating",
+            "text": "The student used unauthorized tools or tactics."
+          },
+          {
+            "name": "Outside memorization",
+            "text": "The response was memorized in advance from an outside source."
+          }
+        ],
+        "notes": [
+          "Above-level language is not a 0 by itself. Ask the student to explain it first. A student who can explain it earns credit for it as ambitious language.",
+          "For shared work, speak with both students first. Compare the student's own wording, not facts or sentences that the task supplies.",
+          "Phrases that this level covers are not outside memorization."
+        ]
+      },
+      "sources": [
+        {
+          "name": "Task Achievement",
+          "text": "CEFR overall written and oral production, propositional precision; GSE speaking and writing descriptors in each band"
+        },
+        {
+          "name": "Grammar and Lexis",
+          "text": "CEFR general linguistic range, vocabulary range, grammatical accuracy, vocabulary control; GSE grammar inventory for the three groups of language"
+        },
+        {
+          "name": "Pronunciation",
+          "text": "CEFR overall phonological control. It starts at A1, so the Pre-A1 descriptors are ours, one step below it"
+        },
+        {
+          "name": "Fluency",
+          "text": "CEFR fluency, Pre-A1 to B2"
+        }
+      ]
+    },
+    {
+      "skill": "writing",
+      "level": "A2",
+      "note": "GSE 30 to 42",
+      "language": "en",
+      "credit": "New England Language Training. The wording is ours. The points are set by judgment and need checking against real student work.",
+      "overall": "Four criteria, 0 to 5 points each. The overall score is the average of the four criteria, out of 5, with one decimal. A 3.0 passes. No single criterion has a minimum.",
+      "bands": [
+        {
+          "score": "5",
+          "name": "Excellent"
+        },
+        {
+          "score": "4",
+          "name": "Good"
+        },
+        {
+          "score": "3",
+          "name": "Satisfactory"
+        },
+        {
+          "score": "2",
+          "name": "Limited"
+        },
+        {
+          "score": "1",
+          "name": "Minimal"
+        }
+      ],
+      "criteria": [
+        {
+          "name": "Task Achievement",
+          "about": "Completeness, accuracy, and relevance of the content",
+          "descriptors": {
+            "5": "Addresses every content point with the details, reasons, or examples that the task asks for.",
+            "4": "Addresses every content point, some with limited detail.",
+            "3": "Addresses the main content points. Detail is limited or partly irrelevant.",
+            "2": "Addresses the task only in part, or is well short of the required length. Key points are missing or undeveloped.",
+            "1": "Barely relevant to the task."
+          }
+        },
+        {
+          "name": "Grammar",
+          "about": "Range, accuracy, and ambition of sentence structure, with punctuation",
+          "descriptors": {
+            "5": "Combines simple and joined sentences, with the present, past, and future forms the task requires. Basic language is accurate, and target grammar is well controlled. Any errors are minor and occur mainly in ambitious language.",
+            "4": "Basic language is accurate, with a rare slip. Target grammar is usually accurate. Ambitious attempts may contain errors, but the meaning is clear.",
+            "3": "Relies on simple sentences, with some joined ones. Basic language is mostly accurate. Target grammar is only partly accurate, with recurring errors, but the meaning is clear.",
+            "2": "Structures are too few or too simple for the task; or errors in basic language are repeated; or target grammar is rarely accurate.",
+            "1": "Sentence structure is rarely controlled, and time reference is lost."
+          }
+        },
+        {
+          "name": "Lexis",
+          "about": "Range, accuracy, and ambition of vocabulary, with spelling",
+          "descriptors": {
+            "5": "Vocabulary is varied enough to give details on everyday topics. Basic language is accurate, and target vocabulary is well controlled. Any errors are minor and occur mainly in ambitious language.",
+            "4": "Basic language is accurate, with a rare slip. Target vocabulary is usually accurate. Ambitious attempts may contain errors, but the meaning is clear.",
+            "3": "Vocabulary covers the main points but limits detail. Basic language is mostly accurate. Target vocabulary is only partly accurate, with recurring errors, but the meaning is clear.",
+            "2": "Vocabulary is narrow and repetitive for the task; or errors in basic language are repeated; or target vocabulary is rarely accurate.",
+            "1": "Vocabulary is too limited to convey the main points."
+          }
+        },
+        {
+          "name": "Coherence and Cohesion",
+          "about": "Organization, paragraphing, and linking",
+          "descriptors": {
+            "5": "Ideas follow a clear order, in a paragraph or paragraphs that fit the task, and are linked accurately (<i>and, but, because, so, then</i>).",
+            "4": "The order is clear. Most links are accurate.",
+            "3": "The order can be followed. Links are simple or repetitive.",
+            "2": "Ideas are listed with few links, or the order is confusing.",
+            "1": "No clear order."
+          }
+        }
+      ],
+      "errors": {
+        "groups": [
+          {
+            "name": "Basic language",
+            "about": "Covered before this level. Errors are serious.",
+            "covers": "Pre-A1 and A1: present simple with -s, questions with do and does, plurals, a and an, everyday spelling",
+            "examples": [
+              "She work every day.",
+              "Where he lives?",
+              "two book",
+              "an apartement"
+            ]
+          },
+          {
+            "name": "Target language",
+            "about": "Covered at this level. Some errors are expected.",
+            "covers": "Past simple, comparisons, going to and will, should and have to, some and any, because and so, first uses of the present perfect",
+            "examples": [
+              "I didn't went.",
+              "more cheaper",
+              "many informations",
+              "I did a mistake."
+            ]
+          },
+          {
+            "name": "Ambitious language",
+            "about": "Beyond this level. Attempts earn credit.",
+            "covers": "Conditionals, relative clauses, the passive, reported speech",
+            "examples": [
+              "If it will rain, we stay home.",
+              "The man which lives next door",
+              "an unforgetable trip"
+            ]
+          }
+        ],
+        "note": "In an exam on part of a level, target language is what that part covers. Basic language is what came before it. Ambitious language is what comes after it. Where the table names other grammar, this line decides."
+      },
+      "rules": [
+        "Weigh errors; do not count them. An error in basic language is serious. An error in target language is expected at times and separates the middle scores. A minor error in ambitious language does not lower the score. An error is minor when it affects the form (finded) but not the meaning.",
+        "Credit ambition. A student who attempts more difficult language and is mostly correct can score as high as, or higher than, a student who uses only safe, simple sentences.",
+        "Judge patterns. The same error repeated shows a gap in control; a single slip does not. An error inside an ambitious attempt counts as ambitious unless the student makes the same error elsewhere.",
+        "Clear meaning does not raise a score of 2. Repeated basic errors stay at 2 even when the reader can guess the meaning.",
+        "Penalize each error under one criterion only. Word forms, endings, and word order count under Grammar. Spelling and word choice count under Lexis, including he/she and his/her. From A2, linking words count under Coherence and Cohesion.",
+        "Target vocabulary means the words that this level covers.",
+        "At Pre-A1 and A1, when the task asks for sentences, information given only as notes or single words is partly addressed.",
+        "When a response leaves out part of the task or falls well short of the required length, no criterion may score more than 1 point above Task Achievement."
+      ],
+      "zero": {
+        "lead": "A 0 applies to the whole response, on every criterion, when any one of these is true.",
+        "conditions": [
+          {
+            "name": "No response",
+            "text": "The student is absent, or the work is blank or nearly blank."
+          },
+          {
+            "name": "Off topic",
+            "text": "The response does not address the task."
+          },
+          {
+            "name": "Unexplained level",
+            "text": "The language is well above the student's level without justification, and the student cannot explain it."
+          },
+          {
+            "name": "Shared work",
+            "text": "Large sections of the student's own wording are identical or nearly identical to another student's response."
+          },
+          {
+            "name": "Cheating",
+            "text": "The student used unauthorized tools or tactics."
+          },
+          {
+            "name": "Outside memorization",
+            "text": "The response was memorized in advance from an outside source."
+          }
+        ],
+        "notes": [
+          "Above-level language is not a 0 by itself. Ask the student to explain it first. A student who can explain it earns credit for it as ambitious language.",
+          "For shared work, speak with both students first. Compare the student's own wording, not facts or sentences that the task supplies.",
+          "Phrases that this level covers are not outside memorization."
+        ]
+      },
+      "sources": [
+        {
+          "name": "Task Achievement",
+          "text": "CEFR overall written and oral production, propositional precision; GSE speaking and writing descriptors in each band"
+        },
+        {
+          "name": "Grammar and Lexis",
+          "text": "CEFR general linguistic range, vocabulary range, grammatical accuracy, vocabulary control; GSE grammar inventory for the three groups of language"
+        },
+        {
+          "name": "Coherence and Cohesion",
+          "text": "CEFR coherence and cohesion"
+        }
+      ]
+    },
+    {
+      "skill": "speaking",
+      "level": "B1",
+      "note": "GSE 43 to 58",
+      "language": "en",
+      "credit": "New England Language Training. The wording is ours. The points are set by judgment and need checking against real student work.",
+      "overall": "Four criteria, 0 to 5 points each. The overall score is the average of the four criteria, out of 5, with one decimal. A 3.0 passes. No single criterion has a minimum.",
+      "bands": [
+        {
+          "score": "5",
+          "name": "Excellent"
+        },
+        {
+          "score": "4",
+          "name": "Good"
+        },
+        {
+          "score": "3",
+          "name": "Satisfactory"
+        },
+        {
+          "score": "2",
+          "name": "Limited"
+        },
+        {
+          "score": "1",
+          "name": "Minimal"
+        }
+      ],
+      "criteria": [
+        {
+          "name": "Task Achievement",
+          "about": "Completeness, accuracy, and relevance of the content",
+          "descriptors": {
+            "5": "Develops every content point with the details, reasons, or examples that the task asks for. Purpose, format, and register suit the task and the reader.",
+            "4": "Covers every content point, most of them developed. Format and register are mostly appropriate.",
+            "3": "Covers the main content points, with some of the details, reasons, or examples that the task asks for. The purpose is clear, though register may vary.",
+            "2": "Covers the task in part, or is well short of the required length. Points are listed but not developed, or the purpose is unclear.",
+            "1": "Touches on the topic without completing the task."
+          }
+        },
+        {
+          "name": "Lexis and Grammar",
+          "about": "Range, accuracy, and ambition of vocabulary and structure",
+          "descriptors": {
+            "5": "Vocabulary is varied and appropriate to the topic, with some precise word choices. Uses a range of simple and complex sentences. Basic language is accurate, and target language is well controlled. Any errors are minor and occur mainly in ambitious language.",
+            "4": "Basic language is accurate, with a rare slip. Target language is usually accurate. Ambitious attempts may contain errors, but the meaning is clear.",
+            "3": "Controls simple sentences and attempts complex ones. Basic language is mostly accurate. Target language is only partly accurate, with recurring errors, but the meaning is clear.",
+            "2": "Language is too narrow for the task; or errors in basic language are repeated; or target language is rarely accurate.",
+            "1": "Controls only isolated simple sentences."
+          }
+        },
+        {
+          "name": "Pronunciation",
+          "about": "Intelligibility, sounds, stress, and intonation",
+          "descriptors": {
+            "5": "Easy to understand. Word and sentence stress are mostly accurate and support the meaning.",
+            "4": "Easy to understand, with occasional errors in stress or sounds.",
+            "3": "Intelligible throughout, though errors in stress or intonation are noticeable.",
+            "2": "Intelligible for the most part, but errors sometimes obscure the meaning.",
+            "1": "Frequent errors make the speaker difficult to follow."
+          }
+        },
+        {
+          "name": "Fluency",
+          "about": "Pace, hesitation, and continuity",
+          "descriptors": {
+            "5": "Speaks at length with ease. Pauses are mainly for planning content.",
+            "4": "Keeps going without help. Some pauses to find words or correct errors.",
+            "3": "Keeps going, though pauses for grammar and vocabulary are evident in longer turns.",
+            "2": "Frequent pauses and restarts make longer turns difficult to follow.",
+            "1": "Produces only short, disconnected turns."
+          }
+        }
+      ],
+      "errors": {
+        "groups": [
+          {
+            "name": "Basic language",
+            "about": "Covered before this level. Errors are serious.",
+            "covers": "Through A2: past simple, comparisons, future forms, subject and verb agreement, count and noncount nouns",
+            "examples": [
+              "I buyed it.",
+              "He don't agree.",
+              "more better",
+              "I did a mistake."
+            ]
+          },
+          {
+            "name": "Target language",
+            "about": "Covered at this level. Some errors are expected.",
+            "covers": "Present perfect (with for and since, or past simple instead), first and second conditionals, the passive, relative clauses, reported speech, although",
+            "examples": [
+              "I live here since 2019.",
+              "I have seen him yesterday.",
+              "The letter was wrote.",
+              "He said me that ..."
+            ]
+          },
+          {
+            "name": "Ambitious language",
+            "about": "Beyond this level. Attempts earn credit.",
+            "covers": "Third and mixed conditionals, participle clauses, emphasis, precise or formal vocabulary",
+            "examples": [
+              "If they had told us, we would have came earlier.",
+              "The consecuences are far-reaching."
+            ]
+          }
+        ],
+        "note": "In an exam on part of a level, target language is what that part covers. Basic language is what came before it. Ambitious language is what comes after it. Where the table names other grammar, this line decides."
+      },
+      "rules": [
+        "Weigh errors; do not count them. An error in basic language is serious. An error in target language is expected at times and separates the middle scores. A minor error in ambitious language does not lower the score. An error is minor when it affects the form (finded) but not the meaning.",
+        "Credit ambition. A student who attempts more difficult language and is mostly correct can score as high as, or higher than, a student who uses only safe, simple sentences.",
+        "Judge patterns. The same error repeated shows a gap in control; a single slip does not. An error inside an ambitious attempt counts as ambitious unless the student makes the same error elsewhere.",
+        "Clear meaning does not raise a score of 2. Repeated basic errors stay at 2 even when the reader can guess the meaning.",
+        "Penalize each error under one criterion only. Word forms, endings, word order, and word choice count under Lexis and Grammar, including he/she and his/her. Sounds and stress count under Pronunciation, and linking words count under Fluency. Spelling does not count.",
+        "Target vocabulary means the words that this level covers.",
+        "At Pre-A1 and A1, when the task asks for sentences, information given only as notes or single words is partly addressed.",
+        "When a response leaves out part of the task or falls well short of the required length, no criterion may score more than 1 point above Task Achievement."
+      ],
+      "zero": {
+        "lead": "A 0 applies to the whole response, on every criterion, when any one of these is true.",
+        "conditions": [
+          {
+            "name": "No response",
+            "text": "The student is absent, or the work is blank or nearly blank."
+          },
+          {
+            "name": "Off topic",
+            "text": "The response does not address the task."
+          },
+          {
+            "name": "Unexplained level",
+            "text": "The language is well above the student's level without justification, and the student cannot explain it."
+          },
+          {
+            "name": "Shared work",
+            "text": "Large sections of the student's own wording are identical or nearly identical to another student's response."
+          },
+          {
+            "name": "Cheating",
+            "text": "The student used unauthorized tools or tactics."
+          },
+          {
+            "name": "Outside memorization",
+            "text": "The response was memorized in advance from an outside source."
+          }
+        ],
+        "notes": [
+          "Above-level language is not a 0 by itself. Ask the student to explain it first. A student who can explain it earns credit for it as ambitious language.",
+          "For shared work, speak with both students first. Compare the student's own wording, not facts or sentences that the task supplies.",
+          "Phrases that this level covers are not outside memorization."
+        ]
+      },
+      "sources": [
+        {
+          "name": "Task Achievement",
+          "text": "CEFR overall written and oral production, propositional precision; GSE speaking and writing descriptors in each band"
+        },
+        {
+          "name": "Grammar and Lexis",
+          "text": "CEFR general linguistic range, vocabulary range, grammatical accuracy, vocabulary control; GSE grammar inventory for the three groups of language"
+        },
+        {
+          "name": "Pronunciation",
+          "text": "CEFR overall phonological control. It starts at A1, so the Pre-A1 descriptors are ours, one step below it"
+        },
+        {
+          "name": "Fluency",
+          "text": "CEFR fluency, Pre-A1 to B2"
+        }
+      ]
+    },
+    {
+      "skill": "writing",
+      "level": "B1",
+      "note": "GSE 43 to 58",
+      "language": "en",
+      "credit": "New England Language Training. The wording is ours. The points are set by judgment and need checking against real student work.",
+      "overall": "Four criteria, 0 to 5 points each. The overall score is the average of the four criteria, out of 5, with one decimal. A 3.0 passes. No single criterion has a minimum.",
+      "bands": [
+        {
+          "score": "5",
+          "name": "Excellent"
+        },
+        {
+          "score": "4",
+          "name": "Good"
+        },
+        {
+          "score": "3",
+          "name": "Satisfactory"
+        },
+        {
+          "score": "2",
+          "name": "Limited"
+        },
+        {
+          "score": "1",
+          "name": "Minimal"
+        }
+      ],
+      "criteria": [
+        {
+          "name": "Task Achievement",
+          "about": "Completeness, accuracy, and relevance of the content",
+          "descriptors": {
+            "5": "Develops every content point with the details, reasons, or examples that the task asks for. Purpose, format, and register suit the task and the reader.",
+            "4": "Covers every content point, most of them developed. Format and register are mostly appropriate.",
+            "3": "Covers the main content points, with some of the details, reasons, or examples that the task asks for. The purpose is clear, though register may vary.",
+            "2": "Covers the task in part, or is well short of the required length. Points are listed but not developed, or the purpose is unclear.",
+            "1": "Touches on the topic without completing the task."
+          }
+        },
+        {
+          "name": "Grammar",
+          "about": "Range, accuracy, and ambition of sentence structure, with punctuation",
+          "descriptors": {
+            "5": "Uses a range of simple and complex sentences. Basic language is accurate, and target grammar is well controlled. Any errors are minor and occur mainly in ambitious language.",
+            "4": "Basic language is accurate, with a rare slip. Target grammar is usually accurate. Ambitious attempts may contain errors, but the meaning is clear.",
+            "3": "Controls simple sentences and attempts complex ones. Basic language is mostly accurate. Target grammar is only partly accurate, with recurring errors, but the meaning is clear.",
+            "2": "Structures are too few or too simple for the task; or errors in basic language are repeated; or target grammar is rarely accurate.",
+            "1": "Controls only isolated simple sentences."
+          }
+        },
+        {
+          "name": "Lexis",
+          "about": "Range, accuracy, and ambition of vocabulary, with spelling",
+          "descriptors": {
+            "5": "Vocabulary is varied and appropriate to the topic, with some precise word choices. Basic language is accurate, and target vocabulary is well controlled. Any errors are minor and occur mainly in ambitious language.",
+            "4": "Basic language is accurate, with a rare slip. Target vocabulary is usually accurate. Ambitious attempts may contain errors, but the meaning is clear.",
+            "3": "Vocabulary is sufficient, with some repetition or paraphrase. Basic language is mostly accurate. Target vocabulary is only partly accurate, with recurring errors, but the meaning is clear.",
+            "2": "Vocabulary is narrow and repetitive for the task; or errors in basic language are repeated; or target vocabulary is rarely accurate.",
+            "1": "Vocabulary is limited to simple everyday words and cannot express the main ideas."
+          }
+        },
+        {
+          "name": "Coherence and Cohesion",
+          "about": "Organization, paragraphing, and linking",
+          "descriptors": {
+            "5": "Organizes ideas logically in paragraphs, each with a clear main point, and links them with a range of connectors.",
+            "4": "Organizes ideas clearly in paragraphs. Connectors are mostly accurate.",
+            "3": "Presents ideas in a clear sequence. Paragraphs or connectors are sometimes missing or mechanical.",
+            "2": "Sequence is hard to follow in places. Paragraphing is weak, and links are few or misused.",
+            "1": "Ideas are disconnected."
+          }
+        }
+      ],
+      "errors": {
+        "groups": [
+          {
+            "name": "Basic language",
+            "about": "Covered before this level. Errors are serious.",
+            "covers": "Through A2: past simple, comparisons, future forms, subject and verb agreement, count and noncount nouns",
+            "examples": [
+              "I buyed it.",
+              "He don't agree.",
+              "more better",
+              "I did a mistake."
+            ]
+          },
+          {
+            "name": "Target language",
+            "about": "Covered at this level. Some errors are expected.",
+            "covers": "Present perfect (with for and since, or past simple instead), first and second conditionals, the passive, relative clauses, reported speech, although",
+            "examples": [
+              "I live here since 2019.",
+              "I have seen him yesterday.",
+              "The letter was wrote.",
+              "He said me that ..."
+            ]
+          },
+          {
+            "name": "Ambitious language",
+            "about": "Beyond this level. Attempts earn credit.",
+            "covers": "Third and mixed conditionals, participle clauses, emphasis, precise or formal vocabulary",
+            "examples": [
+              "If they had told us, we would have came earlier.",
+              "The consecuences are far-reaching."
+            ]
+          }
+        ],
+        "note": "In an exam on part of a level, target language is what that part covers. Basic language is what came before it. Ambitious language is what comes after it. Where the table names other grammar, this line decides."
+      },
+      "rules": [
+        "Weigh errors; do not count them. An error in basic language is serious. An error in target language is expected at times and separates the middle scores. A minor error in ambitious language does not lower the score. An error is minor when it affects the form (finded) but not the meaning.",
+        "Credit ambition. A student who attempts more difficult language and is mostly correct can score as high as, or higher than, a student who uses only safe, simple sentences.",
+        "Judge patterns. The same error repeated shows a gap in control; a single slip does not. An error inside an ambitious attempt counts as ambitious unless the student makes the same error elsewhere.",
+        "Clear meaning does not raise a score of 2. Repeated basic errors stay at 2 even when the reader can guess the meaning.",
+        "Penalize each error under one criterion only. Word forms, endings, and word order count under Grammar. Spelling and word choice count under Lexis, including he/she and his/her. From A2, linking words count under Coherence and Cohesion.",
+        "Target vocabulary means the words that this level covers.",
+        "At Pre-A1 and A1, when the task asks for sentences, information given only as notes or single words is partly addressed.",
+        "When a response leaves out part of the task or falls well short of the required length, no criterion may score more than 1 point above Task Achievement."
+      ],
+      "zero": {
+        "lead": "A 0 applies to the whole response, on every criterion, when any one of these is true.",
+        "conditions": [
+          {
+            "name": "No response",
+            "text": "The student is absent, or the work is blank or nearly blank."
+          },
+          {
+            "name": "Off topic",
+            "text": "The response does not address the task."
+          },
+          {
+            "name": "Unexplained level",
+            "text": "The language is well above the student's level without justification, and the student cannot explain it."
+          },
+          {
+            "name": "Shared work",
+            "text": "Large sections of the student's own wording are identical or nearly identical to another student's response."
+          },
+          {
+            "name": "Cheating",
+            "text": "The student used unauthorized tools or tactics."
+          },
+          {
+            "name": "Outside memorization",
+            "text": "The response was memorized in advance from an outside source."
+          }
+        ],
+        "notes": [
+          "Above-level language is not a 0 by itself. Ask the student to explain it first. A student who can explain it earns credit for it as ambitious language.",
+          "For shared work, speak with both students first. Compare the student's own wording, not facts or sentences that the task supplies.",
+          "Phrases that this level covers are not outside memorization."
+        ]
+      },
+      "sources": [
+        {
+          "name": "Task Achievement",
+          "text": "CEFR overall written and oral production, propositional precision; GSE speaking and writing descriptors in each band"
+        },
+        {
+          "name": "Grammar and Lexis",
+          "text": "CEFR general linguistic range, vocabulary range, grammatical accuracy, vocabulary control; GSE grammar inventory for the three groups of language"
+        },
+        {
+          "name": "Coherence and Cohesion",
+          "text": "CEFR coherence and cohesion"
+        }
+      ]
+    },
+    {
+      "skill": "speaking",
+      "level": "B2",
+      "note": "GSE 59 to 75",
+      "language": "en",
+      "credit": "New England Language Training. The wording is ours. The points are set by judgment and need checking against real student work.",
+      "overall": "Four criteria, 0 to 5 points each. The overall score is the average of the four criteria, out of 5, with one decimal. A 3.0 passes. No single criterion has a minimum.",
+      "bands": [
+        {
+          "score": "5",
+          "name": "Excellent"
+        },
+        {
+          "score": "4",
+          "name": "Good"
+        },
+        {
+          "score": "3",
+          "name": "Satisfactory"
+        },
+        {
+          "score": "2",
+          "name": "Limited"
+        },
+        {
+          "score": "1",
+          "name": "Minimal"
+        }
+      ],
+      "criteria": [
+        {
+          "name": "Task Achievement",
+          "about": "Completeness, accuracy, and relevance of the content",
+          "descriptors": {
+            "5": "Develops every part of the task fully, with relevant and well-chosen support. The position or purpose is clear throughout, and register is consistent.",
+            "4": "Develops every part of the task, though some support is general. The position or purpose is clear.",
+            "3": "Addresses every part of the task, some more fully than others. The position or purpose is clear but not always supported.",
+            "2": "Addresses the task unevenly, or is well short of the required length. Support is thin, repetitive, or partly irrelevant.",
+            "1": "Presents ideas on the topic without a clear position or purpose."
+          }
+        },
+        {
+          "name": "Lexis and Grammar",
+          "about": "Range, accuracy, and ambition of vocabulary and structure",
+          "descriptors": {
+            "5": "Vocabulary is broad and precise, with natural collocation and appropriate register. Uses a wide range of complex structures with flexibility. Basic language is accurate, and target language is well controlled. Any errors are minor and occur mainly in ambitious language.",
+            "4": "Basic language is accurate, with a rare slip. Target language is usually accurate. Ambitious attempts may contain errors, but the meaning is clear.",
+            "3": "Combines simple and complex structures, though complex ones may be rigid or repetitive. Basic language is mostly accurate. Target language is only partly accurate, with recurring errors, but the meaning is clear.",
+            "2": "Language is too narrow for the task; or errors in basic language are repeated; or target language is rarely accurate.",
+            "1": "Relies on simple sentences, with little control beyond them."
+          }
+        },
+        {
+          "name": "Pronunciation",
+          "about": "Intelligibility, sounds, stress, and intonation",
+          "descriptors": {
+            "5": "Clear and natural. Stress and intonation are used to highlight meaning. Accent does not affect understanding.",
+            "4": "Clear, with generally appropriate stress and intonation.",
+            "3": "Clear, though intonation may be flat or stress sometimes misplaced.",
+            "2": "Understandable, but errors in stress or intonation require effort from the listener.",
+            "1": "Errors in stress and sounds regularly obscure the meaning."
+          }
+        },
+        {
+          "name": "Fluency",
+          "about": "Pace, hesitation, and continuity",
+          "descriptors": {
+            "5": "Speaks at length at an even pace, developing ideas with few noticeable pauses.",
+            "4": "Speaks at length, with occasional hesitation when searching for expressions.",
+            "3": "Maintains the flow, though hesitation or repetition is noticeable in complex ideas.",
+            "2": "Hesitation often interrupts the development of ideas.",
+            "1": "Cannot sustain an extended turn."
+          }
+        }
+      ],
+      "errors": {
+        "groups": [
+          {
+            "name": "Basic language",
+            "about": "Covered before this level. Errors are serious.",
+            "covers": "Through B1: tenses, agreement, passive forms, first and second conditionals, relative clauses, common linking words",
+            "examples": [
+              "The figures was published.",
+              "The letter was wrote.",
+              "If I would know",
+              "He said me that ..."
+            ]
+          },
+          {
+            "name": "Target language",
+            "about": "Covered at this level. Some errors are expected.",
+            "covers": "Third and mixed conditionals, modals with the passive, complex comparisons, emphasis (What matters is ...), participle clauses, noun phrases for verb phrases",
+            "examples": [
+              "If we would have known",
+              "It should checked first.",
+              "The higher is the price, the fewer people buy.",
+              "kids in a formal report"
+            ]
+          },
+          {
+            "name": "Ambitious language",
+            "about": "Beyond this level. Attempts earn credit.",
+            "covers": "Inversion, idiomatic and less common collocations, fine shades of certainty and tone",
+            "examples": [
+              "Seldom we have seen such a result.",
+              "a cost that is bound of rising"
+            ]
+          }
+        ],
+        "note": "In an exam on part of a level, target language is what that part covers. Basic language is what came before it. Ambitious language is what comes after it. Where the table names other grammar, this line decides."
+      },
+      "rules": [
+        "Weigh errors; do not count them. An error in basic language is serious. An error in target language is expected at times and separates the middle scores. A minor error in ambitious language does not lower the score. An error is minor when it affects the form (finded) but not the meaning.",
+        "Credit ambition. A student who attempts more difficult language and is mostly correct can score as high as, or higher than, a student who uses only safe, simple sentences.",
+        "Judge patterns. The same error repeated shows a gap in control; a single slip does not. An error inside an ambitious attempt counts as ambitious unless the student makes the same error elsewhere.",
+        "Clear meaning does not raise a score of 2. Repeated basic errors stay at 2 even when the reader can guess the meaning.",
+        "Penalize each error under one criterion only. Word forms, endings, word order, and word choice count under Lexis and Grammar, including he/she and his/her. Sounds and stress count under Pronunciation, and linking words count under Fluency. Spelling does not count.",
+        "Target vocabulary means the words that this level covers.",
+        "At Pre-A1 and A1, when the task asks for sentences, information given only as notes or single words is partly addressed.",
+        "When a response leaves out part of the task or falls well short of the required length, no criterion may score more than 1 point above Task Achievement."
+      ],
+      "zero": {
+        "lead": "A 0 applies to the whole response, on every criterion, when any one of these is true.",
+        "conditions": [
+          {
+            "name": "No response",
+            "text": "The student is absent, or the work is blank or nearly blank."
+          },
+          {
+            "name": "Off topic",
+            "text": "The response does not address the task."
+          },
+          {
+            "name": "Unexplained level",
+            "text": "The language is well above the student's level without justification, and the student cannot explain it."
+          },
+          {
+            "name": "Shared work",
+            "text": "Large sections of the student's own wording are identical or nearly identical to another student's response."
+          },
+          {
+            "name": "Cheating",
+            "text": "The student used unauthorized tools or tactics."
+          },
+          {
+            "name": "Outside memorization",
+            "text": "The response was memorized in advance from an outside source."
+          }
+        ],
+        "notes": [
+          "Above-level language is not a 0 by itself. Ask the student to explain it first. A student who can explain it earns credit for it as ambitious language.",
+          "For shared work, speak with both students first. Compare the student's own wording, not facts or sentences that the task supplies.",
+          "Phrases that this level covers are not outside memorization."
+        ]
+      },
+      "sources": [
+        {
+          "name": "Task Achievement",
+          "text": "CEFR overall written and oral production, propositional precision; GSE speaking and writing descriptors in each band"
+        },
+        {
+          "name": "Grammar and Lexis",
+          "text": "CEFR general linguistic range, vocabulary range, grammatical accuracy, vocabulary control; GSE grammar inventory for the three groups of language"
+        },
+        {
+          "name": "Pronunciation",
+          "text": "CEFR overall phonological control. It starts at A1, so the Pre-A1 descriptors are ours, one step below it"
+        },
+        {
+          "name": "Fluency",
+          "text": "CEFR fluency, Pre-A1 to B2"
+        }
+      ]
+    },
+    {
+      "skill": "writing",
+      "level": "B2",
+      "note": "GSE 59 to 75",
+      "language": "en",
+      "credit": "New England Language Training. The wording is ours. The points are set by judgment and need checking against real student work.",
+      "overall": "Four criteria, 0 to 5 points each. The overall score is the average of the four criteria, out of 5, with one decimal. A 3.0 passes. No single criterion has a minimum.",
+      "bands": [
+        {
+          "score": "5",
+          "name": "Excellent"
+        },
+        {
+          "score": "4",
+          "name": "Good"
+        },
+        {
+          "score": "3",
+          "name": "Satisfactory"
+        },
+        {
+          "score": "2",
+          "name": "Limited"
+        },
+        {
+          "score": "1",
+          "name": "Minimal"
+        }
+      ],
+      "criteria": [
+        {
+          "name": "Task Achievement",
+          "about": "Completeness, accuracy, and relevance of the content",
+          "descriptors": {
+            "5": "Develops every part of the task fully, with relevant and well-chosen support. The position or purpose is clear throughout, and register is consistent.",
+            "4": "Develops every part of the task, though some support is general. The position or purpose is clear.",
+            "3": "Addresses every part of the task, some more fully than others. The position or purpose is clear but not always supported.",
+            "2": "Addresses the task unevenly, or is well short of the required length. Support is thin, repetitive, or partly irrelevant.",
+            "1": "Presents ideas on the topic without a clear position or purpose."
+          }
+        },
+        {
+          "name": "Grammar",
+          "about": "Range, accuracy, and ambition of sentence structure, with punctuation",
+          "descriptors": {
+            "5": "Uses a wide range of complex structures with flexibility. Basic language is accurate, and target grammar is well controlled. Any errors are minor and occur mainly in ambitious language.",
+            "4": "Basic language is accurate, with a rare slip. Target grammar is usually accurate. Ambitious attempts may contain errors, but the meaning is clear.",
+            "3": "Combines simple and complex structures, though complex ones may be rigid or repetitive. Basic language is mostly accurate. Target grammar is only partly accurate, with recurring errors, but the meaning is clear.",
+            "2": "Structures are too few or too simple for the task; or errors in basic language are repeated; or target grammar is rarely accurate.",
+            "1": "Relies on simple sentences, with little control beyond them."
+          }
+        },
+        {
+          "name": "Lexis",
+          "about": "Range, accuracy, and ambition of vocabulary, with spelling",
+          "descriptors": {
+            "5": "Vocabulary is broad and precise, with natural collocation and appropriate register. Basic language is accurate, and target vocabulary is well controlled. Any errors are minor and occur mainly in ambitious language.",
+            "4": "Basic language is accurate, with a rare slip. Target vocabulary is usually accurate. Ambitious attempts may contain errors, but the meaning is clear.",
+            "3": "Vocabulary is generally appropriate, with some imprecise word choice or lapses in register. Basic language is mostly accurate. Target vocabulary is only partly accurate, with recurring errors, but the meaning is clear.",
+            "2": "Vocabulary is narrow and repetitive for the task; or errors in basic language are repeated; or target vocabulary is rarely accurate.",
+            "1": "Vocabulary is too general for the topic, with frequent misuse."
+          }
+        },
+        {
+          "name": "Coherence and Cohesion",
+          "about": "Organization, paragraphing, and linking",
+          "descriptors": {
+            "5": "Organizes ideas so that the argument progresses smoothly within and between paragraphs, with varied and accurate cohesive devices.",
+            "4": "Organizes ideas logically, with clear paragraphs. Cohesive devices are effective, with some repetition.",
+            "3": "Organization is clear overall. Some links are mechanical, or progression is uneven.",
+            "2": "Paragraphs lack focus, or ideas do not progress. Cohesive devices are limited or misused.",
+            "1": "Little evidence of organization."
+          }
+        }
+      ],
+      "errors": {
+        "groups": [
+          {
+            "name": "Basic language",
+            "about": "Covered before this level. Errors are serious.",
+            "covers": "Through B1: tenses, agreement, passive forms, first and second conditionals, relative clauses, common linking words",
+            "examples": [
+              "The figures was published.",
+              "The letter was wrote.",
+              "If I would know",
+              "He said me that ..."
+            ]
+          },
+          {
+            "name": "Target language",
+            "about": "Covered at this level. Some errors are expected.",
+            "covers": "Third and mixed conditionals, modals with the passive, complex comparisons, emphasis (What matters is ...), participle clauses, noun phrases for verb phrases",
+            "examples": [
+              "If we would have known",
+              "It should checked first.",
+              "The higher is the price, the fewer people buy.",
+              "kids in a formal report"
+            ]
+          },
+          {
+            "name": "Ambitious language",
+            "about": "Beyond this level. Attempts earn credit.",
+            "covers": "Inversion, idiomatic and less common collocations, fine shades of certainty and tone",
+            "examples": [
+              "Seldom we have seen such a result.",
+              "a cost that is bound of rising"
+            ]
+          }
+        ],
+        "note": "In an exam on part of a level, target language is what that part covers. Basic language is what came before it. Ambitious language is what comes after it. Where the table names other grammar, this line decides."
+      },
+      "rules": [
+        "Weigh errors; do not count them. An error in basic language is serious. An error in target language is expected at times and separates the middle scores. A minor error in ambitious language does not lower the score. An error is minor when it affects the form (finded) but not the meaning.",
+        "Credit ambition. A student who attempts more difficult language and is mostly correct can score as high as, or higher than, a student who uses only safe, simple sentences.",
+        "Judge patterns. The same error repeated shows a gap in control; a single slip does not. An error inside an ambitious attempt counts as ambitious unless the student makes the same error elsewhere.",
+        "Clear meaning does not raise a score of 2. Repeated basic errors stay at 2 even when the reader can guess the meaning.",
+        "Penalize each error under one criterion only. Word forms, endings, and word order count under Grammar. Spelling and word choice count under Lexis, including he/she and his/her. From A2, linking words count under Coherence and Cohesion.",
+        "Target vocabulary means the words that this level covers.",
+        "At Pre-A1 and A1, when the task asks for sentences, information given only as notes or single words is partly addressed.",
+        "When a response leaves out part of the task or falls well short of the required length, no criterion may score more than 1 point above Task Achievement."
+      ],
+      "zero": {
+        "lead": "A 0 applies to the whole response, on every criterion, when any one of these is true.",
+        "conditions": [
+          {
+            "name": "No response",
+            "text": "The student is absent, or the work is blank or nearly blank."
+          },
+          {
+            "name": "Off topic",
+            "text": "The response does not address the task."
+          },
+          {
+            "name": "Unexplained level",
+            "text": "The language is well above the student's level without justification, and the student cannot explain it."
+          },
+          {
+            "name": "Shared work",
+            "text": "Large sections of the student's own wording are identical or nearly identical to another student's response."
+          },
+          {
+            "name": "Cheating",
+            "text": "The student used unauthorized tools or tactics."
+          },
+          {
+            "name": "Outside memorization",
+            "text": "The response was memorized in advance from an outside source."
+          }
+        ],
+        "notes": [
+          "Above-level language is not a 0 by itself. Ask the student to explain it first. A student who can explain it earns credit for it as ambitious language.",
+          "For shared work, speak with both students first. Compare the student's own wording, not facts or sentences that the task supplies.",
+          "Phrases that this level covers are not outside memorization."
+        ]
+      },
+      "sources": [
+        {
+          "name": "Task Achievement",
+          "text": "CEFR overall written and oral production, propositional precision; GSE speaking and writing descriptors in each band"
+        },
+        {
+          "name": "Grammar and Lexis",
+          "text": "CEFR general linguistic range, vocabulary range, grammatical accuracy, vocabulary control; GSE grammar inventory for the three groups of language"
+        },
+        {
+          "name": "Coherence and Cohesion",
+          "text": "CEFR coherence and cohesion"
+        }
+      ]
+    }
+  ]
+}

@@ -108,7 +108,8 @@ class course_scope {
 
     /**
      * Whether a dismissal closes this course to the student. A cohort reaches a course through a
-     * register of the cohort, a cohort sync, or a group of one of its exam schemes; the course is
+     * register of the cohort, a cohort sync, a group of one of its exam schemes, or a class its
+     * transcript course has a group for; the course is
      * closed only when every cohort of the student's that reaches it is one they stand dismissed
      * from. A level course reused each term carries last term's registers beside this term's, and a
      * dismissal from last term's cohort is never reinstated when the student is re-admitted, so a
@@ -145,8 +146,12 @@ class course_scope {
                      OR EXISTS (SELECT 1 FROM {local_meetinghouse_transcript_exam_schemes} s
                                   JOIN {local_meetinghouse_transcript_exam_scheme_groups} sg ON sg.schemeid = s.id
                                   JOIN {groups} g ON g.id = sg.groupid
-                                 WHERE s.cohortid = cm.cohortid AND g.courseid = :course3))",
-            ['userid' => $userid, 'course1' => $courseid, 'course2' => $courseid, 'course3' => $courseid]
+                                 WHERE s.cohortid = cm.cohortid AND g.courseid = :course3)
+                     OR EXISTS (SELECT 1 FROM {local_meetinghouse_transcript_course_classes} l
+                                  JOIN {groups} lg ON lg.id = l.classgroupid
+                                 WHERE l.cohortid = cm.cohortid AND lg.courseid = :course4))",
+            ['userid' => $userid, 'course1' => $courseid, 'course2' => $courseid, 'course3' => $courseid,
+                'course4' => $courseid]
         );
         $closed = !empty($cohorts);
         foreach ($cohorts as $cohort) {

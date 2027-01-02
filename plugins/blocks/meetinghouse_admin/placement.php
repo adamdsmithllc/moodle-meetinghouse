@@ -594,6 +594,9 @@ function block_meetinghouse_admin_placement_has_record(int $groupid, int $userid
     ) {
         return true;
     }
+    if (\mod_mhattendance\shared_register::marked_in_class($groupid, $userid)) {
+        return true;
+    }
     return $dbman->table_exists('local_meetinghouse_transcript_exam_scheme_groups') && $DB->record_exists_sql(
         "SELECT 1 FROM {local_meetinghouse_transcript_exam_grades} g
            JOIN {local_meetinghouse_transcript_exams} e ON e.id = g.examid

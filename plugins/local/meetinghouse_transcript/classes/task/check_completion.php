@@ -16,8 +16,12 @@
 
 namespace local_meetinghouse_transcript\task;
 
+use local_meetinghouse_core\schedule_day;
 use local_meetinghouse_transcript\data_collector;
+use local_meetinghouse_transcript\issued_documents;
+use local_meetinghouse_transcript\program_classes;
 use local_meetinghouse_transcript\transcript_pdf;
+use mod_mhattendance\shared_register;
 
 /**
  * Check for completed programs and auto-generate transcripts.
@@ -49,13 +53,7 @@ class check_completion extends \core\task\scheduled_task {
         mtrace('Transcript: Checking for completed programs...');
 
         $now = time();
-
-        // Find mhattendance instances where enddate has passed.
-        $completed = $DB->get_records_select(
-            'mhattendance',
-            'enddate > 0 AND enddate < :now',
-            ['now' => $now]
-        );
+        $completed = self::completed();
 
         if (empty($completed)) {
             mtrace('  No completed programs found.');
@@ -77,7 +75,14 @@ class check_completion extends \core\task\scheduled_task {
             // The register's own roster: its group and cohort on a shared course. A student who
             // finished the level stays in the run, so a transcript stored before the grades were
             // released is redone; only the dismissed and the suspended drop out (Adam, 2026-11-07).
-            $students = \mod_mhattendance\api::get_students((int) $instance->id, null, true);
+            $students = $instance->classgroup
+                ? \mod_mhattendance\api::get_class_students($instance->classgroup, (int) $instance->cohortid)
+                : \mod_mhattendance\api::get_students((int) $instance->id, null, true);
+            if (!$instance->classgroup && empty($instance->groupid) && $instance->cohortid) {
+                // The program's dates are over, and a class of it can still run: its own end will call its students.
+                $studying = program_classes::still_studying((int) $instance->cohortid);
+                $students = array_diff_key($students, array_flip($studying));
+            }
 
             foreach ($students as $student) {
                 // A stored transcript stands until something it reports changes.
@@ -104,52 +109,21 @@ class check_completion extends \core\task\scheduled_task {
                 $verifycode = transcript_pdf::generate_verify_code();
                 $fields = \local_meetinghouse_transcript\field_manager::get_default_fields();
 
-                $pdf = new transcript_pdf($data, $fields, $verifycode);
+                $schoolid = issued_documents::issuing_school((int) $student->id, (int) ($instance->cohortid ?? 0), 0);
+                $pdf = new transcript_pdf($data, $fields, $verifycode, $schoolid);
                 $content = $pdf->render();
 
-                // Store in Moodle's file area for later retrieval.
-                $syscontext = \context_system::instance();
-                $fs = get_file_storage();
-
-                $filename = clean_filename(
-                    ($data['student']->name_en ?? 'student') . '_transcript_' . date('Y-m-d') . '.pdf'
-                );
-
-                $filerecord = [
-                    'contextid' => $syscontext->id,
-                    'component' => 'local_meetinghouse_transcript',
-                    'filearea' => 'generated',
-                    'itemid' => $student->id,
-                    'filepath' => '/',
-                    'filename' => $filename,
-                ];
-
-                // Delete any existing file with same name.
-                $existing = $fs->get_file(
-                    $syscontext->id,
-                    'local_meetinghouse_transcript',
-                    'generated',
-                    $student->id,
-                    '/',
-                    $filename
-                );
-                if ($existing) {
-                    $existing->delete();
-                }
-
-                $fs->create_file_from_string($filerecord, $content);
-
-                // Record the issue.
-                $DB->insert_record('local_meetinghouse_transcript_issues', (object) ([
-                    'studentid' => $student->id,
-                    'userid' => $student->id,
-                    'groupid' => null,
-                    'verifycode' => $verifycode,
-                    'format' => 'pdf',
-                    'fieldsjson' => json_encode($fields),
+                issued_documents::record((int) $student->id, $verifycode, 'pdf', $fields, $content, [
+                    'schoolid'    => $schoolid,
                     'generatedby' => 0, // System-generated.
-                    'timecreated' => $now,
-                ] + transcript_pdf::issue_details((int) $student->id, 'pdf', $fields)));
+                    'time'        => $now,
+                ]);
+                issued_documents::file_for_student(
+                    (int) $student->id,
+                    'pdf',
+                    ($data['student']->name_en ?? 'student') . '_transcript_' . date('Y-m-d') . '.pdf',
+                    $content
+                );
 
                 $generated++;
                 // The id, not the name: the cron log is kept outside Moodle's privacy tools.
@@ -164,6 +138,48 @@ class check_completion extends \core\task\scheduled_task {
         if ($generated > 0) {
             $this->notify_admin($generated);
         }
+    }
+
+    /**
+     * The registers that are over, and the classes that are over on a register several share.
+     *
+     * A register can end before its class does: one whose class has moved to the program's register ends the day
+     * before, and one that never ran ends before it starts. So a class that goes on anywhere is left out.
+     * A register several classes share is over when the program is and none of its classes runs; before that,
+     * each class on it is over on its own. The last day itself is not over yet.
+     *
+     * @return \stdClass[] mhattendance rows with classgroup: the group of the class that is over, in the course it
+     *     studied in, or 0 for the whole register. For a class, enddate is the class's.
+     */
+    private static function completed(): array {
+        global $DB;
+
+        $today = schedule_day::today();
+        $registers = $DB->get_records_sql(
+            "SELECT a.*, 0 AS classgroup
+               FROM {mhattendance} a
+              WHERE a.enddate > 0 AND a.enddate < :today AND a.startdate <= a.enddate
+                AND NOT EXISTS (SELECT 1
+                                  FROM {mhattendance_classes} rc
+                                 WHERE rc.instanceid = a.id AND (rc.enddate = 0 OR rc.enddate >= :today2))",
+            ['today' => $today, 'today2' => $today]
+        );
+        $stays = $DB->get_records_select('mhattendance_classes', 'enddate > 0 AND enddate < ?', [$today], 'enddate');
+        $goingon = array_flip(shared_register::going_on(array_merge(
+            array_column($registers, 'groupid'),
+            array_column($stays, 'classgroupid')
+        )));
+        $completed = array_filter($registers, static fn($register) => !isset($goingon[(int) $register->groupid]));
+        foreach ($stays as $row) {
+            $register = isset($goingon[(int) $row->classgroupid]) ? null
+                : $DB->get_record('mhattendance', ['id' => $row->instanceid]);
+            if ($register) {
+                $register->enddate = $row->enddate;
+                $register->classgroup = (int) $row->classgroupid;
+                $completed['class' . $row->id] = $register;
+            }
+        }
+        return $completed;
     }
 
     /**

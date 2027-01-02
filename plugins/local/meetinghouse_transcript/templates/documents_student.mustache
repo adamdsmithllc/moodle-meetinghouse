@@ -1,0 +1,97 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_meetinghouse_transcript/documents_student
+
+    The documents issued to one student, and what was done with them afterwards.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "hasrows": true,
+        "rows": [{"kind": "Academic Transcript", "code": "A1B2C3D4E5F6", "checkurl": "#", "name": "Casey Sample",
+            "issued": "2/01/27, 10:00", "by": "Robin Office", "replaced": "", "againurl": "#"}],
+        "hashistory": true,
+        "history": [{"when": "2/01/27, 11:00", "who": "Robin Office", "document": "Academic Transcript A1B2C3D4E5F6",
+            "what": "The same document again", "reason": "The student lost the paper."}],
+        "back": "#"
+    }
+}}
+{{#hasrows}}
+<div class="table-responsive">
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th scope="col">{{#str}} verify_document, local_meetinghouse_transcript {{/str}}</th>
+                <th scope="col">{{#str}} verification_code, local_meetinghouse_transcript {{/str}}</th>
+                <th scope="col">{{#str}} docs_name, local_meetinghouse_transcript {{/str}}</th>
+                <th scope="col">{{#str}} generated_on, local_meetinghouse_transcript {{/str}}</th>
+                <th scope="col">{{#str}} docs_issuedby, local_meetinghouse_transcript {{/str}}</th>
+                <th scope="col">{{#str}} status, core {{/str}}</th>
+                <th scope="col"><span class="visually-hidden">{{#str}} actions, core {{/str}}</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#rows}}
+            <tr>
+                <td>{{kind}}</td>
+                <td><a href="{{checkurl}}" class="font-monospace small">{{code}}</a></td>
+                <td>{{name}}</td>
+                <td>{{issued}}</td>
+                <td>{{by}}</td>
+                <td>
+                    {{#replaced}}<span class="text-muted">{{replaced}}</span>{{/replaced}}
+                    {{^replaced}}{{#str}} docs_inforce, local_meetinghouse_transcript {{/str}}{{/replaced}}
+                </td>
+                <td>
+                    {{#againurl}}
+                    <a href="{{againurl}}" class="btn btn-sm btn-outline-primary text-nowrap">
+                        {{#str}} docs_again, local_meetinghouse_transcript {{/str}}<span class="visually-hidden"> {{code}}</span>
+                    </a>
+                    {{/againurl}}
+                </td>
+            </tr>
+            {{/rows}}
+        </tbody>
+    </table>
+</div>
+{{/hasrows}}
+{{^hasrows}}<p class="text-muted">{{#str}} docs_none, local_meetinghouse_transcript {{/str}}</p>{{/hasrows}}
+{{#hashistory}}
+<h3 class="mt-4">{{#str}} docs_history, local_meetinghouse_transcript {{/str}}</h3>
+<div class="table-responsive">
+    <table class="table table-sm">
+        <thead>
+            <tr>
+                <th scope="col">{{#str}} date, core {{/str}}</th>
+                <th scope="col">{{#str}} docs_who, local_meetinghouse_transcript {{/str}}</th>
+                <th scope="col">{{#str}} verify_document, local_meetinghouse_transcript {{/str}}</th>
+                <th scope="col">{{#str}} docs_what, local_meetinghouse_transcript {{/str}}</th>
+                <th scope="col">{{#str}} docs_reason, local_meetinghouse_transcript {{/str}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#history}}
+            <tr><td>{{when}}</td><td>{{who}}</td><td>{{document}}</td><td>{{what}}</td><td>{{reason}}</td></tr>
+            {{/history}}
+        </tbody>
+    </table>
+</div>
+{{/hashistory}}
+<p><a href="{{back}}">{{#str}} docs_another, local_meetinghouse_transcript {{/str}}</a></p>

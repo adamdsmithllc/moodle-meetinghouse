@@ -39,15 +39,17 @@ require_once($GLOBALS['CFG']->libdir . '/pdflib.php');
  * @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
  */
 class certificate_pdf extends \pdf {
+    use output\pdf_scripts;
+
     /** @var array Student data from the data collector. */
     private array $data;
     /** @var string Verification code printed on the certificate. */
     private string $verifycode;
-    /** @var string Institution name from the student's branding. */
+    /** @var string Institution name from the issuing school's branding. */
     private string $institution;
-    /** @var string Header color from the student's branding. */
+    /** @var string Header color from the issuing school's branding. */
     private string $headercolor;
-    /** @var string Accent color from the student's branding. */
+    /** @var string Accent color from the issuing school's branding. */
     private string $accentcolor;
     /** @var string|null Path to the logo file, or null for none. */
     private ?string $logopath;
@@ -57,13 +59,14 @@ class certificate_pdf extends \pdf {
      *
      * @param array $data
      * @param string $verifycode
+     * @param int|null $schoolid The school that issues it, as for transcript_pdf::branding_for()
      */
-    public function __construct(array $data, string $verifycode) {
+    public function __construct(array $data, string $verifycode, ?int $schoolid = null) {
         parent::__construct('L', 'mm', 'A4'); // Landscape.
 
         $this->data = $data;
         $this->verifycode = $verifycode;
-        $branding = transcript_pdf::branding_for((int) ($data['student']->userid ?? 0));
+        $branding = transcript_pdf::branding_for((int) ($data['student']->userid ?? 0), $schoolid);
         $this->institution = $branding->institution;
         $this->headercolor = $branding->headercolor;
         $this->accentcolor = $branding->accentcolor;

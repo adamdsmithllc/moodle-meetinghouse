@@ -130,13 +130,27 @@ function mhattendance_update_instance(stdClass $data, $mform = null): bool {
 
     $DB->update_record('mhattendance', $data);
 
-    // Recreate session definitions.
-    $DB->delete_records('mhattendance_sessions', ['instanceid' => $data->id]);
-    mhattendance_save_sessions($data);
+    // On a shared register the classes carry the dates and the times; only their teaching days are set here.
+    if (\mod_mhattendance\shared_register::is_shared((int) $data->id)) {
+        foreach (\mod_mhattendance\shared_register::rows((int) $data->id) as $row) {
+            $days = $data->{'classdays_' . $row->id} ?? null;
+            if (is_array($days) && array_filter($days)) {
+                \mod_mhattendance\shared_register::save((object) [
+                    'id' => $row->id,
+                    'instanceid' => $row->instanceid,
+                    'days_of_week' => implode(',', array_keys(array_filter($days))),
+                ]);
+            }
+        }
+    } else {
+        // Recreate session definitions.
+        $DB->delete_records('mhattendance_sessions', ['instanceid' => $data->id, 'regclassid' => 0]);
+        mhattendance_save_sessions($data);
+    }
 
     // New dates, days or sessions change what was possible, so every stored attendance grade changes.
     \mod_mhattendance\api::forget_instance((int) $data->id);
-    mhattendance_update_grades($data);
+    mhattendance_update_grades($DB->get_record('mhattendance', ['id' => $data->id], '*', MUST_EXIST));
 
     return true;
 }
@@ -163,6 +177,7 @@ function mhattendance_delete_instance(int $id): bool {
     $DB->delete_records('mhattendance_behaviors', ['instanceid' => $id]);
     $DB->delete_records('mhattendance_sessions', ['instanceid' => $id]);
     $DB->delete_records('mhattendance', ['id' => $id]);
+    \mod_mhattendance\shared_register::instance_deleted($id);
 
     // A hub class pointing at this register would otherwise keep a dead id. The class then has no
     // register until one is made for it again.
@@ -191,6 +206,7 @@ function mhattendance_save_sessions(stdClass $data): void {
 
         $session = new stdClass();
         $session->instanceid = $data->id;
+        $session->regclassid = 0;
         $session->sessionnumber = $i;
         $session->starttime = $data->$startfield ?? sprintf('%02d:00', 7 + $i);
         $session->endtime = $data->$endfield ?? sprintf('%02d:00', 8 + $i);
@@ -239,7 +255,8 @@ function mhattendance_grade_item_update(stdClass $instance, $grades = null): int
 }
 
 /**
- * Update grades in the gradebook for one or all users.
+ * Update grades in the gradebook for one or all users. The grade of a program's shared register counts the
+ * marks its classes have on registers of their own, so it follows a change on one of those.
  *
  * @param stdClass $instance
  * @param int $userid 0 = all users.
@@ -256,6 +273,19 @@ function mhattendance_update_grades(stdClass $instance, int $userid = 0): void {
             "SELECT DISTINCT userid FROM {mhattendance_records} WHERE instanceid = :iid",
             ['iid' => $instance->id]
         );
+    }
+
+    if (\mod_mhattendance\shared_register::$carrygrades) {
+        foreach (\mod_mhattendance\shared_register::counting($instance) as $sharedid) {
+            $ids = array_filter($users, static fn($uid): bool => $DB->record_exists(
+                'mhattendance_records',
+                ['instanceid' => $sharedid, 'userid' => $uid]
+            ));
+            $shared = $ids ? $DB->get_record('mhattendance', ['id' => $sharedid]) : null;
+            foreach ($shared ? $ids : [] as $uid) {
+                mhattendance_update_grades($shared, (int) $uid);
+            }
+        }
     }
 
     if (empty($users)) {
@@ -606,8 +636,12 @@ function mhattendance_get_session_rows(
 ): array {
     global $DB;
 
-    $where = 'a.instanceid = :iid AND a.userid = :uid';
-    $params = ['iid' => $instanceid, 'uid' => $userid];
+    // On a shared register the list holds what its figure counts: the earlier registers of the program too.
+    $shared = \mod_mhattendance\shared_register::is_shared($instanceid);
+    $registerids = $shared ? \mod_mhattendance\shared_register::registers_on_record($instanceid) : [$instanceid];
+    [$in, $params] = $DB->get_in_or_equal($registerids, SQL_PARAMS_NAMED, 'reg');
+    $where = "a.instanceid $in AND a.userid = :uid";
+    $params['uid'] = $userid;
 
     if ($from) {
         $where .= ' AND a.sessdate >= :from';
@@ -622,16 +656,37 @@ function mhattendance_get_session_rows(
     $sql = "SELECT a.id, a.sessdate, a.sessionnumber, a.status, a.remarks,
                    a.finalized, a.takenby,
                    s.starttime, s.endtime,
-                   " . $DB->sql_fullname('u.firstname', 'u.lastname') . " AS takenbyname
+                   " . $DB->sql_fullname('u.firstname', 'u.lastname') . " AS takenbyname,
+                   a.instanceid, a.groupid
               FROM {mhattendance_records} a
          LEFT JOIN {mhattendance_sessions} s
                 ON s.instanceid = a.instanceid
                AND s.sessionnumber = a.sessionnumber
+               AND s.regclassid = 0
          LEFT JOIN {user} u ON u.id = a.takenby
              WHERE {$where}
           ORDER BY a.sessdate ASC, a.sessionnumber ASC";
 
-    return array_values($DB->get_records_sql($sql, $params));
+    $rows = array_values($DB->get_records_sql($sql, $params));
+    foreach ($rows as $row) {
+        if ((int) $row->groupid && \mod_mhattendance\shared_register::is_shared((int) $row->instanceid)) {
+            // The times of the class the mark was taken in, as they were that day.
+            $stay = \mod_mhattendance\shared_register::row_on_day(
+                (int) $row->instanceid,
+                (int) $row->groupid,
+                \mod_mhattendance\shared_register::day((int) $row->sessdate, (int) $row->takenby)
+            );
+            $times = array_column(
+                $stay ? \mod_mhattendance\shared_register::sessions($stay) : [],
+                null,
+                'sessionnumber'
+            )[$row->sessionnumber] ?? null;
+            $row->starttime = $times->starttime ?? null;
+            $row->endtime = $times->endtime ?? null;
+        }
+        unset($row->instanceid, $row->groupid);
+    }
+    return $rows;
 }
 
 /**

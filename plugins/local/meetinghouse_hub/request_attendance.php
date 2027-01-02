@@ -83,6 +83,14 @@ if ($canshowform) {
         }
     }
 }
+// A class on its program's shared register is marked in that course, under the group that stands for it there.
+if (class_exists('\\local_meetinghouse_transcript\\transcript_course')) {
+    foreach (array_keys($teachgroupids) as $gid) {
+        if ($programgroup = \local_meetinghouse_transcript\transcript_course::group_for_class((int) $gid)) {
+            $teachgroupids[$programgroup] = true;
+        }
+    }
+}
 $teachgroupids = array_keys($teachgroupids);
 
 // Cancel a pending request.

@@ -280,6 +280,7 @@ class schedule_writer {
                 'timemodified' => $now,
             ]);
         }
+        transcript_link::class_changed((int) $class->groupid);
         return count($towrite);
     }
 

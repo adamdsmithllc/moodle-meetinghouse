@@ -53,6 +53,13 @@ class exam_scheme_engine {
      */
     public const LEVELS = ['Pre-A1', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'IELTS'];
 
+    /** A score somebody typed for the whole exam. It stands whatever the exam's parts say. */
+    public const SOURCE_TYPED = 'typed';
+    /** A score worked out from the parts of the exam, and worked out again when a part changes. */
+    public const SOURCE_PARTS = 'parts';
+    /** A score that came along from the student's earlier class. It stands like a typed one. */
+    public const SOURCE_CARRIED = 'carried';
+
     /** Tolerance for the "weights sum to 100" check. */
     public const WEIGHT_TOLERANCE = 0.01;
 
@@ -418,12 +425,14 @@ class exam_scheme_engine {
         );
         if (!empty($examids)) {
             [$insql, $inparams] = $DB->get_in_or_equal($examids);
+            exam_integrity::delete_evidence("examid $insql", $inparams);
             $DB->delete_records_select(
                 'local_meetinghouse_transcript_exam_grades',
                 "examid $insql",
                 $inparams
             );
             self::delete_sittings_for($examids);
+            exam_parts::forget_exams($examids);
         }
         $DB->delete_records('local_meetinghouse_transcript_exams', ['schemeid' => $schemeid]);
         $DB->delete_records(
@@ -674,8 +683,10 @@ class exam_scheme_engine {
         self::require_scheme_for_edit($exam->schemeid);
 
         $tx = $DB->start_delegated_transaction();
+        exam_integrity::delete_evidence('examid = ?', [$examid]);
         $DB->delete_records('local_meetinghouse_transcript_exam_grades', ['examid' => $examid]);
         self::delete_sittings_for([$examid]);
+        exam_parts::forget_exams([$examid]);
         $DB->delete_records('local_meetinghouse_transcript_exams', ['id' => $examid]);
         $DB->set_field(
             'local_meetinghouse_transcript_exam_schemes',
@@ -832,6 +843,10 @@ class exam_scheme_engine {
         );
 
         if ($existing) {
+            // A flagged score is evidence: it stays as it was until the flag is lifted.
+            if ((int) $existing->flagged === 1) {
+                throw new moodle_exception('es_err_cell_flagged', 'local_meetinghouse_transcript');
+            }
             // Lock check: if locked AND outside grace window AND not the
             // same teacher who set it, reject. The unlock pathway is
             // unlock_cell() (which logs the unlock) then set_grade()
@@ -858,6 +873,7 @@ class exam_scheme_engine {
                 'timegraded'   => $now,
                 'locked'       => 1,
                 'lockedat'     => $ingrace ? (int) $existing->lockedat : $now,
+                'source'       => self::SOURCE_TYPED,
                 'timemodified' => $now,
             ]);
             self::log(
@@ -871,17 +887,24 @@ class exam_scheme_engine {
             );
         } else {
             // First write: lock immediately, grace window applies.
-            $DB->insert_record('local_meetinghouse_transcript_exam_grades', (object) [
-                'examid'       => $examid,
-                'userid'       => $userid,
-                'score'        => $score,
-                'gradedby'     => (int) $USER->id,
-                'timegraded'   => $now,
-                'locked'       => 1,
-                'lockedat'     => $now,
-                'timecreated'  => $now,
-                'timemodified' => $now,
-            ]);
+            try {
+                $DB->insert_record('local_meetinghouse_transcript_exam_grades', (object) [
+                    'examid'       => $examid,
+                    'userid'       => $userid,
+                    'score'        => $score,
+                    'gradedby'     => (int) $USER->id,
+                    'timegraded'   => $now,
+                    'locked'       => 1,
+                    'lockedat'     => $now,
+                    'source'       => self::SOURCE_TYPED,
+                    'timecreated'  => $now,
+                    'timemodified' => $now,
+                ]);
+            } catch (\dml_write_exception $e) {
+                // Somebody else filled the cell since it was read above, and what they wrote is locked.
+                throw self::has_row($examid, $userid)
+                    ? new moodle_exception('es_err_cell_locked', 'local_meetinghouse_transcript') : $e;
+            }
             self::log(
                 $examid,
                 $userid,
@@ -918,6 +941,15 @@ class exam_scheme_engine {
         if (!$existing) {
             throw new moodle_exception('es_err_no_grade_to_unlock', 'local_meetinghouse_transcript');
         }
+        $exam = $DB->get_record('local_meetinghouse_transcript_exams', ['id' => $examid]);
+        $cohortid = $exam
+            ? $DB->get_field('local_meetinghouse_transcript_exam_schemes', 'cohortid', ['id' => $exam->schemeid]) : 0;
+        if (!$cohortid || !school_scope::can_see_cohort((int) $cohortid)) {
+            throw new moodle_exception('es_err_no_access', 'local_meetinghouse_transcript');
+        }
+        if ((int) $existing->flagged === 1) {
+            throw new moodle_exception('es_err_cell_flagged', 'local_meetinghouse_transcript');
+        }
 
         $now = time();
         $DB->update_record('local_meetinghouse_transcript_exam_grades', (object) [
@@ -926,11 +958,10 @@ class exam_scheme_engine {
             'lockedat'     => null,
             'timemodified' => $now,
         ]);
-        $exam = $DB->get_record('local_meetinghouse_transcript_exams', ['id' => $examid]);
         self::log(
             $examid,
             $userid,
-            $exam ? $exam->schemeid : null,
+            (int) $exam->schemeid,
             'cell_unlock',
             (float) $existing->score,
             (float) $existing->score,
@@ -938,10 +969,278 @@ class exam_scheme_engine {
         );
     }
 
+    // Scores worked out from the parts of an exam.
+
+    /**
+     * Write, change or take back the score an exam's parts add up to.
+     *
+     * For the exam gradebook, which checks the reader's rights and school before it calls, and for its
+     * nightly run, which has no user. A typed or carried score and a flagged one are never touched. Once the scheme
+     * is released the students have seen the score, so it changes only when a part that had no mark got one,
+     * and it is never taken away.
+     *
+     * @param int $examid
+     * @param int $userid
+     * @param float|null $score Out of the exam's maximum; null when the parts give no score any more
+     * @param bool $late A missing part was filled, which a released scheme lets through
+     * @return bool Whether the stored score changed
+     */
+    public static function set_from_parts(int $examid, int $userid, ?float $score, bool $late = false): bool {
+        global $DB;
+
+        $exam = $DB->get_record('local_meetinghouse_transcript_exams', ['id' => $examid], '*', MUST_EXIST);
+        $state = $DB->get_field(
+            'local_meetinghouse_transcript_exam_schemes',
+            'state',
+            ['id' => $exam->schemeid],
+            MUST_EXIST
+        );
+        if ($state === 'released' && (!$late || $score === null)) {
+            return false;
+        }
+        if ($score !== null) {
+            $score = round(min(max($score, 0), (float) $exam->maxscore), 2);
+        }
+        $row = $DB->get_record('local_meetinghouse_transcript_exam_grades', ['examid' => $examid, 'userid' => $userid]);
+        if ($row && ($row->source !== self::SOURCE_PARTS || (int) $row->flagged === 1)) {
+            return false;
+        }
+        $old = $row ? (float) $row->score : null;
+        if ($old === $score) {
+            return false;
+        }
+
+        $write = static function () use ($DB, $exam, $userid, $score, $row, $old): void {
+            $now = time();
+            if ($score === null) {
+                exam_integrity::delete_evidence('id = ?', [$row->id]);
+                $DB->delete_records('local_meetinghouse_transcript_exam_grades', ['id' => $row->id]);
+            } else {
+                // No lock time: the half hour in which a teacher may change a score is for the one who typed it.
+                // No grader either: this runs on the student's own submission and in cron, where the user at
+                // hand graded nothing. The history row says who set it off.
+                $record = (object) [
+                    'examid'       => (int) $exam->id,
+                    'userid'       => $userid,
+                    'score'        => $score,
+                    'gradedby'     => 0,
+                    'timegraded'   => $now,
+                    'locked'       => 1,
+                    'lockedat'     => null,
+                    'source'       => self::SOURCE_PARTS,
+                    'timemodified' => $now,
+                ];
+                if ($row) {
+                    $record->id = $row->id;
+                    $DB->update_record('local_meetinghouse_transcript_exam_grades', $record);
+                } else {
+                    $record->timecreated = $now;
+                    $DB->insert_record('local_meetinghouse_transcript_exam_grades', $record);
+                }
+            }
+            $action = $score === null ? 'parts_clear' : 'parts_set';
+            self::log((int) $exam->id, $userid, (int) $exam->schemeid, $action, $old, $score, null);
+        };
+        try {
+            self::together($write);
+        } catch (\dml_write_exception $e) {
+            if ($row || $DB->is_transaction_started() || !self::has_row($examid, $userid)) {
+                throw $e;
+            }
+            // The student's first score was written since it was read above. Now there is a row to go by.
+            return self::set_from_parts($examid, $userid, $score, $late);
+        }
+        return true;
+    }
+
+    /**
+     * Do some writes as one. When one of them fails they are all taken back and the failure is thrown on.
+     *
+     * A caller that catches the failure and goes on would otherwise write into a transaction nobody ends, and lose
+     * everything it writes after that.
+     *
+     * @param callable $write
+     */
+    public static function together(callable $write): void {
+        global $DB;
+
+        $tx = $DB->start_delegated_transaction();
+        try {
+            $write();
+            $tx->allow_commit();
+        } catch (\Throwable $e) {
+            if (!$tx->is_disposed()) {
+                $tx->rollback($e);
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Does a student have a score on an exam?
+     *
+     * @param int $examid
+     * @param int $userid
+     * @return bool
+     */
+    private static function has_row(int $examid, int $userid): bool {
+        global $DB;
+        return $DB->record_exists('local_meetinghouse_transcript_exam_grades', ['examid' => $examid, 'userid' => $userid]);
+    }
+
+    /**
+     * Take a typed or carried score away, so that the parts of the exam count again.
+     *
+     * @param int $examid
+     * @param int $userid
+     * @param string $reason Required: the score leaves the sheet, and the history keeps why
+     */
+    public static function drop_typed_score(int $examid, int $userid, string $reason): void {
+        global $DB;
+
+        require_capability('local/meetinghouse_transcript:unlockexamgrades', \context_system::instance());
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw new moodle_exception('es_err_flag_note', 'local_meetinghouse_transcript');
+        }
+        [$row, $exam, $scheme] = self::stored_grade($examid, $userid);
+        if ($row->source === self::SOURCE_PARTS) {
+            return;
+        }
+        if ($scheme->state === 'released') {
+            throw new moodle_exception('es_err_scheme_released_locked', 'local_meetinghouse_transcript');
+        }
+        if ((int) $row->flagged === 1) {
+            throw new moodle_exception('es_err_cell_flagged', 'local_meetinghouse_transcript');
+        }
+        $tx = $DB->start_delegated_transaction();
+        exam_integrity::delete_evidence('id = ?', [$row->id]);
+        $DB->delete_records('local_meetinghouse_transcript_exam_grades', ['id' => $row->id]);
+        self::log($examid, $userid, (int) $exam->schemeid, 'typed_clear', (float) $row->score, null, $reason);
+        $tx->allow_commit();
+    }
+
+    // Academic integrity.
+
+    /**
+     * Count an exam score as zero for an academic integrity breach. The score earned stays on the record.
+     *
+     * @param int $examid
+     * @param int $userid
+     * @param string $note What happened; required
+     */
+    public static function flag_integrity(int $examid, int $userid, string $note): void {
+        global $USER;
+        self::set_flag($examid, $userid, trim($note), [
+            'flagged'     => 1,
+            'flaggedby'   => (int) $USER->id,
+            'timeflagged' => time(),
+            'flagnote'    => trim($note),
+        ], 'integrity_flag');
+    }
+
+    /**
+     * Lift an integrity flag, so that the score earned counts again.
+     *
+     * @param int $examid
+     * @param int $userid
+     * @param string $note Why; required
+     */
+    public static function lift_integrity(int $examid, int $userid, string $note): void {
+        self::set_flag($examid, $userid, trim($note), [
+            'flagged'     => 0,
+            'flaggedby'   => null,
+            'timeflagged' => null,
+            'flagnote'    => null,
+        ], 'integrity_lift');
+        // While the flag was on, the parts of the exam stood still too.
+        exam_parts::flag_lifted($examid, $userid);
+    }
+
+    /**
+     * Put an integrity flag on or off, with its line in the history.
+     *
+     * @param int $examid
+     * @param int $userid
+     * @param string $note
+     * @param array $fields The flag's columns
+     * @param string $action History action
+     */
+    private static function set_flag(int $examid, int $userid, string $note, array $fields, string $action): void {
+        global $DB;
+
+        require_capability('local/meetinghouse_transcript:flagintegrity', \context_system::instance());
+        if ($note === '') {
+            throw new moodle_exception('es_err_flag_note', 'local_meetinghouse_transcript');
+        }
+        [$row, $exam] = self::stored_grade($examid, $userid);
+        if ((int) $row->flagged === $fields['flagged']) {
+            return;
+        }
+        $tx = $DB->start_delegated_transaction();
+        $DB->update_record(
+            'local_meetinghouse_transcript_exam_grades',
+            (object) ($fields + ['id' => $row->id, 'timemodified' => time()])
+        );
+        $score = (float) $row->score;
+        self::log(
+            $examid,
+            $userid,
+            (int) $exam->schemeid,
+            $action,
+            $fields['flagged'] ? $score : 0.0,
+            $fields['flagged'] ? 0.0 : $score,
+            $note
+        );
+        $tx->allow_commit();
+    }
+
+    /**
+     * A stored score with its exam and scheme, for a viewer whose schools include the cohort.
+     *
+     * @param int $examid
+     * @param int $userid
+     * @return array [grade row, exam, scheme]
+     */
+    private static function stored_grade(int $examid, int $userid): array {
+        global $DB;
+
+        $exam = $DB->get_record('local_meetinghouse_transcript_exams', ['id' => $examid]);
+        $scheme = $exam ? $DB->get_record('local_meetinghouse_transcript_exam_schemes', ['id' => $exam->schemeid]) : null;
+        if (!$scheme || !school_scope::can_see_cohort((int) $scheme->cohortid)) {
+            throw new moodle_exception('es_err_no_access', 'local_meetinghouse_transcript');
+        }
+        $row = $DB->get_record('local_meetinghouse_transcript_exam_grades', ['examid' => $examid, 'userid' => $userid]);
+        if (!$row) {
+            throw new moodle_exception('es_err_no_grade', 'local_meetinghouse_transcript');
+        }
+        return [$row, $exam, $scheme];
+    }
+
+    /**
+     * The score that counts: the one earned, or zero under an integrity flag.
+     *
+     * @param stdClass $row A grade row with score and flagged
+     * @return float
+     */
+    public static function counted(stdClass $row): float {
+        return (int) $row->flagged === 1 ? 0.0 : (float) $row->score;
+    }
+
+    /**
+     * counted() for a query.
+     *
+     * @param string $alias Alias of the exam grades table
+     * @return string SQL expression
+     */
+    public static function counted_sql(string $alias): string {
+        return "CASE WHEN {$alias}.flagged = 1 THEN 0 ELSE {$alias}.score END";
+    }
+
     /**
      * Return all grades for a scheme as a [userid][examid] => stdClass
-     * map. Each value carries score, locked, gradedby, timegraded.
-     * Used by the teacher entry grid and the student my-grades view.
+     * map. Each value carries score, locked, gradedby, timegraded, source
+     * and the integrity flag; counted() gives the score that counts. Used by the teacher entry grid and the student my-grades view.
      *
      * @param int $schemeid
      * @return array
@@ -951,7 +1250,8 @@ class exam_scheme_engine {
 
         $rows = $DB->get_records_sql(
             "SELECT eg.id, eg.examid, eg.userid, eg.score, eg.locked,
-                    eg.lockedat, eg.gradedby, eg.timegraded
+                    eg.lockedat, eg.gradedby, eg.timegraded, eg.source,
+                    eg.flagged, eg.flaggedby, eg.timeflagged, eg.flagnote
                FROM {local_meetinghouse_transcript_exam_grades} eg
                JOIN {local_meetinghouse_transcript_exams} e ON e.id = eg.examid
               WHERE e.schemeid = ?",
@@ -1164,7 +1464,7 @@ class exam_scheme_engine {
         global $DB;
 
         $rows = $DB->get_records_sql(
-            "SELECT e.id, e.weight, e.maxscore, eg.score
+            "SELECT e.id, e.weight, e.maxscore, " . self::counted_sql('eg') . " AS score
                FROM {local_meetinghouse_transcript_exams} e
           LEFT JOIN {local_meetinghouse_transcript_exam_grades} eg
                   ON eg.examid = e.id AND eg.userid = ?
@@ -1193,12 +1493,13 @@ class exam_scheme_engine {
      * released scheme they sit in. For readers that walk a whole cohort.
      *
      * @param int[] $userids
+     * @param int $cohortid The program that asks: only results of its school count. 0 for every school
      * @return array<int,float> Userid to total; students with no released scheme or no grade on it are absent.
      */
-    public static function latest_released_totals(array $userids): array {
+    public static function latest_released_totals(array $userids, int $cohortid = 0): array {
         global $DB;
 
-        $schemeof = array_map(fn($r) => $r['schemeid'], self::latest_released_schemes($userids));
+        $schemeof = array_map(fn($r) => $r['schemeid'], self::latest_released_schemes($userids, $cohortid));
         if (empty($schemeof)) {
             return [];
         }
@@ -1206,7 +1507,7 @@ class exam_scheme_engine {
         [$sin, $sparams] = $DB->get_in_or_equal(array_values(array_unique($schemeof)), SQL_PARAMS_NAMED, 's');
         [$uin, $uparams] = $DB->get_in_or_equal(array_keys($schemeof), SQL_PARAMS_NAMED, 'u');
         $grades = $DB->get_recordset_sql(
-            "SELECT eg.id, eg.userid, eg.score, e.schemeid, e.weight, e.maxscore
+            "SELECT eg.id, eg.userid, " . self::counted_sql('eg') . " AS score, e.schemeid, e.weight, e.maxscore
                FROM {local_meetinghouse_transcript_exam_grades} eg
                JOIN {local_meetinghouse_transcript_exams} e ON e.id = eg.examid
               WHERE e.schemeid $sin
@@ -1231,12 +1532,13 @@ class exam_scheme_engine {
      * total is still the released one.
      *
      * @param int[] $userids
+     * @param int $cohortid As for latest_released_totals()
      * @return array userid => course short name
      */
-    public static function latest_released_levels(array $userids): array {
+    public static function latest_released_levels(array $userids, int $cohortid = 0): array {
         global $DB;
 
-        $latest = self::latest_released_schemes($userids);
+        $latest = self::latest_released_schemes($userids, $cohortid);
         if (empty($latest)) {
             return [];
         }
@@ -1262,17 +1564,19 @@ class exam_scheme_engine {
      * Each student's most recently released scheme and the group it reached them through.
      *
      * @param int[] $userids
+     * @param int $cohortid As for latest_released_totals()
      * @return array userid => ['schemeid' => int, 'groupid' => int]
      */
-    private static function latest_released_schemes(array $userids): array {
+    private static function latest_released_schemes(array $userids, int $cohortid): array {
         global $DB;
 
         if (empty($userids)) {
             return [];
         }
         [$uin, $uparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'u');
-        $rows = $DB->get_recordset_sql(
-            "SELECT DISTINCT cm.userid, s.id AS schemeid, gm.groupid, s.releasedat
+        $rows = $DB->get_records_sql(
+            "SELECT DISTINCT " . $DB->sql_concat('cm.userid', "'-'", 's.id', "'-'", 'gm.groupid') . " AS id,
+                    cm.userid, s.id AS schemeid, s.cohortid, gm.groupid, s.releasedat
                FROM {local_meetinghouse_transcript_exam_schemes} s
                JOIN {cohort_members} cm ON cm.cohortid = s.cohortid
                JOIN {local_meetinghouse_transcript_exam_scheme_groups} sg ON sg.schemeid = s.id
@@ -1282,11 +1586,13 @@ class exam_scheme_engine {
            ORDER BY s.releasedat ASC, s.id ASC",
             $uparams
         );
+        $school = $cohortid ? school_scope::of_same_school($cohortid, array_column($rows, 'cohortid')) : null;
         $latest = [];
         foreach ($rows as $row) {
-            $latest[(int) $row->userid] = ['schemeid' => (int) $row->schemeid, 'groupid' => (int) $row->groupid];
+            if ($school === null || in_array((int) $row->cohortid, $school, true)) {
+                $latest[(int) $row->userid] = ['schemeid' => (int) $row->schemeid, 'groupid' => (int) $row->groupid];
+            }
         }
-        $rows->close();
         return $latest;
     }
 
@@ -1522,9 +1828,9 @@ class exam_scheme_engine {
      * Group members who no longer belong on this scheme's grade sheet.
      *
      * A student dismissed from the scheme's cohort is gone from it. A student
-     * who left the course stays only if they already hold a grade here: nobody
-     * is asked to grade someone who left, while a finished level's marks stay
-     * on the sheet. Dropping those would repeat what the Completed group did.
+     * who left the course stays only if they already hold a grade here, or a
+     * mark on a part of an exam: nobody is asked to grade someone who left,
+     * while a finished level's marks stay on the sheet. Dropping those would repeat what the Completed group did.
      *
      * @param stdClass $scheme
      * @param int[] $userids
@@ -1560,6 +1866,7 @@ class exam_scheme_engine {
               WHERE e.schemeid = :lscheme AND g.userid $uin AND g.score IS NOT NULL",
             $uparams
         );
+        $graded = array_merge($graded, exam_parts::with_marks((int) $scheme->id, array_keys($left)));
         return $out + array_diff_key($left, array_flip(array_map('intval', $graded)));
     }
 

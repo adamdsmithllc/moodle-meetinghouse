@@ -36,31 +36,17 @@ require_once($GLOBALS['CFG']->libdir . '/formslib.php');
  */
 class setup_form extends \moodleform {
     /**
-     * Build the program setup form.
+     * What a new transcript course is made with. The custom data has settings (see
+     * transcript_course_builder::plan()) and state, the mark of the plan shown above the form.
      */
     protected function definition(): void {
-        global $DB;
         $mform = $this->_form;
+        $settings = $this->_customdata['settings'];
 
-        // Cohort selection.
-        $mform->addElement('header', 'cohort_header', get_string('cohort_selection', 'local_meetinghouse_transcript'));
-
-        $cohortopts = [];
-        foreach (\local_meetinghouse_transcript\school_scope::cohorts() as $c) {
-            $membercount = $DB->count_records('cohort_members', ['cohortid' => $c->id]);
-            $cohortopts[$c->id] = get_string(
-                'setup_cohort_option',
-                'local_meetinghouse_transcript',
-                (object) ['name' => format_string($c->name), 'count' => $membercount]
-            );
-        }
-        $mform->addElement(
-            'select',
-            'cohortid',
-            get_string('select_cohort', 'local_meetinghouse_transcript'),
-            ['' => get_string('choosedots')] + $cohortopts
-        );
-        $mform->addRule('cohortid', null, 'required', null, 'client');
+        $mform->addElement('hidden', 'cohortid', $settings->cohortid);
+        $mform->setType('cohortid', PARAM_INT);
+        $mform->addElement('hidden', 'state', $this->_customdata['state']);
+        $mform->setType('state', PARAM_ALPHANUM);
 
         // Course settings.
         $mform->addElement('header', 'course_header', get_string('course_settings', 'local_meetinghouse_transcript'));
@@ -73,6 +59,7 @@ class setup_form extends \moodleform {
         );
         $mform->setType('coursename', PARAM_TEXT);
         $mform->addHelpButton('coursename', 'course_name', 'local_meetinghouse_transcript');
+        $mform->setDefault('coursename', $settings->coursename);
 
         // Category for the new course.
         $categories = \local_meetinghouse_transcript\school_scope::course_categories();
@@ -82,6 +69,7 @@ class setup_form extends \moodleform {
             get_string('course_category', 'local_meetinghouse_transcript'),
             $categories
         );
+        $mform->setDefault('categoryid', $settings->categoryid);
 
         // Schedule.
         $mform->addElement('header', 'schedule_header', get_string('schedule', 'local_meetinghouse_transcript'));
@@ -96,6 +84,8 @@ class setup_form extends \moodleform {
             'enddate',
             get_string('program_end', 'local_meetinghouse_transcript')
         );
+        $mform->setDefault('startdate', $settings->startdate);
+        $mform->setDefault('enddate', $settings->enddate);
 
         // Days of week.
         $daynames = [
@@ -118,7 +108,7 @@ class setup_form extends \moodleform {
             '&nbsp;&nbsp;',
             true
         );
-        foreach (\local_meetinghouse_core\teaching_week::days() as $d) {
+        foreach (array_keys($settings->days) as $d) {
             $mform->setDefault("days[{$d}]", 1);
         }
 
@@ -129,11 +119,10 @@ class setup_form extends \moodleform {
             get_string('sessions_per_day', 'local_meetinghouse_transcript'),
             $sessionopts
         );
-        $mform->setDefault('sessions_per_day', 3);
+        $mform->setDefault('sessions_per_day', $settings->sessions_per_day);
 
-        // Session times (simplified  -  just first 3 with defaults).
-        for ($i = 1; $i <= 3; $i++) {
-            $defaults = [1 => ['08:00', '09:30'], 2 => ['09:45', '11:15'], 3 => ['11:30', '13:00']];
+        // A session left without a time gets the usual one when the register is made.
+        for ($i = 1; $i <= max(3, $settings->sessions_per_day); $i++) {
             $mform->addElement(
                 'text',
                 "session_{$i}_start",
@@ -141,7 +130,7 @@ class setup_form extends \moodleform {
                 ['size' => 5]
             );
             $mform->setType("session_{$i}_start", PARAM_TEXT);
-            $mform->setDefault("session_{$i}_start", $defaults[$i][0]);
+            $mform->setDefault("session_{$i}_start", $settings->{"session_{$i}_start"} ?? '');
 
             $mform->addElement(
                 'text',
@@ -150,14 +139,14 @@ class setup_form extends \moodleform {
                 ['size' => 5]
             );
             $mform->setType("session_{$i}_end", PARAM_TEXT);
-            $mform->setDefault("session_{$i}_end", $defaults[$i][1]);
+            $mform->setDefault("session_{$i}_end", $settings->{"session_{$i}_end"} ?? '');
         }
 
-        $this->add_action_buttons(true, get_string('create_hub_course', 'local_meetinghouse_transcript'));
+        $this->add_action_buttons(false, get_string('create_hub_course', 'local_meetinghouse_transcript'));
     }
 
     /**
-     * Check that a cohort is chosen and the dates are in order.
+     * Check that the dates are in order and a day is chosen.
      *
      * @param array $data
      * @param array $files
@@ -165,9 +154,6 @@ class setup_form extends \moodleform {
      */
     public function validation($data, $files): array {
         $errors = [];
-        if (empty($data['cohortid'])) {
-            $errors['cohortid'] = get_string('error_no_cohort', 'local_meetinghouse_transcript');
-        }
         if ($data['startdate'] >= $data['enddate']) {
             $errors['enddate'] = get_string('error_endbeforestart', 'local_meetinghouse_transcript');
         }

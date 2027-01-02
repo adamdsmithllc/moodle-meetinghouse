@@ -84,28 +84,14 @@ $resyncregisters = function (int $shiftid) use ($DB): string {
     if (!$DB->get_manager()->table_exists('mhattendance')) {
         return '';
     }
-    $timeslots = array_values($DB->get_records('local_meetinghouse_hub_timeslots', ['shiftid' => $shiftid], 'sortorder ASC'));
     $updated = [];
     $kept = [];
     foreach ($DB->get_records('local_meetinghouse_hub_classes', ['shiftid' => $shiftid, 'status' => 'active']) as $cls) {
-        $att = $cls->attendanceid ? $DB->get_record('mhattendance', ['id' => $cls->attendanceid]) : null;
-        if (!$att || isset($updated[$att->id]) || isset($kept[$att->id])) {
-            continue;
-        }
-        if (count($timeslots) === (int) $att->sessions_per_day) {
-            $sessions = array_values($DB->get_records('mhattendance_sessions', ['instanceid' => $att->id], 'sessionnumber ASC'));
-            foreach ($sessions as $i => $session) {
-                if (isset($timeslots[$i])) {
-                    $DB->update_record('mhattendance_sessions', (object) ['id' => $session->id,
-                        'starttime' => $timeslots[$i]->starttime, 'endtime' => $timeslots[$i]->endtime]);
-                }
-            }
-            $updated[$att->id] = true;
-        } else if ($DB->record_exists('mhattendance_records', ['instanceid' => $att->id])) {
-            $kept[$att->id] = format_string($att->name);
-        } else {
-            \local_meetinghouse_hub\class_register::sync($cls, (int) $att->id, true);
-            $updated[$att->id] = true;
+        $change = \local_meetinghouse_hub\class_register::slots_changed($cls);
+        if ($change && $change->kept) {
+            $kept[$change->key] = $change->name;
+        } else if ($change) {
+            $updated[$change->key] = true;
         }
     }
     $notice = $updated ? ' ' . get_string('slots_registersupdated', 'local_meetinghouse_hub', count($updated)) : '';

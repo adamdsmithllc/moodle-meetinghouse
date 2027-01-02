@@ -305,6 +305,7 @@ if (data_submitted() && confirm_sesskey()) {
                     'promotedby' => $USER->id,
                     'timepromoted' => $now,
                 ]);
+                \local_meetinghouse_transcript\transcript_course_builder::move_recorded((int) $user->id);
                 $completedcount++;
             }
         }

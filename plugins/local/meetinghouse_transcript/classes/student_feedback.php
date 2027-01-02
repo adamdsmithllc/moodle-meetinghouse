@@ -40,7 +40,7 @@ class student_feedback {
     public const MIN_RESPONSES = 3;
 
     /** Roles of the suite that carry the teacher archetype without teaching. */
-    private const OFFICE_ROLES = ['pm_coordinator', 'pm_client', 'pm_leadteacher'];
+    public const OFFICE_ROLES = ['pm_coordinator', 'pm_client', 'pm_leadteacher'];
 
     /** @var array|null surveys(), for this request */
     private static ?array $surveys = null;
@@ -118,7 +118,12 @@ class student_feedback {
                 self::$classes,
                 static fn($class) => (bool) array_intersect($class->cohortids, $survey->cohortids)
             );
-            $asked = array_intersect(self::restricted_groups((string) $row->availability), array_keys($all));
+            // In a transcript course the restriction names the course's own group of a class.
+            $asked = array_merge([], ...array_map(
+                [transcript_course::class, 'class_groups'],
+                self::restricted_groups((string) $row->availability)
+            ));
+            $asked = array_intersect($asked, array_keys($all));
             $survey->groupids = array_values($asked) ?: array_keys($all);
             $survey->cohortids = array_values(array_intersect(array_unique(array_merge(
                 [],
@@ -148,7 +153,7 @@ class student_feedback {
     }
 
     /**
-     * The programs each course serves: by a register, an exam scheme or a cohort enrollment.
+     * The programs each course serves: by a register, an exam scheme, a cohort enrollment or a class.
      *
      * @param int[] $courseids
      * @return array course id => cohort ids; courses of no program are left out
@@ -157,7 +162,7 @@ class student_feedback {
         global $DB;
 
         $params = [];
-        foreach (['cca', 'ccb', 'ccc'] as $i => $prefix) {
+        foreach (['cca', 'ccb', 'ccc', 'ccd'] as $i => $prefix) {
             [$in[$i], $more] = $DB->get_in_or_equal($courseids, SQL_PARAMS_NAMED, $prefix);
             $params += $more;
         }
@@ -174,7 +179,12 @@ class student_feedback {
               UNION
              SELECT e.courseid, e.customint1 AS cohortid
                FROM {enrol} e
-              WHERE e.enrol = 'cohort' AND e.courseid $in[2]",
+              WHERE e.enrol = 'cohort' AND e.courseid $in[2]
+              UNION
+             SELECT g.courseid, l.cohortid
+               FROM {local_meetinghouse_transcript_course_classes} l
+               JOIN {groups} g ON g.id = l.classgroupid
+              WHERE g.courseid $in[3]",
             $params
         );
         $out = [];

@@ -104,7 +104,7 @@ $groupid = mhattendance_render_group_selector($instance->id, $PAGE->url, $groupi
 $students = \mod_mhattendance\api::get_students($instance->id, $groupid);
 
 $types = \mod_mhattendance\api::get_behavior_types();
-$sessions = \mod_mhattendance\api::get_sessions($instance->id);
+$sessions = \mod_mhattendance\api::get_sessions($instance->id, $groupid);
 
 if (empty($types)) {
     echo $OUTPUT->notification(get_string('no_behavior_types', 'mhattendance'), 'warning');

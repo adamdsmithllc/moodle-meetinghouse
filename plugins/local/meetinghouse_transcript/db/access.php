@@ -207,6 +207,16 @@ $capabilities = [
         ],
     ],
 
+    // Count an exam score as zero for an academic integrity breach, and lift that.
+    'local/meetinghouse_transcript:flagintegrity' => [
+        'riskbitmask' => RISK_PERSONAL,
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_SYSTEM,
+        'archetypes' => [
+            'manager' => CAP_ALLOW,
+        ],
+    ],
+
     // Release/un-release a scheme to students (coordinator/admin).
     'local/meetinghouse_transcript:releaseexamgrades' => [
         'riskbitmask' => RISK_PERSONAL,
@@ -272,6 +282,28 @@ $capabilities = [
         ],
     ],
 
+    // Rate the students of a class one teaches, for the client report. Held in
+    // the course; which classes are one's own is decided by class_ratings.
+    'local/meetinghouse_transcript:giveclassratings' => [
+        'riskbitmask' => RISK_PERSONAL,
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_COURSE,
+        'archetypes' => [
+            'teacher' => CAP_ALLOW,
+            'editingteacher' => CAP_ALLOW,
+        ],
+    ],
+    // The office's side of the same: ask teachers for ratings, set the scale,
+    // and write the office's own notes in the client report. Apart from
+    // viewclientreport, which a client's contact holds to read the report.
+    'local/meetinghouse_transcript:manageclassratings' => [
+        'riskbitmask' => RISK_PERSONAL,
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_SYSTEM,
+        'archetypes' => [
+            'manager' => CAP_ALLOW,
+        ],
+    ],
     // Generate the client report (admin-only, per-client multi-cohort PDF).
     'local/meetinghouse_transcript:viewclientreport' => [
         'riskbitmask' => RISK_PERSONAL,

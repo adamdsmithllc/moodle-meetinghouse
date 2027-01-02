@@ -459,3 +459,22 @@ function local_meetinghouse_transcript_stock_student_role(): void {
         role_unassign($suite, (int) $row->userid, (int) $row->contextid);
     }
 }
+
+/**
+ * The ratings every school without a scale of its own starts with, in the
+ * language of whoever installs or upgrades: a label is stored as text. Does
+ * nothing where there are any.
+ */
+function local_meetinghouse_transcript_class_rating_labels(): void {
+    global $DB;
+    $table = 'local_meetinghouse_transcript_class_rating_labels';
+    if ($DB->record_exists($table, ['tenantid' => 0])) {
+        return;
+    }
+    $order = 0;
+    $labels = ['excellent' => 'B7E1CD', 'good' => 'D9EAD3', 'satisfactory' => 'FCE8B2', 'improve' => 'F9CB9C', 'poor' => 'F4C7C3'];
+    foreach ($labels as $key => $color) {
+        $DB->insert_record($table, (object) ['tenantid' => 0, 'color' => $color, 'sortorder' => $order++,
+            'label' => get_string('crate_label_' . $key, 'local_meetinghouse_transcript'), 'offered' => 1]);
+    }
+}

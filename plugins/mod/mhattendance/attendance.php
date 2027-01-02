@@ -44,25 +44,32 @@ if (empty($date)) {
 }
 $sessdate = usergetmidnight($date);
 
+// Resolve the teacher's group selection.
+$resolverequest = ($requestedgroupid === -1) ? 0 : $requestedgroupid;
+$groupid = \mod_mhattendance\api::resolve_class(
+    $instance->id,
+    $USER->id,
+    $resolverequest
+);
+
+// On a register several classes share, each class has its own days and times, and no other class's count.
+$shared = \mod_mhattendance\shared_register::is_shared($instance->id);
+$sessions = \mod_mhattendance\api::get_sessions($instance->id, $groupid, $sessdate);
+
 // Default session to the first configured session. If none are configured
 // yet, bounce back to the activity view  -  which will show the
 // no_sessions_configured notice to explain why there is nothing to do here.
-if (empty($sessionnumber)) {
-    $sessions = \mod_mhattendance\api::get_sessions($instance->id);
+if (empty($sessionnumber) && (!$shared || $sessions)) {
     if (empty($sessions)) {
         redirect(new moodle_url('/mod/mhattendance/view.php', ['id' => $cm->id]));
     }
     $first = reset($sessions);
     $sessionnumber = (int) $first->sessionnumber;
 }
-
-// Resolve the teacher's group selection.
-$resolverequest = ($requestedgroupid === -1) ? 0 : $requestedgroupid;
-$groupid = \mod_mhattendance\api::resolve_group_selection(
-    $instance->id,
-    $USER->id,
-    $resolverequest
-);
+$notheld = $shared && !in_array($sessionnumber, array_column($sessions, 'sessionnumber'));
+$isholiday = $shared
+    ? \mod_mhattendance\shared_register::day_of_class($instance->id, $groupid, $sessdate)->holiday
+    : isset(mhattendance_get_holiday_set($sessdate, $sessdate, (int) $course->id, (int) $instance->groupid)[$sessdate]);
 
 $PAGE->set_url('/mod/mhattendance/attendance.php', [
     'id' => $cm->id, 'date' => $sessdate, 'session' => $sessionnumber, 'groupid' => $groupid,
@@ -107,10 +114,13 @@ if ($DB->get_manager()->table_exists('local_meetinghouse_transcript_absences')) 
 }
 
 // Handle form submission - accept as long as the session isn't locked.
-if (data_submitted() && confirm_sesskey() && !$locked) {
-    // Two submit buttons: 'savedraft' keeps records editable, 'submit' finalizes.
+// On a shared register a mark is taken in a class, so the class the page showed must come back with it.
+$otherclass = $shared && $requestedgroupid !== $groupid;
+if (data_submitted() && confirm_sesskey() && !$locked && !$notheld && !$otherclass) {
+    // Two submit buttons: 'savedraft' keeps records editable, 'submit' finalizes. A session submitted in the
+    // meantime, by another teacher or at the end of the day, stays submitted.
     $submitted = optional_param('submitaction', 'savedraft', PARAM_ALPHA);
-    $finalize = ($submitted === 'submit');
+    $finalize = ($submitted === 'submit') || $alreadytaken;
 
     $statuses = [];
     $remarks = [];
@@ -145,7 +155,8 @@ if (data_submitted() && confirm_sesskey() && !$locked) {
             $statuses,
             $remarks,
             $USER->id,
-            $finalize
+            $finalize,
+            $groupid
         );
 
         if ($finalize) {
@@ -169,7 +180,6 @@ if (data_submitted() && confirm_sesskey() && !$locked) {
 echo $OUTPUT->header();
 
 // Session info.
-$sessions = \mod_mhattendance\api::get_sessions($instance->id);
 $session = null;
 foreach ($sessions as $s) {
     if ($s->sessionnumber == $sessionnumber) {
@@ -179,15 +189,45 @@ foreach ($sessions as $s) {
 }
 
 echo $OUTPUT->heading(get_string('take_attendance', 'mhattendance'));
-echo html_writer::tag('p', get_string('session_info', 'mhattendance', [
-    'date' => userdate($sessdate, get_string('strftimedate', 'langconfig')),
-    'num' => $sessionnumber,
-    'start' => s($session->starttime ?? '?'),
-    'end' => s($session->endtime ?? '?'),
-]), ['class' => 'text-muted mb-3']);
+echo html_writer::tag('p', $notheld ? userdate($sessdate, get_string('strftimedate', 'langconfig'))
+    : get_string('session_info', 'mhattendance', [
+        'date' => userdate($sessdate, get_string('strftimedate', 'langconfig')),
+        'num' => $sessionnumber,
+        'start' => s($session->starttime ?? '?'),
+        'end' => s($session->endtime ?? '?'),
+    ]), ['class' => 'text-muted mb-3']);
 
 // Group selector  -  lets the teacher switch groups without losing the session context.
 $groupid = mhattendance_render_group_selector($instance->id, $PAGE->url, $groupid);
+
+if ($notheld) {
+    if ($groupid > 0) {
+        echo $OUTPUT->notification(get_string('class_notonday', 'mhattendance'), \core\output\notification::NOTIFY_INFO);
+    }
+    echo html_writer::link(
+        new moodle_url('/mod/mhattendance/view.php', ['id' => $cm->id, 'groupid' => max(0, $groupid)]),
+        get_string('back_to_activity', 'mhattendance'),
+        ['class' => 'btn btn-secondary mt-2']
+    );
+    echo $OUTPUT->footer();
+    exit;
+}
+if ($isholiday) {
+    echo $OUTPUT->notification(get_string('take_onholiday', 'mhattendance'), \core\output\notification::NOTIFY_WARNING);
+}
+
+// A student who moved here later keeps the mark of the class they were in that day.
+$elsewhere = function (?stdClass $record) use ($shared, $groupid): string {
+    if (!$shared || !$record || !(int) $record->groupid || (int) $record->groupid === $groupid) {
+        return '';
+    }
+    $name = (string) groups_get_group_name((int) $record->groupid);
+    return html_writer::tag(
+        'span',
+        get_string('marked_otherclass', 'mhattendance', format_string($name)),
+        ['class' => 'badge text-bg-light border ms-1']
+    );
+};
 
 if ($locked) {
     echo $OUTPUT->notification(get_string('attendance_already_taken', 'mhattendance'), 'warning');
@@ -224,7 +264,7 @@ if ($locked) {
         );
 
         $table->data[] = [
-            fullname($student),
+            fullname($student) . $elsewhere($record),
             $badge,
             s($record->remarks ?? ''),
         ];
@@ -236,7 +276,7 @@ if ($locked) {
     $students = \mod_mhattendance\api::get_students($instance->id, $groupid);
 
     $existingrecords = [];
-    if ($hasdraft || $reedit) {
+    if ($hasdraft || $reedit || $shared) {
         $existingrecords = \mod_mhattendance\api::get_session_attendance(
             $instance->id,
             $sessdate,
@@ -356,6 +396,18 @@ if ($locked) {
                         'mhattendance'
                     )]
                 );
+            }
+
+            if ($fixed = $elsewhere($existingrow)) {
+                $table->data[] = array_merge(
+                    [$i++, $namecell . $fixed],
+                    array_map(
+                        static fn($value) => $value === $currentstatus ? \mod_mhattendance\api::status_label($value) : '',
+                        $showexcused ? ['P', 'A', 'L', 'E'] : ['P', 'A', 'L']
+                    ),
+                    [s($currentremarks)]
+                );
+                continue;
             }
 
             $row = [

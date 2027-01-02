@@ -148,8 +148,11 @@ class block_meetinghouse_teacher extends block_base {
             )
         );
 
+        // The role goes when a class ends, and the office may still be waiting for its ratings. Who is asked, and for
+        // which school's class, is decided there.
+        $requests = self::rating_requests($targetuserid);
         if (empty($teachercourses)) {
-            return '';
+            return $requests;
         }
 
         // Partition rule: staff taken out of every school keep their course roles,
@@ -176,10 +179,10 @@ class block_meetinghouse_teacher extends block_base {
         $hubscope = \local_meetinghouse_hub\school_scope::for_user($targetuserid);
         $teachercourses = self::courses_in_scope($teachercourses, $hubscope);
         if (empty($teachercourses)) {
-            return '';
+            return $requests;
         }
 
-        $html = '';
+        $html = $requests;
         $today = usergetmidnight(time());
         // Read in the server's zone, as the attendance module and the hub's
         // coverage read the same timestamp: the sessions listed here must be
@@ -282,7 +285,7 @@ class block_meetinghouse_teacher extends block_base {
                             // defaulting to the covering teacher's own
                             // group memberships.
                             if (empty($s->instgroupid) && !empty($s->groupid)) {
-                                $params['groupid'] = (int) $s->groupid;
+                                $params['groupid'] = (int) ($s->registergroupid ?? $s->groupid);
                             }
                             $url = new moodle_url(
                                 '/mod/mhattendance/attendance.php',
@@ -336,6 +339,7 @@ class block_meetinghouse_teacher extends block_base {
                 ['uid' => $targetuserid]
             ));
 
+            $params['now2'] = $params['now'];
             $instances = $DB->get_records_sql(
                 "SELECT ca.id, ca.name, ca.course, ca.groupid, ca.sessions_per_day,
                         ca.days_of_week, ca.startdate, ca.enddate,
@@ -345,12 +349,17 @@ class block_meetinghouse_teacher extends block_base {
                    JOIN {course_modules} cm ON cm.instance = ca.id
                    JOIN {modules} m ON m.id = cm.module AND m.name = 'mhattendance'
               LEFT JOIN {groups} g ON g.id = ca.groupid
-                  WHERE ca.course {$insql} AND (ca.enddate > :now OR ca.enddate = 0)
+                  WHERE ca.course {$insql}
+                    AND (ca.enddate > :now OR ca.enddate = 0
+                         OR EXISTS (SELECT 1
+                                      FROM {mhattendance_classes} rc
+                                     WHERE rc.instanceid = ca.id AND (rc.enddate > :now2 OR rc.enddate = 0)))
                ORDER BY c.shortname ASC, g.name ASC",
                 $params
             );
 
-            foreach ($instances as $inst) {
+            // One entry for each class of a register several share, with the class's own dates and times.
+            foreach (\mod_mhattendance\api::by_class($instances, $targetuserid) as $inst) {
                 $ctx = context_module::instance($inst->cmid);
                 if (!has_capability('mod/mhattendance:takeattendance', $ctx)) {
                     continue;
@@ -363,6 +372,14 @@ class block_meetinghouse_teacher extends block_base {
                 if (
                     $instgroup > 0 && (!in_array($instgroup, $teachergroupids, true)
                         || !self::group_in_scope($hubscope, $instgroup))
+                ) {
+                    continue;
+                }
+                // The register of a transcript course is this teacher's only for classes without one of their own.
+                $record = '\local_meetinghouse_transcript\transcript_course';
+                if (
+                    $instgroup === 0 && $record::cohorts_for_courses([(int) $inst->course])
+                        && !$record::groups_on_register((int) $inst->course, $targetuserid)
                 ) {
                     continue;
                 }
@@ -386,18 +403,10 @@ class block_meetinghouse_teacher extends block_base {
             $anysessions = false;
             foreach ($attmap as $cid => $cinsts) {
                 foreach ($cinsts as $inst) {
-                    $activedays = array_map('intval', explode(',', $inst->days_of_week));
-                    if (!in_array($dow, $activedays)) {
+                    $sessions = \mod_mhattendance\api::sessions_due($inst, $today);
+                    if (!$sessions) {
                         continue;
                     }
-                    if ($today < $inst->startdate || ($inst->enddate && $today > $inst->enddate)) {
-                        continue;
-                    }
-                    $sessions = $DB->get_records(
-                        'mhattendance_sessions',
-                        ['instanceid' => $inst->id],
-                        'sessionnumber ASC'
-                    );
                     // Check if this mhattendance instance corresponds to
                     // a mock class. local_meetinghouse_hub's hours helper walks
                     // the class/building/cohort/client mock cascade for
@@ -408,15 +417,16 @@ class block_meetinghouse_teacher extends block_base {
                             'courseid' => $inst->course,
                             'groupid'  => (int) ($inst->groupid ?? 0),
                         ];
+                        if (!empty($inst->regclass)) {
+                            // The mock flag sits on the class, in the course it studies in.
+                            $probe->groupid = (int) $inst->regclass->classgroupid;
+                            $probe->courseid = (int) $DB->get_field('groups', 'courseid', ['id' => $probe->groupid]);
+                        }
                         $instmock = \local_meetinghouse_hub\hours::is_schedule_mock($probe);
                     }
                     foreach ($sessions as $sess) {
                         $anysessions = true;
-                        $taken = $DB->record_exists('mhattendance_records', [
-                            'instanceid' => $inst->id,
-                            'sessdate' => $today,
-                            'sessionnumber' => $sess->sessionnumber,
-                        ]);
+                        $taken = \mod_mhattendance\api::has_marks($inst, $today, (int) $sess->sessionnumber);
                         $icon = $taken ? '&#10003;' : '&#9679;';
                         $cls = $taken ? 'text-success' : 'text-primary fw-bold';
                         $classlabel = s($inst->coursename);
@@ -456,7 +466,7 @@ class block_meetinghouse_teacher extends block_base {
                                 'id' => $inst->cmid,
                                 'date' => $today,
                                 'session' => $sess->sessionnumber,
-                            ]);
+                            ] + (empty($inst->regclass) ? [] : ['groupid' => $inst->groupid]));
                             $html .= '<a href="' . $url->out(false)
                                 . '" class="small d-block py-1 ' . $cls . ' text-decoration-none">'
                                 . $mockbadge . $icon . ' ' . $label . ' &rarr;</a>';
@@ -470,6 +480,13 @@ class block_meetinghouse_teacher extends block_base {
                     . get_string('no_sessions_today', 'block_meetinghouse_teacher') . '</div>';
             }
             $html .= '</div>';
+        }
+
+        $ratingclasses = [];
+        if (class_exists('\\local_meetinghouse_transcript\\class_ratings')) {
+            foreach (\local_meetinghouse_transcript\class_ratings::my_classes($targetuserid) as $class) {
+                $ratingclasses[(int) $class->courseid][] = $class;
+            }
         }
 
         // My courses section.
@@ -490,15 +507,23 @@ class block_meetinghouse_teacher extends block_base {
                     // Disambiguate when a teacher has multiple groups in the
                     // same course  -  show the group name inline.
                     $grpsuffix = !empty($inst->groupname) ? ' (' . s($inst->groupname) . ')' : '';
+                    $linkparams = ['id' => $inst->cmid] + (empty($inst->regclass) ? [] : ['groupid' => $inst->groupid]);
 
-                    $html .= '<a href="' . (new moodle_url('/mod/mhattendance/view.php', ['id' => $inst->cmid]))->out(false)
+                    $html .= '<a href="' . (new moodle_url('/mod/mhattendance/view.php', $linkparams))->out(false)
                         . '" class="small d-block py-1 text-muted text-decoration-none" style="padding-left:20px">'
                         . '&#8627; ' . get_string('attendance', 'block_meetinghouse_teacher') . $grpsuffix . '</a>';
 
-                    $html .= '<a href="' . (new moodle_url('/mod/mhattendance/behavior.php', ['id' => $inst->cmid]))->out(false)
+                    $html .= '<a href="' . (new moodle_url('/mod/mhattendance/behavior.php', $linkparams))->out(false)
                         . '" class="small d-block py-1 text-muted text-decoration-none" style="padding-left:20px">'
                         . '&#8627; ' . get_string('log_behavior', 'block_meetinghouse_teacher') . $grpsuffix . '</a>';
                 }
+            }
+            foreach ($ratingclasses[$course->id] ?? [] as $class) {
+                $url = new moodle_url('/local/meetinghouse_transcript/class_ratings.php', ['groupid' => (int) $class->id]);
+                $html .= '<a href="' . $url->out(false)
+                    . '" class="small d-block py-1 text-muted text-decoration-none" style="padding-left:20px">'
+                    . '&#8627; ' . get_string('class_ratings', 'block_meetinghouse_teacher')
+                    . ' (' . s($class->name) . ')</a>';
             }
         }
         $html .= '</div>';
@@ -732,6 +757,10 @@ class block_meetinghouse_teacher extends block_base {
             $categories['schedules'][] = ['label' => get_string('makeups', 'local_meetinghouse_transcript'),
                 'url' => '/local/meetinghouse_transcript/exam_makeups.php', 'icon' => 'i/calendar'];
         }
+        if (class_exists('\\local_meetinghouse_transcript\\rating_scales')) {
+            $categories['schedules'][] = ['label' => get_string('rscales', 'local_meetinghouse_transcript'),
+                'url' => '/local/meetinghouse_transcript/scales.php', 'icon' => 'i/scales'];
+        }
         if (
             class_exists('\\local_meetinghouse_transcript\\student_feedback')
                 && \local_meetinghouse_transcript\student_feedback::has_survey((int) $targetuserid)
@@ -902,6 +931,41 @@ class block_meetinghouse_teacher extends block_base {
         }
 
         return '<div class="tp-grid">' . $html . '</div>';
+    }
+
+    /**
+     * A notice for each class the office has asked this teacher to rate.
+     *
+     * @param int $userid
+     * @return string
+     */
+    private static function rating_requests(int $userid): string {
+        if (!class_exists('\\local_meetinghouse_transcript\\class_rating_request')) {
+            return '';
+        }
+        $html = '';
+        foreach (\local_meetinghouse_transcript\class_rating_request::open_for_teacher($userid) as $request) {
+            $text = '<strong>' . get_string(
+                'class_ratings_requested',
+                'block_meetinghouse_teacher',
+                s(\local_meetinghouse_transcript\class_rating_request::name($request))
+            ) . '</strong>';
+            if ($request->timedue) {
+                $overdue = \local_meetinghouse_transcript\class_rating_request::overdue($request);
+                $text .= ' ' . get_string(
+                    $overdue ? 'class_ratings_overdue' : 'class_ratings_due',
+                    'block_meetinghouse_teacher',
+                    \local_meetinghouse_transcript\class_rating_request::day($request)
+                );
+            }
+            $url = new moodle_url(
+                '/local/meetinghouse_transcript/class_ratings.php',
+                ['groupid' => (int) $request->groupid]
+            );
+            $html .= '<div class="alert alert-warning py-2 mb-3 small">' . $text . ' <a href="' . $url->out(false) . '">'
+                . get_string('class_ratings_open', 'block_meetinghouse_teacher') . '</a></div>';
+        }
+        return $html;
     }
 
     /**
@@ -1091,7 +1155,19 @@ class block_meetinghouse_teacher extends block_base {
                 ) ?: null;
             }
             $inst = $instcache[$key];
-            if ($inst) {
+            // A class on its program's shared register is taken there, under the group that stands for it.
+            $place = \mod_mhattendance\shared_register::place((int) $r->groupid);
+            if ($place) {
+                $r->instanceid = $place->instanceid;
+                $r->cmid = $place->cmid;
+                $r->instgroupid = 0;
+                $r->registergroupid = $place->groupid;
+                foreach (\mod_mhattendance\shared_register::sessions($place->row) as $session) {
+                    if ($session->starttime === $r->starttime) {
+                        $r->sessionnumber = (int) $session->sessionnumber;
+                    }
+                }
+            } else if ($inst) {
                 $r->instanceid = (int) $inst->instanceid;
                 $r->cmid = (int) $inst->cmid;
                 $r->instgroupid = (int) ($inst->instgroupid ?? 0);
@@ -1100,7 +1176,7 @@ class block_meetinghouse_teacher extends block_base {
                     $sesscache[$skey] = $DB->get_field(
                         'mhattendance_sessions',
                         'sessionnumber',
-                        ['instanceid' => $r->instanceid,
+                        ['instanceid' => $r->instanceid, 'regclassid' => 0,
                          'starttime' => $r->starttime],
                         IGNORE_MISSING
                     ) ?: null;

@@ -284,6 +284,20 @@
     </div>
     {{/show_final_program_grade}}
 
+    {{! -- Exams that count as zero -------------------- }}
+    {{#show_integrity}}
+    <div class="mb-4">
+        <h4 class="border-bottom pb-2 text-muted">{{#str}}es_int_title, local_meetinghouse_transcript{{/str}}</h4>
+        {{#integrity}}
+        <p class="mb-2">
+            <strong>{{exam}}: {{#str}}es_int_countszero, local_meetinghouse_transcript{{/str}}</strong><br>
+            {{line}}<br>
+            <em class="text-prewrap">{{finding}}</em>
+        </p>
+        {{/integrity}}
+    </div>
+    {{/show_integrity}}
+
     {{! -- End-of-program levels -------------------- }}
     {{#show_end_level}}
     <div class="mb-4">

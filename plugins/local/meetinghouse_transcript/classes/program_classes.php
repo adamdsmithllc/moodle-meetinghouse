@@ -32,9 +32,12 @@ use stdClass;
  * The classes of a program in the order of its courses, and when a program ended.
  *
  * A program is a cohort. Its classes are the course groups that carry a
- * register of the cohort or sit in one of its exam schemes. Its courses run in
- * the order their first classes start; courses that start together follow the
- * CEFR level of their exams, then Moodle's own course order.
+ * register of the cohort or sit in one of its exam schemes, those its transcript
+ * course has a group for, and the hub classes most of whose members are in
+ * the cohort. The groups of a transcript course list classes that are here
+ * already, so they are none. Its courses run in the order their first classes start;
+ * courses that start together follow the CEFR level of their exams, then
+ * Moodle's own course order.
  */
 class program_classes {
     /** @var array cohort id => classes, for this request */
@@ -45,7 +48,8 @@ class program_classes {
      *
      * @param int[] $cohortids
      * @return array cohort id => [group id => {groupid, courseid, name, course, cohortid, start, end, over,
-     *     registerid, level, step, steps}]; level is a CEFR level or null, step the place of the course in the program
+     *     registerid (the class's own register, or 0), programregisterid (the register of the program's transcript
+     *     course, or 0), level, step, steps}]; level is a CEFR level or null, step the place of the course in the program
      */
     public static function of(array $cohortids): array {
         $cohortids = array_values(array_unique(array_filter(array_map('intval', $cohortids))));
@@ -64,7 +68,7 @@ class program_classes {
     }
 
     /**
-     * Read the classes of programs from their registers and exam schemes.
+     * Read the classes of programs.
      *
      * @param int[] $cohortids
      * @return array as of()
@@ -74,7 +78,9 @@ class program_classes {
 
         [$in1, $params1] = $DB->get_in_or_equal($cohortids, SQL_PARAMS_NAMED, 'pca');
         [$in2, $params2] = $DB->get_in_or_equal($cohortids, SQL_PARAMS_NAMED, 'pcb');
+        [$in3, $params3] = $DB->get_in_or_equal($cohortids, SQL_PARAMS_NAMED, 'pcc');
         $fields = 'g.id AS groupid, g.name, g.courseid, c.shortname, c.sortorder, c.startdate AS coursestart';
+        $isclass = transcript_course::not_record_group_sql('g.id');
         $out = [];
         $courseorder = [];
         $rows = $DB->get_recordset_sql(
@@ -82,17 +88,26 @@ class program_classes {
                FROM {mhattendance} a
                JOIN {groups} g ON g.id = a.groupid
                JOIN {course} c ON c.id = g.courseid
-              WHERE a.cohortid $in1
+              WHERE a.cohortid $in1 AND $isclass
               UNION
              SELECT s.cohortid, $fields, 0 AS registerid, 0 AS startdate, 0 AS enddate
                FROM {local_meetinghouse_transcript_exam_schemes} s
                JOIN {local_meetinghouse_transcript_exam_scheme_groups} sg ON sg.schemeid = s.id
                JOIN {groups} g ON g.id = sg.groupid
                JOIN {course} c ON c.id = g.courseid
-              WHERE s.cohortid $in2
+              WHERE s.cohortid $in2 AND $isclass
+              UNION
+             SELECT l.cohortid, $fields, 0 AS registerid, 0 AS startdate, 0 AS enddate
+               FROM {local_meetinghouse_transcript_course_classes} l
+               JOIN {groups} g ON g.id = l.classgroupid
+               JOIN {course} c ON c.id = g.courseid
+              WHERE l.cohortid $in3
            ORDER BY registerid DESC",
-            $params1 + $params2
+            $params1 + $params2 + $params3
         );
+        $classrows = iterator_to_array($rows, false);
+        $rows->close();
+        $rows = array_merge($classrows, self::hub_only($cohortids, $fields));
         foreach ($rows as $row) {
             $class = $out[(int) $row->cohortid][(int) $row->groupid] ?? (object) [
                 'groupid' => (int) $row->groupid,
@@ -108,7 +123,8 @@ class program_classes {
             $courseorder[$class->courseid] = (int) $row->sortorder;
             $out[$class->cohortid][$class->groupid] = $class;
         }
-        $rows->close();
+        self::add_dates($out);
+        self::add_shared_days($out);
 
         $closed = self::closed_groups(array_unique(array_merge([], ...array_map('array_keys', array_values($out)))));
         $today = schedule_day::today();
@@ -119,6 +135,170 @@ class program_classes {
         }
         self::add_levels($out, $cohortids);
         return array_map(static fn($classes) => self::in_order($classes, $courseorder), $out);
+    }
+
+    /**
+     * Hub classes that neither a register nor an exam scheme gives to a cohort:
+     * one whose marks go to its program's register, and one made before its
+     * students came. Each goes to the cohort most of its members are in, as
+     * the hub's class_register::cohort_for_group() reads it.
+     *
+     * @param int[] $cohortids
+     * @param string $fields columns of the group and its course
+     * @return stdClass[]
+     */
+    private static function hub_only(array $cohortids, string $fields): array {
+        global $DB;
+
+        if (!$DB->get_manager()->table_exists('local_meetinghouse_hub_classes')) {
+            return [];
+        }
+        [$in, $params] = $DB->get_in_or_equal($cohortids, SQL_PARAMS_NAMED, 'pch');
+        $votes = $DB->get_recordset_sql(
+            "SELECT gm.groupid, co.id AS cohortid, COUNT(cm.id) AS members
+               FROM {groups_members} gm
+               JOIN {cohort_members} cm ON cm.userid = gm.userid
+               JOIN {cohort} co ON co.id = cm.cohortid AND co.name <> :staff
+              WHERE EXISTS (SELECT 1 FROM {local_meetinghouse_hub_classes} cl WHERE cl.groupid = gm.groupid)
+                AND NOT EXISTS (SELECT 1 FROM {mhattendance} a WHERE a.groupid = gm.groupid AND a.cohortid > 0)
+                AND NOT EXISTS (SELECT 1 FROM {local_meetinghouse_transcript_exam_scheme_groups} sg
+                                 WHERE sg.groupid = gm.groupid)
+                AND NOT EXISTS (SELECT 1 FROM {local_meetinghouse_transcript_course_classes} l
+                                 WHERE l.classgroupid = gm.groupid)
+                AND " . transcript_course::not_record_group_sql('gm.groupid') . "
+                AND EXISTS (SELECT 1
+                              FROM {groups_members} gm2
+                              JOIN {cohort_members} cm2 ON cm2.userid = gm2.userid
+                             WHERE gm2.groupid = gm.groupid AND cm2.cohortid $in)
+           GROUP BY gm.groupid, co.id
+           ORDER BY COUNT(cm.id), co.id",
+            $params + ['staff' => \local_meetinghouse_core\staff_cohort::name()]
+        );
+        $owner = [];
+        foreach ($votes as $vote) {
+            $owner[(int) $vote->groupid] = (int) $vote->cohortid;
+        }
+        $votes->close();
+        $owner = array_intersect($owner, $cohortids);
+        if (!$owner) {
+            return [];
+        }
+        [$gin, $gparams] = $DB->get_in_or_equal(array_keys($owner), SQL_PARAMS_NAMED, 'pcj');
+        $rows = $DB->get_records_sql(
+            "SELECT $fields, 0 AS registerid, 0 AS startdate, 0 AS enddate
+               FROM {groups} g
+               JOIN {course} c ON c.id = g.courseid
+              WHERE g.id $gin",
+            $gparams
+        );
+        foreach ($rows as $row) {
+            $row->cohortid = $owner[(int) $row->groupid];
+        }
+        return array_values($rows);
+    }
+
+    /**
+     * Name each program's register. A class whose own register names no cohort, or that
+     * has none, was not read from it: it gets that register and the hub's dates.
+     *
+     * @param array $programs cohort id => classes, changed in place
+     */
+    private static function add_dates(array $programs): void {
+        global $DB;
+
+        $bare = [];
+        foreach ($programs as $cohortid => $classes) {
+            $registerid = transcript_course::register_id($cohortid);
+            foreach ($classes as $class) {
+                $class->programregisterid = $registerid;
+                if (!$class->registerid) {
+                    $bare[$class->groupid][] = $class;
+                }
+            }
+        }
+        if (!$bare) {
+            return;
+        }
+        [$in, $params] = $DB->get_in_or_equal(array_keys($bare));
+        $registers = $DB->get_records_select_menu('mhattendance', "groupid $in", $params, 'id DESC', 'groupid, id');
+        foreach ($registers as $groupid => $id) {
+            foreach ($bare[$groupid] as $class) {
+                $class->registerid = (int) $id;
+            }
+        }
+        if (!$DB->get_manager()->table_exists('local_meetinghouse_hub_classes')) {
+            return;
+        }
+        $dates = $DB->get_records_sql(
+            "SELECT groupid, MIN(startdate) AS startdate, MAX(enddate) AS enddate,
+                    SUM(CASE WHEN enddate > 0 THEN 0 ELSE 1 END) AS openended
+               FROM {local_meetinghouse_hub_classes}
+              WHERE groupid $in
+           GROUP BY groupid",
+            $params
+        );
+        foreach ($dates as $groupid => $row) {
+            foreach ($bare[$groupid] as $class) {
+                $class->start = (int) $row->startdate ?: $class->start;
+                $class->end = $row->openended ? 0 : (int) $row->enddate;
+            }
+        }
+    }
+
+    /**
+     * A class that came to a program's register runs to its last day there, whatever the register it had before says.
+     * That holds for each program the class is listed in, whichever of them has the register.
+     *
+     * @param array $programs cohort id => classes, changed in place
+     */
+    private static function add_shared_days(array $programs): void {
+        global $DB;
+
+        $groupids = array_unique(array_merge([], ...array_map('array_keys', array_values($programs))));
+        if (!$groupids) {
+            return;
+        }
+        [$in, $params] = $DB->get_in_or_equal($groupids);
+        $days = $DB->get_records_sql(
+            "SELECT classgroupid, MIN(startdate) AS startdate, MAX(enddate) AS enddate, MIN(enddate) AS firstend
+               FROM {mhattendance_classes}
+              WHERE classgroupid $in
+           GROUP BY classgroupid",
+            $params
+        );
+        foreach ($programs as $classes) {
+            foreach (array_intersect_key($classes, $days) as $groupid => $class) {
+                $class->start = min($class->start, (int) $days[$groupid]->startdate);
+                $class->end = (int) $days[$groupid]->firstend ? (int) $days[$groupid]->enddate : 0;
+            }
+        }
+    }
+
+    /**
+     * The students of a program who sit in a class of it that goes on. Somebody who has left that class does not.
+     *
+     * @param int $cohortid
+     * @return int[] user ids
+     */
+    public static function still_studying(int $cohortid): array {
+        global $DB;
+
+        $classes = self::of([$cohortid])[$cohortid] ?? [];
+        $out = [];
+        foreach (\mod_mhattendance\shared_register::going_on(array_keys($classes)) as $groupid) {
+            $members = array_map('intval', $DB->get_fieldset_sql(
+                "SELECT gm.userid
+                   FROM {groups_members} gm
+                   JOIN {cohort_members} cm ON cm.userid = gm.userid AND cm.cohortid = ?
+                  WHERE gm.groupid = ?",
+                [$cohortid, $groupid]
+            ));
+            $out += array_diff_key(
+                array_flip($members),
+                student_status::former_in_course($classes[$groupid]->courseid, $members)
+            );
+        }
+        return array_keys($out);
     }
 
     /**

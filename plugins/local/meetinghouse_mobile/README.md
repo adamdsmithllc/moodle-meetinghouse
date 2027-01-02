@@ -1,6 +1,6 @@
 # Meetinghouse app (local_meetinghouse_mobile)
 
-Part of Meetinghouse, a suite of twelve free plugins that runs a language school or an intensive language program inside Moodle.
+Part of Meetinghouse, a suite of thirteen free plugins that runs a language school or an intensive language program inside Moodle.
 
 This plugin is the web service behind the free Meetinghouse app for Android. The app signs in through the official Moodle mobile web service, the same one the Moodle app uses.
 

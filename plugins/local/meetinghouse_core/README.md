@@ -1,6 +1,6 @@
 # Meetinghouse Core (local_meetinghouse_core)
 
-The foundation of Meetinghouse, a suite of twelve free plugins that runs a language school or an intensive language program inside Moodle. Every other Meetinghouse plugin requires this one.
+The foundation of Meetinghouse, a suite of thirteen free plugins that runs a language school or an intensive language program inside Moodle. Every other Meetinghouse plugin requires this one.
 
 ## Responsibilities
 

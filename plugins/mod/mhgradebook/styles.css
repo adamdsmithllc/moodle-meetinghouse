@@ -1,0 +1,51 @@
+/**
+ * Styles for mod_mhgradebook.
+ *
+ * @package    mod_mhgradebook
+ * @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+ * @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+ */
+
+/* The names stay in sight while a wide table is moved sideways. */
+.path-mod-mhgradebook .mod-mhgradebook-name {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    min-width: 9rem;
+    background-color: var(--bs-body-bg, #fff);
+}
+
+.path-mod-mhgradebook.dir-rtl .mod-mhgradebook-name {
+    right: 0;
+    left: auto;
+}
+
+/* Only as wide as the marks need, or a few students would be spread over the whole page. */
+.path-mod-mhgradebook .mod-mhgradebook-table {
+    width: auto;
+}
+
+.path-mod-mhgradebook .mod-mhgradebook-table td {
+    min-width: 6rem;
+}
+
+.path-mod-mhgradebook .mod-mhgradebook-field {
+    width: 5rem;
+}
+
+.path-mod-mhgradebook .mod-mhgradebook-code {
+    width: 9rem;
+}
+
+.path-mod-mhgradebook .mod-mhgradebook-partname {
+    min-width: 12rem;
+}
+
+.path-mod-mhgradebook .mod-mhgradebook-changed {
+    border-width: 2px;
+    border-color: #0f6cbf;
+}
+
+.path-mod-mhgradebook .mod-mhgradebook-results {
+    max-width: 45rem;
+}

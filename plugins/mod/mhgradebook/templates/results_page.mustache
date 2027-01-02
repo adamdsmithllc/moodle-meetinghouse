@@ -1,0 +1,110 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_mhgradebook/results_page
+
+    The results of one student in every class of the program. Course names are formatted already.
+
+    @copyright  2026 Adam D. Smith, LLC (New England Language Training)
+    @license    https://www.gnu.org/licenses/gpl-3.0.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "own": true,
+        "hasschemes": true,
+        "schemes": [
+            {
+                "id": 1,
+                "courses": "English A2",
+                "when": "2 January 2027",
+                "total": {"value": "32%", "words": ["so far, 40% of the total"]},
+                "exams": [
+                    {
+                        "name": "Exam 1",
+                        "weight": "40% of the total",
+                        "result": {"value": "80%", "words": ["from its parts"]},
+                        "hasparts": true,
+                        "parts": [{"name": "Reading", "mark": {"value": "40"}, "max": "50", "share": "60"}]
+                    }
+                ]
+            }
+        ]
+    }
+}}
+<div class="mod-mhgradebook mod-mhgradebook-results">
+    {{#nav}}{{> mod_mhgradebook/nav }}{{/nav}}
+    {{#own}}<h3 class="h4">{{#str}} myresults, mhgradebook {{/str}}</h3>{{/own}}
+    {{^own}}<h4>{{student}}</h4>{{/own}}
+    {{#scalesurl}}<p><a href="{{scalesurl}}">{{#str}} scales, mhgradebook {{/str}}</a></p>{{/scalesurl}}
+    {{^hasschemes}}
+    <div class="alert alert-info">
+        {{#own}}{{#str}} nothingreleased, mhgradebook {{/str}}{{/own}}{{^own}}{{#str}} noresultsother, mhgradebook {{/str}}{{/own}}
+    </div>
+    {{/hasschemes}}
+    {{#schemes}}
+    <section class="mb-4" aria-labelledby="scheme{{id}}">
+        <h4 class="h5" id="scheme{{id}}">
+            {{{courses}}}{{#draft}} <span class="badge text-bg-secondary">{{#str}} draft, mhgradebook {{/str}}</span>{{/draft}}
+        </h4>
+        <dl class="d-flex flex-wrap gap-4 mb-2">
+            <div><dt>
+                {{#str}} total, mhgradebook {{/str}}</dt><dd class="mb-0">{{#total}}{{> mod_mhgradebook/mark }}{{/total}}</dd></div>
+            {{#when}}<div><dt>{{#str}} releasedon, mhgradebook {{/str}}</dt><dd class="mb-0">{{when}}</dd></div>{{/when}}
+        </dl>
+        {{#exams}}
+        <div class="card mb-3">
+            <div class="card-header d-flex flex-wrap justify-content-between gap-2">
+                <div>
+                    <h5 class="h6 mb-0">{{#url}}<a href="{{url}}">{{name}}</a>{{/url}}{{^url}}{{name}}{{/url}}</h5>
+                    <div class="small text-muted">{{weight}}</div>
+                </div>
+                <div class="fw-bold text-end">
+                    {{#result}}{{#blank}}<span class="fw-normal">{{#str}} noresult, mhgradebook {{/str}}</span>{{/blank}}
+                        {{^blank}}{{> mod_mhgradebook/mark }}{{/blank}}{{/result}}
+                </div>
+            </div>
+            {{#note}}<div class="card-body py-2 small">{{#str}} finding, mhgradebook {{/str}}: {{note}}</div>{{/note}}
+            {{#hasparts}}
+            <table class="table table-sm mb-0">
+                <caption class="visually-hidden">{{name}}</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">{{#str}} part, mhgradebook {{/str}}</th>
+                        <th scope="col">{{#str}} mark, mhgradebook {{/str}}</th>
+                        <th scope="col">{{#str}} maximum, mhgradebook {{/str}}</th>
+                        <th scope="col">{{#str}} shareshort, mhgradebook {{/str}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#parts}}
+                    <tr>
+                        <th scope="row" class="fw-normal">
+                            {{name}}{{#note}}<div class="small">{{#str}} finding, mhgradebook {{/str}}: {{note}}</div>{{/note}}
+                        </th>
+                        <td>{{#mark}}{{> mod_mhgradebook/mark }}{{/mark}}</td>
+                        <td>{{max}}</td>
+                        <td>{{share}}%</td>
+                    </tr>
+                    {{/parts}}
+                </tbody>
+            </table>
+            {{/hasparts}}
+        </div>
+        {{/exams}}
+    </section>
+    {{/schemes}}
+</div>
